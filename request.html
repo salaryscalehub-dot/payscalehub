@@ -656,7 +656,6 @@ function next() {
         checkEmailExists(email).then(function(exists) {
           state.checkingEmail = false;
           if (exists === true) { render(); showErr(DUPLICATE_EMAIL_MSG); return; }
-          if (exists === null) { render(); showErr(RECEIVER_UNREACHABLE_MSG); return; }
           state.emailCheckedOk = email.toLowerCase();
           next();
         });
@@ -789,7 +788,8 @@ function submit() {
   state.checkingConnection = true;
   pingReceiver().then(function(ok) {
     state.checkingConnection = false;
-    if (!ok) { render(); showErr(RECEIVER_UNREACHABLE_MSG); return; }
+    // Probe failures are not trusted to block: some browsers fail the JSONP probe while the form POST still works.
+    if (!ok) console.warn('Request Receiver probe failed; submitting anyway.');
     sendRequest();
   });
 }
