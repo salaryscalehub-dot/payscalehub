@@ -656,7 +656,8 @@ function next() {
         checkEmailExists(email).then(function(exists) {
           state.checkingEmail = false;
           if (exists === true) { render(); showErr(DUPLICATE_EMAIL_MSG); return; }
-          state.emailCheckedOk = email.toLowerCase(); // null = check unavailable; server re-checks on submit
+          if (exists === null) { render(); showErr(RECEIVER_UNREACHABLE_MSG); return; }
+          state.emailCheckedOk = email.toLowerCase();
           next();
         });
         return;
@@ -758,7 +759,42 @@ function dl(name, content) {
   a.download = name; a.click();
 }
 
+const WA_HELP = 'واتساب 0561584191';
+const RECEIVER_UNREACHABLE_MSG = 'تعذّر الاتصال بخادم الطلبات حاليًا، ولم يتم إرسال طلبك. قد يكون السبب عطلًا مؤقتًا لدينا أو أن شبكة جهتك تحجب خدمات Google. جرّب بعد قليل أو من شبكة أخرى (مثل إنترنت الجوال)، أو تواصل معنا عبر ' + WA_HELP + ' وسنساعدك.';
+
+// Checks that the Request Receiver can be reached from this network (JSONP, 12s timeout).
+function pingReceiver() {
+  return new Promise(function(resolve) {
+    const cb = 'pshPing_' + Date.now();
+    const script = document.createElement('script');
+    let done = false;
+    const finish = function(ok) {
+      if (done) return; done = true;
+      clearTimeout(timer); delete window[cb]; script.remove(); resolve(ok);
+    };
+    const timer = setTimeout(function() { finish(false); }, 12000);
+    window[cb] = function(res) { finish(Boolean(res && res.success)); };
+    script.onerror = function() { finish(false); };
+    script.src = RECEIVER_URL + '?action=sectors&callback=' + encodeURIComponent(cb) + '&_=' + Date.now();
+    document.body.appendChild(script);
+  });
+}
+
 function submit() {
+  if (state.loading || state.submitted || state.checkingConnection) return;
+  if (!state.consent) {
+    showErr('يرجى الموافقة على الإقرار قبل إرسال الطلب.');
+    return;
+  }
+  state.checkingConnection = true;
+  pingReceiver().then(function(ok) {
+    state.checkingConnection = false;
+    if (!ok) { render(); showErr(RECEIVER_UNREACHABLE_MSG); return; }
+    sendRequest();
+  });
+}
+
+function sendRequest() {
   if (state.loading || state.submitted) return;
 
   if (!state.consent) {
@@ -846,7 +882,7 @@ setTimeout(function() {
 
   render();
   showErr(
-    'لم يصل تأكيد نجاح الطلب خلال المهلة. لم نعرض صفحة النجاح؛ رجاء تحقق من حالة الطلب قبل إعادة المحاولة.'
+    'لم يصلنا تأكيد حفظ طلبك خلال المهلة. قد يكون الاتصال ضعيفًا أو أن شبكة جهتك تحجب خدمات Google. قبل إعادة الإرسال تواصل معنا عبر ' + WA_HELP + ' لنتأكد إن كان الطلب قد وصل، أو جرّب من شبكة أخرى (مثل إنترنت الجوال).'
   );
 }, 180000);
 }
