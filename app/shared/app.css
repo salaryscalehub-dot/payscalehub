@@ -5,6 +5,7 @@
   --primary:#2563EB;--primary-hover:#1D4ED8;--bg:#F8FAFC;--card:#FFFFFF;--border:#E5E7EB;--text:#1F2937;--muted:#6B7280;
   --success:#16A34A;--warning:#F59E0B;--danger:#DC2626;--info:#0EA5E9;
   --success-bg:#F0FDF4;--success-text:#166534;--warning-bg:#FFFBEB;--warning-text:#92400E;--danger-bg:#FEF2F2;--danger-text:#991B1B;--info-bg:#F0F9FF;--info-text:#075985;
+  --side:#123552;--side-text:#EEF5FA;--side-muted:#A9C2D6;--side-done:#32CF7B;
   --field:#9CA3AF;--radius:12px;--radius-s:8px;--shadow:0 1px 2px rgba(31,41,55,.05);
   --font:"Avenir Arabic",Cairo,"IBM Plex Sans Arabic",Arial,sans-serif
 }

@@ -26,7 +26,7 @@
 
   // The page is readable before the data arrives.
   SSPage.view.append(
-    el('div', { class: 'head' }, el('h1', {}, 'معلومات الدراسة'), badge), el('p', { class: 'lead' }, 'معلومات الشركة الأساسية والقطاعات المرجعية المستخدمة في مقارنة الرواتب بالسوق.'),
+    el('div', { class: 'page-head' }, el('div', {}, el('div', { class: 'head' }, el('h1', {}, 'معلومات الدراسة'), badge), el('p', { class: 'lead' }, 'معلومات الشركة الأساسية والقطاعات المرجعية المستخدمة في مقارنة الرواتب بالسوق.'))),
     el('dl', { class: 'facts' }, [company, field, count, year].map(f => f.node)),
     el('div', { class: 'card block' }, el('h2', {}, 'القطاعات المختارة للمقارنة'), el('p', { class: 'lead' }, 'القطاعات المرجعية التي اختيرت لمقارنة الرواتب بها.'), list),
     el('div', { class: 'card block' }, el('h2', {}, 'دليل المصطلحات'), el('p', { class: 'lead' }, 'أهم المصطلحات المستخدمة في صفحات الدراسة، والرمز المقابل لها في الجداول.'),
