@@ -3,8 +3,9 @@
   const $ = id => document.getElementById(id);
   const say = (t, ok) => $('msg').replaceChildren(t ? el('p', { class: 'msg ' + (ok ? 'ok' : 'err') }, t) : '');
   const STATUS = { pending: ['trial', 'بانتظار المراجعة'], approved: ['paid', 'مفعّل'], rejected: ['expired', 'مرفوض'] };
-  const ACTION = { ORG_CREATED_WITH_TRIAL: 'تسجيل شركة جديدة', PURCHASE_REQUESTED: 'إرسال طلب شراء', PURCHASE_APPROVED: 'تفعيل اشتراك', PURCHASE_REJECTED: 'رفض طلب شراء', TRIAL_EXTENDED: 'تمديد التجربة', TOOL_ACTIVATED: 'تفعيل أداة دون طلب', ORG_SUSPENDED: 'إيقاف حساب شركة', ORG_REACTIVATED: 'إعادة تفعيل حساب شركة', PLATFORM_ADMIN_GRANTED: 'منح صلاحية إدارة المنصة' };
+  const ACTION = { ORG_CREATED_WITH_TRIAL: 'تسجيل شركة جديدة', PURCHASE_REQUESTED: 'إرسال طلب شراء', PURCHASE_APPROVED: 'تفعيل اشتراك', PURCHASE_REJECTED: 'رفض طلب شراء', ACCOUNT_CREATED: 'إنشاء حساب شركة', TRIAL_STARTED: 'أول دخول وبدء التجربة', SEED_FAILED: 'تعذر تجهيز البيانات التجريبية', TRIAL_EXTENDED: 'تمديد التجربة', TOOL_ACTIVATED: 'تفعيل أداة دون طلب', ORG_SUSPENDED: 'إيقاف حساب شركة', ORG_REACTIVATED: 'إعادة تفعيل حساب شركة', PLATFORM_ADMIN_GRANTED: 'منح صلاحية إدارة المنصة' };
   const STATE = { trial: ['trial', 'تجربة'], paid: ['paid', 'مشترك'], expired: ['expired', 'منتهية'], none: ['', 'غير مفعّلة'] };
+  const WAITING = ['', 'لم يدخل بعد'];
   const SUSPENDED = ['expired', 'موقوفة'];
   const ROLE = { owner: 'مالك', editor: 'محرر', viewer: 'مطّلع' };
   const PAGE = 20;
@@ -17,13 +18,13 @@
   const time = v => new Date(v).toLocaleString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' });
   const left = n => n <= 1 ? 'اليوم الأخير' : n === 2 ? 'باقي يومان' : 'باقي ' + n + (n <= 10 ? ' أيام' : ' يوماً');
 
-  // One confirmation dialog for every admin decision. work(values) runs the call; done is shown after the screen reloads.
+  // One dialog for every admin form. work(values) runs the call; done is shown after the screen reloads, then the function work returned, if any.
   function ask({ title, lead, fields, ok, wait, done, work }) {
     const err = el('div', { role: 'alert' }), btn = el('button', { type: 'submit' }, ok);
     const f = el('form', { onsubmit: async ev => {
       ev.preventDefault(); btn.disabled = true;
       const v = Object.fromEntries([...new FormData(f)].map(([k, x]) => [k, x.trim()]));
-      try { await busy(wait, () => work(v)); $('decide').close(); await open(); say(done, true); }
+      try { const next = await busy(wait, () => work(v)); $('decide').close(); await open(); say(done, true); if (typeof next === 'function') next(); }
       catch (e) { err.replaceChildren(el('p', { class: 'msg err' }, message(e))); btn.disabled = false; }
     } }, el('h2', { id: 'dTitle' }, title), el('p', {}, lead), err, fields, el('div', { class: 'row' }, btn, el('button', { type: 'button', class: 'alt', onclick: () => $('decide').close() }, 'إلغاء')));
     $('decide').replaceChildren(f); $('decide').showModal();
@@ -48,6 +49,30 @@
         work: v => rpc('admin_set_org_suspended', { p_org: o.id, p_suspended: true, p_reason: need(v.note, 'اكتب سبب الإيقاف قبل التأكيد.') }) }
     : { title: 'إعادة تفعيل حساب الشركة', lead: o.name + '. تعود الأدوات التي ما زالت مدتها سارية.', fields: noteField('ملاحظة (اختياري)'), ok: 'تأكيد إعادة التفعيل', wait: 'جارٍ إعادة تفعيل الحساب', done: 'تمت إعادة تفعيل حساب الشركة.',
         work: v => rpc('admin_set_org_suspended', { p_org: o.id, p_suspended: false, p_reason: v.note || null }) });
+
+  // wa.me needs the international number without signs. A local Saudi mobile (05 or 5) gets 966.
+  const waNumber = v => { const n = (v || '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/\D/g, '').replace(/^00/, ''); return /^0?5\d{8}$/.test(n) ? '966' + n.replace(/^0/, '') : n; };
+  // Sign-in details, ready to send. password is null when the customer has already chosen their own.
+  function access({ org, name, email, phone, password }) {
+    const url = 'https://payscalehub.com/app/', copied = el('div', { role: 'status' });
+    const text = ['مرحباً' + (name ? ' ' + name : '') + '،', 'حساب ' + org + ' في منصة PayScale Hub جاهز.', '', 'رابط الدخول: ' + url, 'اسم المستخدم: ' + email,
+      password ? 'كلمة المرور: ' + password : 'كلمة المرور: التي اخترتها. وإن نسيتها فاضغط "نسيت كلمة المرور".', ...(password ? ['', 'يمكنك تغيير كلمة المرور بعد الدخول.'] : [])].join('\n');
+    $('decide').replaceChildren(el('h2', { id: 'dTitle' }, 'بيانات الدخول'), el('p', {}, org), el('pre', { class: 'letter' }, text), copied,
+      el('div', { class: 'row' }, el('a', { class: 'btn', id: 'wa', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + waNumber(phone) + '?text=' + encodeURIComponent(text) }, 'إرسال بالواتساب'),
+        el('button', { type: 'button', class: 'alt', onclick: () => navigator.clipboard.writeText(text).then(() => copied.replaceChildren(el('p', { class: 'msg ok' }, 'تم نسخ الرسالة.')), () => copied.replaceChildren(el('p', { class: 'msg err' }, 'تعذر النسخ. حدد النص وانسخه يدوياً.'))) }, 'نسخ الرسالة'),
+        el('button', { type: 'button', class: 'alt', onclick: () => $('decide').close() }, 'إغلاق')),
+      phone ? '' : hint('لا يوجد رقم جوال، فيطلب منك الواتساب اختيار المحادثة.'));
+    $('decide').showModal();
+  }
+  const input = (label, name, o = {}) => [el('label', { for: name }, label), el('input', { id: name, name, required: true, ...o })];
+  const addCompany = () => ask({ title: 'إضافة شركة', lead: 'يعمل الحساب فوراً، وتبدأ التجربة (14 يوماً) من أول دخول.', ok: 'إنشاء الحساب', wait: 'جارٍ إنشاء حساب الشركة', done: 'تم إنشاء حساب الشركة.',
+    fields: [input('اسم الشركة', 'company', { minlength: 2, maxlength: 120 }), input('القطاع (اختياري)', 'sector', { maxlength: 80, required: false }), input('اسم المسؤول (اختياري)', 'name', { maxlength: 80, required: false }),
+      input('البريد الإلكتروني', 'email', { type: 'email', maxlength: 200, dir: 'ltr' }), input('الجوال (اختياري، للواتساب)', 'phone', { type: 'tel', maxlength: 20, dir: 'ltr', required: false })],
+    work: async v => {
+      const { data, error } = await sb.functions.invoke('create-account', { body: v });
+      if (error) { const reply = await (error.context && error.context.json ? error.context.json().catch(() => null) : null); throw new Error((reply && reply.error) || error.message); }
+      return () => access({ org: v.company, name: v.name, email: data.email, phone: v.phone, password: data.password });
+    } });
 
   const HEADS = ['الشركة', 'الأداة', 'المبلغ', 'مرجع الحوالة', 'التاريخ', 'الحالة', 'الإجراء'];
   const requestRow = r => el('tr', {},
@@ -104,8 +129,8 @@
     heads: ['الشركة', 'المالك', 'تاريخ التسجيل', 'المستخدمون', 'الحالة', 'تاريخ الانتهاء', 'الإجراء'],
     words: o => [o.name, o.owner_name, o.owner_email, o.owner_phone],
     row: o => el('tr', {}, td(o.name, o.sector && hint(o.sector)), td(o.owner_name, o.owner_name ? hint(el('bdi', {}, o.owner_email || '')) : el('bdi', {}, o.owner_email || 'لا يوجد مالك')),
-      td(date(o.created_at)), td(String(o.members)), td(tag(o.suspended ? SUSPENDED : STATE[o.state])), td(until(o)), td(el('a', { class: 'btn alt', href: '#org/' + o.id }, 'عرض الشركة'))),
-    filters: [{ key: 'state', label: 'الحالة', options: [['', 'كل الحالات'], ['trial', 'تجربة'], ['paid', 'مشترك'], ['soon', 'تنتهي خلال 30 يوماً'], ['expired', 'منتهية'], ['none', 'غير مفعّلة'], ['suspended', 'موقوفة']], test: (o, v) => v === 'suspended' ? o.suspended : v === 'soon' ? soon(o) : o.state === v },
+      td(date(o.created_at)), td(String(o.members)), td(tag(o.suspended ? SUSPENDED : o.waiting ? WAITING : STATE[o.state])), td(o.waiting ? hint('تبدأ من أول دخول') : until(o)), td(el('a', { class: 'btn alt', href: '#org/' + o.id }, 'عرض الشركة'))),
+    filters: [{ key: 'state', label: 'الحالة', options: [['', 'كل الحالات'], ['trial', 'تجربة'], ['paid', 'مشترك'], ['soon', 'تنتهي خلال 30 يوماً'], ['expired', 'منتهية'], ['waiting', 'لم يدخل بعد'], ['none', 'غير مفعّلة'], ['suspended', 'موقوفة']], test: (o, v) => v === 'suspended' ? o.suspended : v === 'waiting' ? o.waiting : v === 'none' && o.waiting ? false : v === 'soon' ? soon(o) : o.state === v },
       { key: 'sector', label: 'القطاع', options: [['', 'كل القطاعات'], ...distinct(d.orgs, o => o.sector)], test: (o, v) => o.sector === v }] });
 
   function company(d) {
@@ -123,12 +148,13 @@
         el('div', { class: 'card' }, el('h2', {}, 'بيانات الشركة'), el('div', { class: 'facts' }, kv('القطاع', o.sector), kv('المالك', owner.name), kv('البريد', owner.email && el('bdi', {}, owner.email)),
           kv('الجوال', owner.phone && el('bdi', {}, owner.phone)), kv('تاريخ التسجيل', date(o.created_at)), kv('آخر دخول', last && time(last)))),
         el('div', {}, el('h2', {}, 'الأدوات والاشتراك'), table(['الأداة', 'الحالة', 'تاريخ الانتهاء', 'الإجراء'], d.tools.map(t => el('tr', {}, td(t.name),
-          td(tag(t.state === 'none' && !t.available ? ['', 'قريباً'] : STATE[t.state])), td(until(t)),
+          td(tag(t.state === 'none' && !t.available ? ['', 'قريباً'] : STATE[t.state])), td(o.waiting && t.available && t.state === 'none' ? hint('تبدأ من أول دخول') : until(t)),
           td(t.request ? [hint('مرجع الحوالة: ' + (t.request.transfer_reference || 'لم يُذكر')), el('div', { class: 'foot' }, el('button', { onclick: () => decide(t.request, true) }, 'تفعيل الأداة'), el('button', { class: 'alt', onclick: () => decide(t.request, false) }, 'رفض الطلب'))] : el('div', { class: 'foot' }, t.available && !(t.state === 'paid' && !t.ends_at) && el('button', { class: 'alt', onclick: () => activate(o, t) }, t.state === 'paid' ? 'تجديد الاشتراك' : 'تفعيل دون طلب')),
             t.has_trial && t.state !== 'paid' && el('div', { class: 'foot' }, el('button', { class: 'alt', onclick: () => extend(o, t) }, 'تمديد التجربة'))))), 'لا توجد أدوات.')),
         el('div', {}, el('h2', {}, 'المستخدمون'), table(['الاسم', 'البريد', 'الدور', 'آخر دخول'], d.members.map(m => el('tr', {}, td(m.name || 'غير مسجّل'), td(el('bdi', {}, m.email)), td(ROLE[m.role]), td(m.last_sign_in_at ? time(m.last_sign_in_at) : 'لم يدخل بعد'))), 'لا يوجد مستخدمون.'))),
       el('div', { class: 'stack' },
-        el('div', { class: 'card' }, el('h2', {}, 'حساب الدخول'), hint('يُرسل الرابط إلى بريد المالك، ولا تظهر كلمة المرور لأحد.'),
+        el('div', { class: 'card' }, el('h2', {}, 'حساب الدخول'), hint(o.waiting ? 'لم يدخل العميل بعد. تبدأ التجربة من أول دخول.' : o.first_password ? 'ما زال العميل يستعمل كلمة المرور الأولى.' : 'اختار العميل كلمة مروره، ولا تظهر لأحد.'),
+          owner.email && el('button', { class: 'full', type: 'button', onclick: () => access({ org: o.name, name: owner.name, email: owner.email, phone: owner.phone, password: o.first_password }) }, 'إرسال بيانات الدخول'),
           owner.email ? action('إرسال رابط كلمة المرور', 'alt', 'جارٍ إرسال الرابط', 'أُرسل الرابط إلى بريد المالك.', async () => {
             const { error } = await sb.auth.resetPasswordForEmail(owner.email, { redirectTo: new URL('./', location.href).href }); if (error) throw error; }) : hint('لا يوجد مالك مرتبط بالشركة.')),
         el('div', { class: 'card' }, el('h2', {}, 'ملاحظات داخلية'), d.note && hint('آخر تعديل: ' + time(d.note.at)), note,
@@ -146,7 +172,7 @@
   let turn = 0;
   async function open() {
     const [name, id] = location.hash.slice(1).split('/'), key = name === 'org' && !id ? 'orgs' : SCREENS[name] ? name : 'home', [title, lead, fn, draw, pending] = SCREENS[key], mine = ++turn;
-    say(''); $('title').textContent = title; $('lead').textContent = lead; $('back').hidden = key !== 'org';
+    say(''); $('title').textContent = title; $('lead').textContent = lead; $('back').hidden = key !== 'org'; $('add').hidden = key !== 'orgs';
     document.querySelectorAll('#nav a').forEach(a => a.getAttribute('href') === (key === 'org' ? '#orgs' : '#' + key) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     $('view').replaceChildren(el('div', { class: 'skeleton', role: 'status', 'aria-label': 'جارٍ التحميل' }));
     try {
@@ -161,6 +187,7 @@
     }
   }
   $('logout').addEventListener('click', async () => { await sb.auth.signOut(); location.replace('./'); });
+  $('add').addEventListener('click', addCompany);
   addEventListener('hashchange', open);
   sb.auth.getSession().then(({ data }) => { if (!data.session) return location.replace('./'); $('who').textContent = data.session.user.email; return open(); }).catch(e => { $('view').replaceChildren(); say(message(e)); });
 })();
