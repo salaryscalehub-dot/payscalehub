@@ -1,5 +1,5 @@
 (function () {
-  const { sb, rpc, message, el, date, money } = PSH;
+  const { sb, rpc, message, busy, el, date, money } = PSH;
   const $ = id => document.getElementById(id);
   const TOOL_URL = {};                       // filled when a tool goes live, e.g. SALARY_SCALE: 'salary-scale/'
   const here = location.origin + location.pathname;
@@ -13,11 +13,11 @@
     return [el('label', { for: id }, label), el('input', { id, required: true, ...attrs }), hint && el('p', { class: 'hint' }, hint)];
   }
   // One submit path for every form: disables the button, shows errors, never submits twice.
-  function form(title, lead, fields, button, onSubmit, ...after) {
+  function form(title, lead, fields, button, wait, onSubmit, ...after) {
     const btn = el('button', { class: 'full', type: 'submit' }, button);
     const f = el('form', { class: 'card', onsubmit: async ev => {
       ev.preventDefault(); say(''); btn.disabled = true;
-      try { await onSubmit(Object.fromEntries(new FormData(f))); } catch (e) { say(message(e)); } finally { btn.disabled = false; }
+      try { await busy(wait, () => onSubmit(Object.fromEntries(new FormData(f)))); } catch (e) { say(message(e)); } finally { btn.disabled = false; }
     } }, el('h1', {}, title), lead && el('p', { class: 'lead' }, lead), fields, btn, after);
     return f;
   }
@@ -29,14 +29,14 @@
     show(true, form('تسجيل الدخول', null, [
       field('البريد الإلكتروني', { name: 'email', type: 'email', autocomplete: 'email' }),
       field('كلمة المرور', { name: 'password', type: 'password', autocomplete: 'current-password' })
-    ], 'دخول', async v => { must(await sb.auth.signInWithPassword(v)); await route(); },
+    ], 'تسجيل الدخول', 'جارٍ تسجيل الدخول', async v => { must(await sb.auth.signInWithPassword(v)); await route(); },
     el('div', { class: 'row' }, swap('إنشاء حساب جديد', signup), swap('نسيت كلمة المرور', forgot))));
   }
   function signup() {
     show(true, form('ابدأ تجربتك المجانية', '14 يوماً، دون دفع مسبق.', [
       field('البريد الإلكتروني للعمل', { name: 'email', type: 'email', autocomplete: 'email' }),
       field('كلمة المرور', PW, '10 أحرف على الأقل، وفيها حروف وأرقام.')
-    ], 'إنشاء الحساب', async v => {
+    ], 'إنشاء الحساب', 'جارٍ إنشاء الحساب', async v => {
       const d = must(await sb.auth.signUp({ ...v, options: { emailRedirectTo: here } }));
       if (d.session) return route();
       show(true, el('div', { class: 'card' }, el('h1', {}, 'تحقق من بريدك'),
@@ -48,20 +48,20 @@
   function forgot() {
     show(true, form('استعادة كلمة المرور', 'أدخل بريدك وسنرسل لك رابطاً لاختيار كلمة مرور جديدة.', [
       field('البريد الإلكتروني', { name: 'email', type: 'email', autocomplete: 'email' })
-    ], 'إرسال الرابط', async v => {
+    ], 'إرسال رابط الاستعادة', 'جارٍ إرسال الرابط', async v => {
       must(await sb.auth.resetPasswordForEmail(v.email, { redirectTo: here }));
       login(); say('إن كان البريد مسجلاً لدينا، فسيصلك رابط الاستعادة خلال دقائق.', true);
     }, el('div', { class: 'row' }, swap('العودة إلى تسجيل الدخول', login))));
   }
   function newPassword() {
-    show(true, form('كلمة مرور جديدة', null, [field('كلمة المرور الجديدة', PW, '10 أحرف على الأقل، وفيها حروف وأرقام.')], 'حفظ',
+    show(true, form('كلمة مرور جديدة', null, [field('كلمة المرور الجديدة', PW, '10 أحرف على الأقل، وفيها حروف وأرقام.')], 'حفظ كلمة المرور', 'جارٍ حفظ كلمة المرور',
       async v => { must(await sb.auth.updateUser(v)); recovering = false; await route(); say('تم تغيير كلمة المرور.', true); }));
   }
   function company() {
     show(true, form('بيانات الشركة', 'خطوة أخيرة، ثم تبدأ تجربتك لمدة 14 يوماً.', [
       field('اسم الشركة', { name: 'name', minlength: 2, maxlength: 120, autocomplete: 'organization' }),
       field('القطاع (اختياري)', { name: 'sector', maxlength: 80, required: false })
-    ], 'ابدأ التجربة', async v => { await rpc('create_org_with_trial', { p_name: v.name, p_sector: v.sector || null }); await route(); }));
+    ], 'بدء التجربة المجانية', 'جارٍ تجهيز حساب الشركة', async v => { await rpc('create_org_with_trial', { p_name: v.name, p_sector: v.sector || null }); await route(); }));
   }
 
   const STATE = {
@@ -73,7 +73,7 @@
   function toolCard(org, t) {
     const [cls, text] = STATE[t.state](t), open = t.state === 'trial' || t.state === 'paid';
     return el('article', { class: 'card tool', 'data-tool': t.code },
-      el('span', { class: 'tag ' + cls }, text), el('h2', {}, t.name), t.description && el('p', {}, t.description),
+      el('div', { class: 'top' }, el('h2', {}, t.name), el('span', { class: 'tag ' + cls }, text)), t.description && el('p', {}, t.description),
       t.state === 'expired' && el('p', {}, 'الأداة مقفلة حالياً، وبياناتك محفوظة. اشترِ الأداة لفتحها من جديد.'),
       el('div', { class: 'foot' },
         open && (TOOL_URL[t.code] ? el('a', { class: 'btn', href: TOOL_URL[t.code] + '?org=' + org.id }, 'فتح الأداة') : el('span', { class: 'hint' }, 'الأداة قيد التجهيز وستُفتح هنا.')),
@@ -85,12 +85,12 @@
       el('div', { class: 'grid' }, o.tools.map(t => toolCard(o, t))))));
   }
   function buy(org, t) {
-    const err = el('div', { role: 'alert' }), btn = el('button', { type: 'submit' }, 'إرسال الطلب');
+    const err = el('div', { role: 'alert' }), btn = el('button', { type: 'submit' }, 'إرسال طلب الشراء');
     const f = el('form', { onsubmit: async ev => {
       ev.preventDefault(); btn.disabled = true; err.replaceChildren();
       const v = Object.fromEntries(new FormData(f));
       try {
-        await rpc('request_purchase', { p_org: org.id, p_tool: t.code, p_reference: v.reference || null, p_note: v.note || null });
+        await busy('جارٍ إرسال طلب الشراء', () => rpc('request_purchase', { p_org: org.id, p_tool: t.code, p_reference: v.reference || null, p_note: v.note || null }));
         $('buy').close(); await route(); say('وصل طلبك. نراجعه ونفعّل الأداة بعد تأكيد الحوالة.', true);
       } catch (e) { err.replaceChildren(el('p', { class: 'msg err' }, message(e))); btn.disabled = false; }
     } }, el('h2', { id: 'buyTitle' }, 'شراء ' + t.name), el('p', {}, 'المبلغ: ' + money(t.price) + ' بحوالة بنكية. تُفعّل الأداة بعد تأكيد الحوالة.'), err,

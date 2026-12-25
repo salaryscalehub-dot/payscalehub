@@ -32,7 +32,19 @@ window.PSH = (function () {
     kids.flat(Infinity).forEach(k => { if (k != null && k !== false) n.append(k); });
     return n;
   }
+  // Waiting overlay for any operation that is not instant. Always closes, including on error.
+  let waiting = 0, box;
+  async function busy(text, work) {
+    if (!box) {
+      box = el('dialog', { class: 'busy', 'aria-live': 'polite' }, el('div', { class: 'spin' }), el('strong'), el('p', { class: 'hint' }, 'يرجى الانتظار، قد يستغرق ذلك عدة ثوان.'));
+      box.addEventListener('cancel', ev => ev.preventDefault());
+      document.body.append(box);
+    }
+    box.querySelector('strong').textContent = text;
+    if (waiting++ === 0) box.showModal();
+    try { return await work(t => { box.querySelector('strong').textContent = t; }); } finally { if (--waiting === 0) box.close(); }
+  }
   const date = v => v ? new Date(v).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Riyadh' }) : '';
   const money = v => Number(v).toLocaleString('en-US') + ' ريال';
-  return { sb, rpc, message, el, date, money };
+  return { sb, rpc, message, busy, el, date, money };
 })();
