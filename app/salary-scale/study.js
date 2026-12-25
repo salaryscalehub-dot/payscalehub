@@ -20,14 +20,14 @@
     ['الموظفون المتأثرون', 'Affected Employees', 'عدد الموظفين الذين ستتأثر رواتبهم خلال التعديل المقترح.']
   ];
   const wait = () => el('div', { class: 'skeleton' });
-  const fact = label => { const dd = el('dd', {}, wait()); return { node: el('div', { class: 'fact' }, el('dt', {}, label), dd), set: v => dd.replaceChildren(v || '-') }; };
-  const company = fact('اسم الشركة'), field = fact('القطاع'), count = fact('عدد القطاعات المرجعية'), year = fact('تاريخ الدراسة');
+  const fact = (label, note, pic) => { const box = el('div', { class: 'kpi-value' }, wait()); return { node: el('div', { class: 'kpi' }, el('div', {}, el('div', { class: 'kpi-label' }, label), box, el('div', { class: 'kpi-sub' }, note)), el('div', { class: 'kpi-icon', 'aria-hidden': 'true' }, pic)), set: v => box.replaceChildren(v || '-') }; };
+  const company = fact('اسم الشركة', 'الشركة صاحبة الدراسة', '🏢'), field = fact('القطاع', 'مجال عمل الشركة', '💼'), count = fact('عدد القطاعات المرجعية', 'القطاعات المستخدمة في المقارنة', '📊'), year = fact('تاريخ الدراسة', 'سنة إعداد الدراسة', '🗓️');
   const badge = el('span', { class: 'tag info', hidden: true }, 'بيانات تجريبية'), list = el('ul', { class: 'sector-list' }, el('li', {}, wait()), el('li', {}, wait()));
 
   // The page is readable before the data arrives.
   SSPage.view.append(
     el('div', { class: 'study-card first' }, el('div', { class: 'title-row' }, el('h1', {}, 'معلومات الدراسة والقطاعات المختارة'), badge), el('p', {}, 'عرض معلومات الشركة الأساسية والقطاعات المرجعية المستخدمة في الدراسة المعيارية للرواتب.')),
-    el('dl', { class: 'study-facts' }, [company, field, count, year].map(f => f.node)),
+    el('div', { class: 'study-card study-facts' }, el('div', { class: 'kpis' }, [company, field, count, year].map(f => f.node))),
     el('div', { class: 'study-card' }, el('h2', {}, 'القطاعات المختارة للمقارنة'), el('p', {}, 'قائمة القطاعات المرجعية التي تم اختيارها لاستخدامها في المقارنة المعيارية للرواتب.'), list),
     el('div', { class: 'study-card' }, el('h2', {}, 'دليل المصطلحات المستخدمة في الدراسة'), el('p', {}, 'توضيح لأهم المصطلحات المستخدمة في صفحات الدراسة.'),
       el('div', { class: 'terms-wrap' }, el('table', { class: 'terms' }, el('thead', {}, el('tr', {}, ['المصطلح', 'الرمز', 'التعريف'].map(t => el('th', { scope: 'col' }, t)))),
