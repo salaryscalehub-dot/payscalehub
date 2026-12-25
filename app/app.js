@@ -87,8 +87,9 @@
           : org.role === 'owner' && el('button', { class: open ? 'alt' : '', onclick: () => buy(org, t) }, 'شراء: ' + money(t.price)))));
   }
   function dashboard(ws) {
-    show(false, ...ws.orgs.map(o => el('section', {}, el('h1', {}, o.name), el('p', { class: 'lead' }, 'أدوات شركتك وحالة اشتراكها.'),
-      el('div', { class: 'grid' }, o.tools.map(t => toolCard(o, t))))));
+    show(false, ...ws.orgs.map(o => el('section', {}, el('h1', {}, o.name), o.suspended
+      ? el('div', { class: 'card' }, el('h2', {}, 'حساب الشركة موقوف'), el('p', {}, 'الأدوات مقفلة حالياً، وبياناتك محفوظة. تواصل مع إدارة المنصة لإعادة التفعيل.'), el('a', { class: 'btn', href: '../#contact' }, 'تواصل معنا'))
+      : [el('p', { class: 'lead' }, 'أدوات شركتك وحالة اشتراكها.'), el('div', { class: 'grid' }, o.tools.map(t => toolCard(o, t)))])));
   }
   function buy(org, t) {
     const err = el('div', { role: 'alert' }), btn = el('button', { type: 'submit' }, 'إرسال طلب الشراء');

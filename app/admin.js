@@ -3,8 +3,9 @@
   const $ = id => document.getElementById(id);
   const say = (t, ok) => $('msg').replaceChildren(t ? el('p', { class: 'msg ' + (ok ? 'ok' : 'err') }, t) : '');
   const STATUS = { pending: ['trial', 'بانتظار المراجعة'], approved: ['paid', 'مفعّل'], rejected: ['expired', 'مرفوض'] };
-  const ACTION = { ORG_CREATED_WITH_TRIAL: 'تسجيل شركة جديدة', PURCHASE_REQUESTED: 'إرسال طلب شراء', PURCHASE_APPROVED: 'تفعيل اشتراك', PURCHASE_REJECTED: 'رفض طلب شراء', PLATFORM_ADMIN_GRANTED: 'منح صلاحية إدارة المنصة' };
+  const ACTION = { ORG_CREATED_WITH_TRIAL: 'تسجيل شركة جديدة', PURCHASE_REQUESTED: 'إرسال طلب شراء', PURCHASE_APPROVED: 'تفعيل اشتراك', PURCHASE_REJECTED: 'رفض طلب شراء', TRIAL_EXTENDED: 'تمديد التجربة', TOOL_ACTIVATED: 'تفعيل أداة دون طلب', ORG_SUSPENDED: 'إيقاف حساب شركة', ORG_REACTIVATED: 'إعادة تفعيل حساب شركة', PLATFORM_ADMIN_GRANTED: 'منح صلاحية إدارة المنصة' };
   const STATE = { trial: ['trial', 'تجربة'], paid: ['paid', 'مشترك'], expired: ['expired', 'منتهية'], none: ['', 'غير مفعّلة'] };
+  const SUSPENDED = ['expired', 'موقوفة'];
   const ROLE = { owner: 'مالك', editor: 'محرر', viewer: 'مطّلع' };
   const PAGE = 20;
   const tag = ([cls, text]) => el('span', { class: 'tag ' + cls }, text);
@@ -16,22 +17,37 @@
   const time = v => new Date(v).toLocaleString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' });
   const left = n => n <= 1 ? 'اليوم الأخير' : n === 2 ? 'باقي يومان' : 'باقي ' + n + (n <= 10 ? ' أيام' : ' يوماً');
 
-  function decide(r, approve) {
-    const err = el('div', { role: 'alert' }), btn = el('button', { type: 'submit' }, approve ? 'تأكيد التفعيل' : 'تأكيد الرفض');
+  // One confirmation dialog for every admin decision. work(values) runs the call; done is shown after the screen reloads.
+  function ask({ title, lead, fields, ok, wait, done, work }) {
+    const err = el('div', { role: 'alert' }), btn = el('button', { type: 'submit' }, ok);
     const f = el('form', { onsubmit: async ev => {
       ev.preventDefault(); btn.disabled = true;
-      const v = Object.fromEntries(new FormData(f)), note = v.note.trim();
-      try {
-        if (!approve && !note) throw new Error('اكتب سبب الرفض قبل التأكيد.');
-        await busy(approve ? 'جارٍ تفعيل الأداة' : 'جارٍ حفظ القرار', () => rpc('admin_decide_request', { p_request: r.id, p_approve: approve, p_period: approve ? v.period : null, p_note: note || null }));
-        $('decide').close(); await open(); say(approve ? 'تم تفعيل الأداة للشركة.' : 'تم رفض الطلب.', true);
-      } catch (e) { err.replaceChildren(el('p', { class: 'msg err' }, message(e))); btn.disabled = false; }
-    } }, el('h2', { id: 'dTitle' }, (approve ? 'تفعيل ' : 'رفض طلب ') + r.tool_name), el('p', {}, r.org_name + '، ' + money(r.amount_sar)), err,
-      approve && [el('label', { for: 'period' }, 'مدة الاشتراك'), el('select', { id: 'period', name: 'period' }, el('option', { value: 'year' }, 'سنة واحدة'), el('option', { value: 'lifetime' }, 'دون تاريخ انتهاء'))],
-      el('label', { for: 'note' }, approve ? 'ملاحظة (اختياري)' : 'سبب الرفض'), el('input', { id: 'note', name: 'note', maxlength: 500 }),
-      el('div', { class: 'row' }, btn, el('button', { type: 'button', class: 'alt', onclick: () => $('decide').close() }, 'إلغاء')));
+      const v = Object.fromEntries([...new FormData(f)].map(([k, x]) => [k, x.trim()]));
+      try { await busy(wait, () => work(v)); $('decide').close(); await open(); say(done, true); }
+      catch (e) { err.replaceChildren(el('p', { class: 'msg err' }, message(e))); btn.disabled = false; }
+    } }, el('h2', { id: 'dTitle' }, title), el('p', {}, lead), err, fields, el('div', { class: 'row' }, btn, el('button', { type: 'button', class: 'alt', onclick: () => $('decide').close() }, 'إلغاء')));
     $('decide').replaceChildren(f); $('decide').showModal();
   }
+  const noteField = label => [el('label', { for: 'note' }, label), el('input', { id: 'note', name: 'note', maxlength: 500 })];
+  const periodField = () => [el('label', { for: 'period' }, 'مدة الاشتراك'), el('select', { id: 'period', name: 'period' }, el('option', { value: 'year' }, 'سنة واحدة'), el('option', { value: 'lifetime' }, 'دون تاريخ انتهاء'))];
+  const need = (v, text) => { if (!v) throw new Error(text); return v; };
+
+  const decide = (r, approve) => ask({ title: (approve ? 'تفعيل ' : 'رفض طلب ') + r.tool_name, lead: r.org_name + '، ' + money(r.amount_sar),
+    fields: approve ? [periodField(), noteField('ملاحظة (اختياري)')] : noteField('سبب الرفض'), ok: approve ? 'تأكيد التفعيل' : 'تأكيد الرفض',
+    wait: approve ? 'جارٍ تفعيل الأداة' : 'جارٍ حفظ القرار', done: approve ? 'تم تفعيل الأداة للشركة.' : 'تم رفض الطلب.',
+    work: v => rpc('admin_decide_request', { p_request: r.id, p_approve: approve, p_period: approve ? v.period : null, p_note: (approve ? v.note : need(v.note, 'اكتب سبب الرفض قبل التأكيد.')) || null }) });
+  const activate = (o, t) => ask({ title: 'تفعيل ' + t.name, lead: o.name + '، دون طلب شراء.' + (t.state === 'paid' ? ' تُضاف السنة بعد نهاية الاشتراك الحالي.' : ''),
+    fields: [periodField(), noteField('ملاحظة (اختياري)')], ok: 'تأكيد التفعيل', wait: 'جارٍ تفعيل الأداة', done: 'تم تفعيل الأداة للشركة.',
+    work: v => rpc('admin_activate_tool', { p_org: o.id, p_tool: t.code, p_period: v.period, p_note: v.note || null }) });
+  const extend = (o, t) => ask({ title: 'تمديد تجربة ' + t.name, lead: o.name + '. ' + (t.state === 'trial' ? left(t.days_left) + '، وتُضاف أيام التمديد إلى المتبقي.' : 'انتهت التجربة، ويبدأ التمديد من اليوم.'),
+    fields: [el('label', { for: 'days' }, 'عدد أيام التمديد (من 1 إلى 60)'), el('input', { id: 'days', name: 'days', type: 'number', min: 1, max: 60, step: 1, value: 14, required: true }), noteField('ملاحظة (اختياري)')],
+    ok: 'تأكيد التمديد', wait: 'جارٍ تمديد التجربة', done: 'تم تمديد التجربة.',
+    work: v => rpc('admin_extend_trial', { p_org: o.id, p_tool: t.code, p_days: Number(v.days), p_note: v.note || null }) });
+  const suspend = (o, on) => ask(on
+    ? { title: 'إيقاف حساب الشركة', lead: o.name + '. تُقفل كل الأدوات فوراً، وتبقى البيانات محفوظة.', fields: noteField('سبب الإيقاف (لا تراه الشركة)'), ok: 'تأكيد الإيقاف', wait: 'جارٍ إيقاف الحساب', done: 'تم إيقاف حساب الشركة.',
+        work: v => rpc('admin_set_org_suspended', { p_org: o.id, p_suspended: true, p_reason: need(v.note, 'اكتب سبب الإيقاف قبل التأكيد.') }) }
+    : { title: 'إعادة تفعيل حساب الشركة', lead: o.name + '. تعود الأدوات التي ما زالت مدتها سارية.', fields: noteField('ملاحظة (اختياري)'), ok: 'تأكيد إعادة التفعيل', wait: 'جارٍ إعادة تفعيل الحساب', done: 'تمت إعادة تفعيل حساب الشركة.',
+        work: v => rpc('admin_set_org_suspended', { p_org: o.id, p_suspended: false, p_reason: v.note || null }) });
 
   const HEADS = ['الشركة', 'الأداة', 'المبلغ', 'مرجع الحوالة', 'التاريخ', 'الحالة', 'الإجراء'];
   const requestRow = r => el('tr', {},
@@ -88,8 +104,8 @@
     heads: ['الشركة', 'المالك', 'تاريخ التسجيل', 'المستخدمون', 'الحالة', 'تاريخ الانتهاء', 'الإجراء'],
     words: o => [o.name, o.owner_name, o.owner_email, o.owner_phone],
     row: o => el('tr', {}, td(o.name, o.sector && hint(o.sector)), td(o.owner_name, o.owner_name ? hint(el('bdi', {}, o.owner_email || '')) : el('bdi', {}, o.owner_email || 'لا يوجد مالك')),
-      td(date(o.created_at)), td(String(o.members)), td(tag(STATE[o.state])), td(until(o)), td(el('a', { class: 'btn alt', href: '#org/' + o.id }, 'عرض الشركة'))),
-    filters: [{ key: 'state', label: 'الحالة', options: [['', 'كل الحالات'], ['trial', 'تجربة'], ['paid', 'مشترك'], ['soon', 'تنتهي خلال 30 يوماً'], ['expired', 'منتهية'], ['none', 'غير مفعّلة']], test: (o, v) => v === 'soon' ? soon(o) : o.state === v },
+      td(date(o.created_at)), td(String(o.members)), td(tag(o.suspended ? SUSPENDED : STATE[o.state])), td(until(o)), td(el('a', { class: 'btn alt', href: '#org/' + o.id }, 'عرض الشركة'))),
+    filters: [{ key: 'state', label: 'الحالة', options: [['', 'كل الحالات'], ['trial', 'تجربة'], ['paid', 'مشترك'], ['soon', 'تنتهي خلال 30 يوماً'], ['expired', 'منتهية'], ['none', 'غير مفعّلة'], ['suspended', 'موقوفة']], test: (o, v) => v === 'suspended' ? o.suspended : v === 'soon' ? soon(o) : o.state === v },
       { key: 'sector', label: 'القطاع', options: [['', 'كل القطاعات'], ...distinct(d.orgs, o => o.sector)], test: (o, v) => o.sector === v }] });
 
   function company(d) {
@@ -102,20 +118,23 @@
     } }, text); return [b, box]; };
     const note = el('textarea', { rows: 5, maxlength: 2000, 'aria-label': 'ملاحظات داخلية', placeholder: 'ملاحظة لا تراها الشركة' }); note.value = d.note ? d.note.text : '';
     const last = d.members.map(m => m.last_sign_in_at).filter(Boolean).sort().pop();
-    return [el('div', { class: 'split' },
+    return [o.suspended_at && el('p', { class: 'msg err' }, 'حساب الشركة موقوف منذ ' + date(o.suspended_at) + '. السبب: ' + (o.suspend_reason || 'غير مسجّل')), el('div', { class: 'split' },
       el('div', { class: 'stack' },
         el('div', { class: 'card' }, el('h2', {}, 'بيانات الشركة'), el('div', { class: 'facts' }, kv('القطاع', o.sector), kv('المالك', owner.name), kv('البريد', owner.email && el('bdi', {}, owner.email)),
           kv('الجوال', owner.phone && el('bdi', {}, owner.phone)), kv('تاريخ التسجيل', date(o.created_at)), kv('آخر دخول', last && time(last)))),
-        el('div', {}, el('h2', {}, 'الأدوات والاشتراك'), table(['الأداة', 'الحالة', 'تاريخ الانتهاء', 'طلب الشراء'], d.tools.map(t => el('tr', {}, td(t.name),
+        el('div', {}, el('h2', {}, 'الأدوات والاشتراك'), table(['الأداة', 'الحالة', 'تاريخ الانتهاء', 'الإجراء'], d.tools.map(t => el('tr', {}, td(t.name),
           td(tag(t.state === 'none' && !t.available ? ['', 'قريباً'] : STATE[t.state])), td(until(t)),
-          td(t.request ? [hint('مرجع الحوالة: ' + (t.request.transfer_reference || 'لم يُذكر')), el('div', { class: 'foot' }, el('button', { onclick: () => decide(t.request, true) }, 'تفعيل الأداة'), el('button', { class: 'alt', onclick: () => decide(t.request, false) }, 'رفض الطلب'))] : hint('لا يوجد طلب معلق')))), 'لا توجد أدوات.')),
+          td(t.request ? [hint('مرجع الحوالة: ' + (t.request.transfer_reference || 'لم يُذكر')), el('div', { class: 'foot' }, el('button', { onclick: () => decide(t.request, true) }, 'تفعيل الأداة'), el('button', { class: 'alt', onclick: () => decide(t.request, false) }, 'رفض الطلب'))] : el('div', { class: 'foot' }, t.available && !(t.state === 'paid' && !t.ends_at) && el('button', { class: 'alt', onclick: () => activate(o, t) }, t.state === 'paid' ? 'تجديد الاشتراك' : 'تفعيل دون طلب')),
+            t.has_trial && t.state !== 'paid' && el('div', { class: 'foot' }, el('button', { class: 'alt', onclick: () => extend(o, t) }, 'تمديد التجربة'))))), 'لا توجد أدوات.')),
         el('div', {}, el('h2', {}, 'المستخدمون'), table(['الاسم', 'البريد', 'الدور', 'آخر دخول'], d.members.map(m => el('tr', {}, td(m.name || 'غير مسجّل'), td(el('bdi', {}, m.email)), td(ROLE[m.role]), td(m.last_sign_in_at ? time(m.last_sign_in_at) : 'لم يدخل بعد'))), 'لا يوجد مستخدمون.'))),
       el('div', { class: 'stack' },
         el('div', { class: 'card' }, el('h2', {}, 'حساب الدخول'), hint('يُرسل الرابط إلى بريد المالك، ولا تظهر كلمة المرور لأحد.'),
           owner.email ? action('إرسال رابط كلمة المرور', 'alt', 'جارٍ إرسال الرابط', 'أُرسل الرابط إلى بريد المالك.', async () => {
             const { error } = await sb.auth.resetPasswordForEmail(owner.email, { redirectTo: new URL('./', location.href).href }); if (error) throw error; }) : hint('لا يوجد مالك مرتبط بالشركة.')),
         el('div', { class: 'card' }, el('h2', {}, 'ملاحظات داخلية'), d.note && hint('آخر تعديل: ' + time(d.note.at)), note,
-          action('حفظ الملاحظة', '', 'جارٍ حفظ الملاحظة', 'تم حفظ الملاحظة.', () => rpc('web_admin_save_note', { p_org: o.id, p_note: note.value })))))];
+          action('حفظ الملاحظة', '', 'جارٍ حفظ الملاحظة', 'تم حفظ الملاحظة.', () => rpc('web_admin_save_note', { p_org: o.id, p_note: note.value }))),
+        el('div', { class: 'card' }, el('h2', {}, 'حالة الحساب'), hint(o.suspended_at ? 'أدوات الشركة مقفلة، وبياناتها محفوظة.' : 'الإيقاف يقفل كل أدوات الشركة فوراً، ولا يحذف بياناتها.'),
+          el('button', { class: 'full alt', type: 'button', onclick: () => suspend(o, !o.suspended_at) }, o.suspended_at ? 'إعادة تفعيل الحساب' : 'إيقاف الحساب'))))];
   }
 
   const SCREENS = {
@@ -135,7 +154,7 @@
       if (mine !== turn) return;                       // the admin already moved to another section
       const n = pending(d); $('pendingCount').hidden = !n; $('pendingCount').textContent = n;
       if (key === 'org') $('title').textContent = d.org.name;
-      $('side').hidden = false; $('view').replaceChildren(...draw(d));
+      $('side').hidden = false; $('view').replaceChildren(...draw(d).filter(Boolean));
     } catch (e) {
       if (mine !== turn) return;
       $('view').replaceChildren(el('button', { class: 'alt', onclick: open }, 'إعادة المحاولة')); say(message(e));
