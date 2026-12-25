@@ -3,11 +3,19 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://uraubuuuzzmorphyzwjy.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
-<title>PayScale Hub | إدارة المنصة</title><link rel="stylesheet" href="shared/app.css">
+<title>PayScale Hub | إدارة المنصة</title><link rel="stylesheet" href="shared/app.css"><link rel="stylesheet" href="admin.css">
 </head>
-<body>
-<header><a class="brand" href="./" dir="ltr">PayScale <span>Hub</span></a><nav><a href="./">حساب الشركة</a></nav></header>
-<main><h1>إدارة المنصة</h1><p class="lead">طلبات الشراء والشركات المسجلة.</p><div id="msg" role="alert"></div><div id="view"><div class="skeleton" role="status" aria-label="جارٍ التحميل"></div></div></main>
+<body class="admin">
+<aside class="side" id="side" hidden>
+  <a class="side-brand" href="#home"><strong dir="ltr">PayScale Hub</strong><small>إدارة المنصة</small></a>
+  <nav id="nav" aria-label="أقسام الإدارة">
+    <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/></svg>نظرة عامة</a>
+    <a href="#requests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h6M9 16h4"/></svg>طلبات الشراء<span class="count" id="pendingCount" hidden></span></a>
+    <a href="#orgs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5h10v16M14 10h6v11M7 9h4M7 13h4M7 17h4"/></svg>الشركات</a>
+  </nav>
+  <div class="side-foot"><bdi id="who"></bdi><a href="./">حساب الشركة</a><button class="link" id="logout">تسجيل الخروج</button></div>
+</aside>
+<main><h1 id="title">إدارة المنصة</h1><p class="lead" id="lead"></p><div id="msg" role="alert"></div><div id="view"><div class="skeleton" role="status" aria-label="جارٍ التحميل"></div></div></main>
 <dialog id="decide" aria-labelledby="dTitle"></dialog>
 <script src="shared/vendor/supabase.js"></script><script src="shared/client.js"></script><script src="admin.js"></script>
 </body></html>

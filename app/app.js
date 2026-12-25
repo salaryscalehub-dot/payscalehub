@@ -35,10 +35,15 @@
   }
   function signup() {
     show(true, form('ابدأ تجربتك المجانية', '14 يوماً، دون دفع مسبق.', [
+      field('الاسم الكامل', { name: 'full_name', minlength: 2, maxlength: 80, autocomplete: 'name' }),
+      field('رقم الجوال', { name: 'phone', type: 'tel', dir: 'ltr', autocomplete: 'tel', pattern: '[+]?[0-9\u0660-\u0669 ]{9,16}', title: 'اكتب رقم الجوال بالأرقام فقط، مثل 0500000000' }),
       field('البريد الإلكتروني للعمل', { name: 'email', type: 'email', autocomplete: 'email' }),
       field('كلمة المرور', PW, '10 أحرف على الأقل، وفيها حروف وأرقام.')
     ], 'إنشاء الحساب', 'جارٍ إنشاء الحساب', async v => {
-      const d = must(await sb.auth.signUp({ ...v, options: { emailRedirectTo: here } }));
+      const full_name = v.full_name.trim(), phone = v.phone.replace(/[\u0660-\u0669]/g, c => c.charCodeAt(0) - 0x660).replace(/ /g, '');
+      if (full_name.length < 2) throw new Error('اكتب اسمك الكامل.');
+      if (!/^[+]?[0-9]{9,15}$/.test(phone)) throw new Error('رقم الجوال غير صحيح. اكتبه بالأرقام فقط، مثل 0500000000.');
+      const d = must(await sb.auth.signUp({ email: v.email, password: v.password, options: { emailRedirectTo: here, data: { full_name, phone } } }));
       if (d.session) return route();
       show(true, el('div', { class: 'card' }, el('h1', {}, 'تحقق من بريدك'),
         el('p', {}, 'أرسلنا رابط التأكيد إلى ', el('bdi', {}, v.email), '. افتح الرابط لإكمال التسجيل.'),

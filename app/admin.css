@@ -1,0 +1,29 @@
+/* Admin frame. Colours come from shared/app.css. */
+body.admin{min-height:100vh}
+.admin .side{position:fixed;inset-block:0;inset-inline-start:0;width:224px;background:var(--side);color:var(--side-text);padding:18px 12px;display:flex;flex-direction:column;overflow-y:auto}
+.side:not([hidden])~main{margin-inline-start:224px}
+.admin main{max-width:1240px;margin-inline-end:0;padding:20px 24px 32px}
+.side a,.side button.link{color:var(--side-text);text-decoration:none}
+.side-brand{padding:0 10px 14px;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,.13)}
+.side-brand strong{display:block;text-align:right;font-size:15px}.side-brand small{color:var(--side-muted);font-size:12px}
+.side nav{display:grid;gap:4px}
+.side nav a{display:flex;align-items:center;gap:10px;min-height:42px;padding:6px 10px;border-radius:var(--radius-s);font-weight:600}
+.side nav a:hover{background:rgba(255,255,255,.07)}.side nav a[aria-current]{background:rgba(255,255,255,.15)}
+.side svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.side .count{margin-inline-start:auto;background:var(--warning-bg);color:var(--warning-text);border-radius:999px;font-size:12px;padding:0 9px}
+.side-foot{margin-top:auto;padding:14px 10px 0;border-top:1px solid rgba(255,255,255,.13);display:grid;justify-items:start;font-size:12px;color:var(--side-muted);overflow-wrap:anywhere}
+.side-foot a,.side-foot button.link{font-size:12px;height:32px;min-height:32px;padding:0;display:inline-flex;align-items:center}
+.side :focus-visible{outline-color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.kpis .card{padding:14px 16px}.kpis span{color:var(--muted);font-size:12px}.kpis b{display:block;font-size:22px;line-height:1.4}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.admin section+section{margin-top:16px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--border);font-size:13px}.item:first-of-type{border-top:0}
+.item b{font-weight:600;display:block}.item .hint,td .hint{font-size:12px;margin:0}
+.filters{display:flex;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-bottom:12px}.filters input{flex:1 1 240px;width:auto}.filters select{flex:0 1 180px;width:auto}
+td button{height:32px;min-height:32px;padding:0 12px;font-size:12px}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:13px}.pager div{display:flex;gap:6px}
+@media (max-width:900px){
+  .admin .side{position:static;width:auto;padding:12px}.side:not([hidden])~main{margin-inline-start:0}.admin main{padding:16px 14px 32px}
+  .side nav{display:flex;overflow-x:auto}.side nav a{white-space:nowrap}.side-foot{display:flex;gap:4px 16px;flex-wrap:wrap;align-items:center;margin-top:10px;padding-top:6px}
+  .kpis{grid-template-columns:1fr 1fr}.pair{grid-template-columns:1fr}.admin td,.admin th{white-space:nowrap}td button{min-height:40px}
+}
