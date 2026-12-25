@@ -13,13 +13,12 @@
     el('div', { class: 'kpis' }, [count, units, rate].map(f => f.node)),
     el('div', { class: 'card scroll' }, el('table', { class: 'stack studies' }, el('thead', {}, el('tr', {}, HEAD.map(t => el('th', { scope: 'col' }, t)))), rows)));
 
-  // Pages that are not built yet: the button shows where the action will be.
-  const soon = text => el('button', { class: 'alt', disabled: true, title: 'قيد التجهيز' }, text);
+  const go = (text, file, s) => el('a', { class: 'btn alt', href: FTEPage.link(ctx.org.id, file, s.id) }, text);
   function row({ study: s, unitCount, responseRate }) {
     return el('tr', {},
       cell(0, el('strong', {}, s.name), el('div', { class: 'code' }, el('bdi', {}, s.code), s.is_demo && el('span', { class: 'tag info' }, 'بيانات تجريبية'))),
       cell(1, s.period_label), cell(2, String(unitCount)), cell(3, responseRate), cell(4, el('span', { class: 'tag ' + (TAG[s.status] || '') }, s.status)),
-      cell(5, el('div', { class: 'foot' }, el('a', { class: 'btn alt', href: FTEPage.link(ctx.org.id, 'methodology.html', s.id) }, 'فتح الدراسة'), s.status !== 'مسودة' && soon('متابعة الردود'), s.status === 'مكتملة' && soon('التقرير النهائي'))));
+      cell(5, el('div', { class: 'foot' }, go('فتح الدراسة', 'methodology.html', s), s.status !== 'مسودة' && go('متابعة الردود', 'followup.html', s), s.status === 'مكتملة' && go('التقرير النهائي', 'report.html', s))));
   }
   async function draw() {
     const data = await FTEData.studiesPage(ctx.sb, ctx.org.id), d = FTECore.dashboard(data.studies, data.units);

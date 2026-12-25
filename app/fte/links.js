@@ -1,0 +1,28 @@
+// Shows links once, right after they are created, each with the message to send. Email from the platform comes later as a shared service.
+window.FTELinks = (function () {
+  const { el, message } = PSH;
+  const address = token => new URL('answer.html', location.href).href + '#' + token;
+  async function copy(button, text) {
+    const old = button.dataset.text = button.dataset.text || button.textContent;
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) { const t = el('textarea', { readonly: true, class: 'offscreen' }); t.value = text; button.after(t); t.select(); const done = document.execCommand('copy'); t.remove(); if (!done) { button.textContent = 'تعذر النسخ'; return; } }
+    button.textContent = 'تم النسخ'; setTimeout(() => { button.textContent = old; }, 2000);
+  }
+  // items: [{ unit, to, email, link, subject, body }]. Resolves when the dialog closes.
+  function show(title, items) {
+    const full = x => x.subject + '\n\n' + x.body, copyButton = (label, text, cls) => el('button', { type: 'button', class: cls || '', onclick: ev => copy(ev.currentTarget, text) }, label);
+    const one = items.length === 1 && items[0], msg = el('div', { role: 'alert' });
+    const file = () => FTEExcel.save({ fileName: 'روابط الاستبانة.xlsx', sheets: [{ name: 'الروابط', head: 0, formats: {}, rows: [['الوحدة التنظيمية', 'اسم المسؤول', 'البريد الإلكتروني', 'الرابط', 'عنوان الرسالة', 'نص الرسالة'], ...items.map(x => [x.unit, x.to, x.email, x.link, x.subject, x.body])] }] })
+      .catch(e => msg.replaceChildren(el('p', { class: 'msg err' }, message(e))));
+    const text = one && el('textarea', { readonly: true, rows: 9, 'aria-label': 'نص الرسالة' }); if (one) text.value = full(one);
+    const box = el('dialog', { class: 'wide', 'aria-labelledby': 'linksTitle' }, el('h2', { id: 'linksTitle' }, title),
+      el('p', { class: 'msg warn' }, 'يظهر الرابط هنا مرة واحدة. انسخ الرسالة وأرسلها من بريدك. إن فقدت الرابط فأنشئ غيره من صفحة متابعة الردود، ويتوقف السابق.'), msg,
+      one ? [el('p', {}, 'المستلم: ', el('strong', {}, one.to || one.unit), ' ', el('bdi', {}, one.email)), text]
+        : el('div', { class: 'frame tall' }, el('table', { class: 'stack lines' }, el('thead', {}, el('tr', {}, ['الوحدة التنظيمية', 'المستلم', 'النسخ'].map(t => el('th', { scope: 'col' }, t)))),
+          el('tbody', {}, items.map(x => el('tr', {}, el('td', {}, el('strong', {}, x.unit)), el('td', { 'data-label': 'المستلم' }, x.to, el('br'), el('bdi', {}, x.email)), el('td', {}, el('div', { class: 'foot' }, copyButton('نسخ الرسالة', full(x), 'alt'), copyButton('نسخ الرابط', x.link, 'alt')))))))),
+      el('div', { class: 'actions' }, one ? [copyButton('نسخ الرسالة', full(one), 'first'), copyButton('نسخ الرابط فقط', one.link, 'alt')] : el('button', { type: 'button', onclick: file }, 'تنزيل الروابط في ملف إكسل'), el('button', { type: 'button', class: 'alt', onclick: () => box.close() }, 'إغلاق')));
+    document.body.append(box); box.showModal(); box.querySelector('.first')?.focus();
+    return new Promise(done => box.addEventListener('close', () => { box.remove(); done(); }));
+  }
+  return { address, show };
+})();

@@ -6,7 +6,7 @@ INCPage.start(async ({ sb, org, view, say, nav }) => {
   if (!study || study.orgId !== org.id) return view.replaceChildren(el('div', { class: 'card' }, el('h1', {}, 'الدراسة غير موجودة'), el('p', {}, 'لا توجد هذه الدراسة في شركتك. افتحها من قائمة الدراسات.'), el('div', { class: 'row' }, el('a', { class: 'btn', href: './?org=' + org.id }, 'العودة إلى الدراسات'))));
 
   // done(study) is present on steps that must be saved before the ones after them open
-  const policy = ['policy', 'السياسات الحاكمة', s => s.policyAcknowledged], entitlement = ['entitlement', 'نسبة الاستحقاق', s => !!s.entitlement], people = ['employees', 'بيانات الموظفين', s => s.employees.length > 0], budget = ['budget', 'الموازنة والعامل المصحح', s => !!s.budget && !s.stale], report = ['report', 'التقرير النهائي'];
+  const policy = ['policy', 'السياسات الحاكمة', s => s.policyAcknowledged], entitlement = ['entitlement', 'نسبة الاستحقاق', s => !!s.entitlement], people = ['employees', 'بيانات الموظفين', s => s.employees.length > 0 && !s.unmatched], budget = ['budget', 'الموازنة والعامل المصحح', s => !!s.budget && !s.stale], report = ['report', 'التقرير النهائي'];
   const GROUPS = study.studyType === 'Bonus'
     ? [['إطار الدراسة', [policy, ['formula', 'منهجية ومعادلة الاحتساب']]],
       ['عوامل الاحتساب', [entitlement, ['corporate', 'معامل الأداء المؤسسي', s => !!s.corporate], ['individual', 'معامل الأداء الفردي', s => s.individual.length > 0], ['limits', 'مدة الخدمة وحدود البونص', s => !!s.limits]]],
@@ -16,7 +16,7 @@ INCPage.start(async ({ sb, org, view, say, nav }) => {
   const open = i => steps.slice(0, i).every(s => !s.done || s.done(study));
   const passed = i => steps[i].done ? steps[i].done(study) : steps.slice(i + 1).some(s => s.done && s.done(study));
   const href = key => `study.html?org=${org.id}&study=${study.studyId}&page=${key}`, indexOf = key => steps.findIndex(s => s.key === key);
-  const settle = s => { s.stale = INCCore.checks.isStale(s); study = s; };
+  const settle = s => { s.stale = INCCore.checks.isStale(s); s.unmatched = INCCore.checks.unmatched(s); study = s; };
   let at = -1, page = null, dirty = false;
 
   const holder = el('details', { class: 'steps', open: !matchMedia('(max-width:820px)').matches }); nav.append(holder);

@@ -27,56 +27,61 @@ window.FTESurvey = (function () {
   // ---------- form ----------
   const CURRENT = ['#', 'اسم الإجراء / المهمة', 'عدد مرات التكرار', 'دورية التكرار', 'الوقت المستغرق في المعاملة الواحدة', 'وحدة الوقت', 'الإجراء'];
   const FUTURE = ['#', 'نوع الأثر المستقبلي', 'اسم العمل / المبادرة المستقبلية', 'العمل الحالي المرتبط', 'موعد البدء المتوقع', 'عدد مرات التكرار مستقبلًا', 'الدورية مستقبلًا', 'الوقت مستقبلًا', 'وحدة الوقت', 'الإجراء'];
+  const text = v => String(v ?? '').trim(), key = v => text(v).replace(/\s+/g, ' '), WHOLE = 'رقم صحيح دون كسور.';
+  // Message under one field; '' removes it.
+  function mark(input, message) {
+    let note = input.parentNode.querySelector('.field-error'); if (!message && !note) return;
+    if (!note) input.parentNode.append(note = el('p', { class: 'field-error' }));
+    note.textContent = message; note.hidden = !message; input.toggleAttribute('aria-invalid', !!message);
+  }
   const block = keys => ev => { if (keys.includes(ev.key)) ev.preventDefault(); };
-  const whole = attrs => el('input', { type: 'number', step: 1, dir: 'ltr', inputmode: 'numeric', onkeydown: block('eE+-.,'), oninput: ev => { ev.target.value = ev.target.value.replace(/[^0-9]/g, ''); }, ...attrs });   // ف26
+  // A fraction is refused with a message. The original removed the point, so 1.5 became 15 (ف26).
+  const whole = attrs => el('input', { type: 'number', step: 1, dir: 'ltr', inputmode: 'numeric', 'data-whole': true, onkeydown: block('eE+-,'), ...attrs });
   const time = attrs => el('input', { type: 'number', min: 0.01, step: 0.01, placeholder: '0', dir: 'ltr', inputmode: 'decimal', onkeydown: block('eE+-,'), ...attrs });
   const select = (options, attrs) => el('select', attrs, Object.entries(options).map(([v, t]) => el('option', { value: v }, t)));
   const fill = (s, options) => s.replaceChildren(...options.map(([v, t]) => el('option', { value: v }, t)));
 
-  // explain: the extra explanations of the builder page. unitName: text of the unit box, filled in from the link when a respondent opens it.
-  function form({ explain, unitName }) {
-    const current = el('tbody'), future = el('tbody');
-    const row = (titles, fields, remove) => el('tr', {}, el('td', { class: 'no' }), fields.map((f, i) => { f.setAttribute('aria-label', titles[i + 1]); return el('td', { 'data-label': titles[i + 1] }, f); }),
-      el('td', {}, el('button', { type: 'button', class: 'remove', onclick: remove, 'aria-label': 'حذف الصف', title: 'حذف' }, '×')));
-    const number = body => [...body.rows].forEach((r, i) => { r.cells[0].textContent = i + 1; });
+  // explain: the extra explanations of the builder page. unitName: text of the unit box. onchange: called after every edit.
+  // Returns { node, state, load, validate, collect }: state is the raw text of every field, for a draft; collect is the answer as the server expects it.
+  function form({ explain, unitName, onchange = () => {} }) {
+    const current = el('tbody'), future = el('tbody'), headcount = whole({ id: 's_headcount', min: 0, placeholder: 'مثال: 12' }), rows = body => [...body.rows];
+    let keys = 0;
+    const row = (titles, f, remove) => { const r = el('tr', {}, el('td', { class: 'no' }), Object.values(f).map((x, i) => { x.setAttribute('aria-label', titles[i + 1]); return el('td', { 'data-label': titles[i + 1] }, x); }),
+      el('td', {}, el('button', { type: 'button', class: 'remove', onclick: () => { remove(); onchange(); }, 'aria-label': 'حذف الصف', title: 'حذف' }, '×'))); r.f = f; return r; };
+    const number = body => rows(body).forEach((r, i) => { r.cells[0].textContent = i + 1; });
+    const clear = r => Object.values(r.f).forEach(x => { if (x.tagName === 'SELECT') x.selectedIndex = 0; else x.value = ''; mark(x, ''); });
 
-    // Tasks named so far are the choices of every future row marked as a change on existing work. A renamed task loses its link.
+    // Tasks named so far are the choices of every future row marked as a change on existing work. The choice follows the row, so renaming a task
+    // keeps its links; the original dropped them (ف27).
     function sync() {
-      const names = [...current.rows].map(r => r.name.value.trim()).filter(Boolean);
-      [...future.rows].forEach(r => {
-        if (r.linked.disabled) return;
-        const old = r.linked.value; fill(r.linked, [['', names.length ? 'اختر العمل الحالي' : 'أدخل الأعمال الحالية أولًا'], ...names.map(n => [n, n])]);
-        if (names.includes(old)) r.linked.value = old;
+      const named = rows(current).filter(r => text(r.f.name.value)).map(r => [r.key, text(r.f.name.value)]);
+      rows(future).forEach(({ f }) => {
+        if (f.linked.disabled) return;
+        const old = f.linked.value; fill(f.linked, [['', named.length ? 'اختر العمل الحالي' : 'أدخل الأعمال الحالية أولًا'], ...named]);
+        if (named.some(([k]) => k === old)) f.linked.value = old;
       });
     }
     function setImpact(r) {
-      r.linked.disabled = r.impact.value !== 'existing';
-      if (r.linked.disabled) fill(r.linked, [['', 'غير مطلوب']]); else sync();
+      r.f.linked.disabled = r.f.impact.value !== 'existing'; mark(r.f.linked, '');
+      if (r.f.linked.disabled) fill(r.f.linked, [['', 'غير مطلوب']]); else sync();
     }
     function addCurrent() {
-      const name = el('input', { maxlength: 250, placeholder: 'اسم الإجراء أو المهمة', oninput: sync });
-      const r = row(CURRENT, [name, whole({ min: 1, placeholder: '0' }), select(FTECore.FREQUENCY), time(), select(FTECore.TIME_UNIT)], () => {
-        // the last row is emptied, not removed
-        if (current.rows.length > 1) r.remove(); else { r.querySelectorAll('input').forEach(i => { i.value = ''; }); r.querySelectorAll('select').forEach(s => { s.selectedIndex = 0; }); }
-        number(current); sync();
-      });
-      r.name = name; current.append(r); number(current); return r;
+      const r = row(CURRENT, { name: el('input', { maxlength: 250, placeholder: 'اسم الإجراء أو المهمة', oninput: sync }), count: whole({ min: 1, placeholder: '0' }), freq: select(FTECore.FREQUENCY), time: time(), unit: select(FTECore.TIME_UNIT) },
+        () => { if (current.rows.length > 1) r.remove(); else clear(r); number(current); sync(); });   // the last row is emptied, not removed
+      r.key = 'k' + ++keys; current.append(r); number(current); return r;
     }
     function addFuture() {
-      const impact = select(FTECore.IMPACT, { onchange: () => setImpact(r) }), linked = el('select');
-      const r = row(FUTURE, [impact, el('input', { maxlength: 250, placeholder: 'اسم العمل أو المبادرة' }), linked, el('input', { maxlength: 100, placeholder: 'مثال: الربع الثالث 2027' }), whole({ min: 1, placeholder: '0' }), select(FTECore.FREQUENCY), time(), select(FTECore.TIME_UNIT)], () => {
-        if (future.rows.length > 1) r.remove(); else { r.querySelectorAll('input').forEach(i => { i.value = ''; }); impact.value = 'new'; setImpact(r); }
-        number(future);
-      });
-      r.impact = impact; r.linked = linked; future.append(r); number(future); setImpact(r); return r;
+      const r = row(FUTURE, { impact: select(FTECore.IMPACT, { onchange: () => setImpact(r) }), name: el('input', { maxlength: 250, placeholder: 'اسم العمل أو المبادرة' }), linked: el('select'), start: el('input', { maxlength: 100, placeholder: 'مثال: الربع الثالث 2027' }),
+        count: whole({ min: 1, placeholder: '0' }), freq: select(FTECore.FREQUENCY), time: time(), unit: select(FTECore.TIME_UNIT) }, () => { if (future.rows.length > 1) r.remove(); else { clear(r); setImpact(r); } number(future); });
+      future.append(r); number(future); setImpact(r); return r;
     }
     const table = (titles, body, cls) => el('div', { class: 'frame' }, el('table', { class: 'stack fields ' + cls }, head(titles), body));
-    const add = (text, make) => el('button', { type: 'button', class: 'alt add', onclick: () => make().querySelector('input').focus() }, text);
+    const add = (label, make) => el('button', { type: 'button', class: 'alt add', onclick: () => make().f.name.focus() }, label);
     const part = (n, title, sub, method, ...body) => el('div', { class: 'card part' }, el('div', { class: 'part-head' }, el('h2', {}, n + '. ' + title), explain && el('span', { class: 'tag info' }, method)), explain && el('p', { class: 'lead' }, sub), body);
     const node = el('div', { class: 'survey' },
       el('div', { class: 'card part' }, el('h2', {}, 'بيانات الوحدة التنظيمية'), el('div', { class: 'cards2' },
         el('div', {}, el('label', { for: 's_unit' }, 'الوحدة التنظيمية'), el('input', { id: 's_unit', value: unitName, disabled: true }), explain && el('p', { class: 'hint' }, 'لا يحتاج المجيب إلى اختيار الوحدة يدويًا.')),
-        el('div', {}, el('label', { for: 's_headcount' }, 'عدد الموظفين الحاليين التنفيذيين في الوحدة (باستثناء الموظفين الإشرافيين)'), whole({ id: 's_headcount', min: 0, placeholder: 'مثال: 12' }), explain && el('p', { class: 'hint' }, 'يتم إدخال العدد الفعلي الحالي للموظفين في الوحدة التنظيمية.')))),
+        el('div', {}, el('label', { for: 's_headcount' }, 'عدد الموظفين الحاليين التنفيذيين في الوحدة (باستثناء الموظفين الإشرافيين)'), headcount, explain && el('p', { class: 'hint' }, 'يتم إدخال العدد الفعلي الحالي للموظفين في الوحدة التنظيمية.')))),
       part(1, 'الأعمال والإجراءات الحالية', 'حصر الأعمال الفعلية القائمة حاليًا داخل الوحدة.', 'المنهجية التصاعدية', table(CURRENT, current, 'current'), add('إضافة إجراء / مهمة', addCurrent), explain && el('p', { class: 'hint' }, 'عدد مرات التكرار يقبل أرقامًا صحيحة فقط.')),
       part(2, 'المبادرات والأعمال المستقبلية', 'الأعمال الجديدة أو الزيادة المتوقعة في عبء الأعمال الحالية.', 'المنهجية التنازلية',
         explain && el('div', { class: 'cards2' }, el('div', { class: 'note' }, el('strong', {}, FTECore.IMPACT.new), el('p', {}, 'يستخدم عندما تنشأ مبادرة أو خدمة أو مهمة لا توجد ضمن الأعمال الحالية. يُحتسب كامل عبئها ضمن الاحتياج المستقبلي الإضافي.')),
@@ -84,8 +89,39 @@ window.FTESurvey = (function () {
         table(FUTURE, future, 'future'), add('إضافة عمل / مبادرة مستقبلية', addFuture),
         explain && [el('p', { class: 'hint' }, 'موعد البدء المتوقع يستخدم للتوثيق ولا يجزئ الاحتياج على أشهر السنة.'),
           el('div', { class: 'note' }, el('strong', {}, 'قاعدة الاحتساب عند تغيير عمل حالي'), el('p', {}, 'لا يعيد النظام احتساب كامل المهمة كعمل جديد، وإنما يحتسب فقط الفرق بين العبء السنوي بعد المبادرة والعبء الحالي، لمنع ازدواجية الاحتساب.'), el('p', {}, el('strong', {}, 'العبء المستقبلي الإضافي = العبء بعد المبادرة − العبء الحالي.')))]));
+    const fraction = x => x.hasAttribute('data-whole') && x.value !== '' && !Number.isInteger(Number(x.value));
+    node.addEventListener('input', ev => { mark(ev.target, fraction(ev.target) ? WHOLE : ''); onchange(); });
+
+    const started = r => r.f.impact ? r.f.impact.value === 'existing' || ['name', 'start', 'count', 'time'].some(k => text(r.f[k].value)) : ['name', 'count', 'time'].some(k => text(r.f[k].value));
+    const used = body => rows(body).filter(started), linkedRow = r => rows(current).find(c => c.key === r.f.linked.value);
+    // Marks every wrong field and returns the first one, or null when the answer can be sent. Rows left empty are ignored, as in the original.
+    function validate() {
+      const wrong = [], check = (x, message) => { mark(x, message); if (message) wrong.push(x); };
+      const amount = (x, isWhole) => !text(x.value) ? 'مطلوب.' : fraction(x) ? WHOLE : Number(x.value) > 0 ? '' : isWhole ? 'رقم صحيح أكبر من صفر.' : 'رقم أكبر من صفر.';
+      check(headcount, !text(headcount.value) ? 'يرجى إدخال عدد الموظفين.' : fraction(headcount) ? WHOLE : '');
+      const task = r => { check(r.f.name, text(r.f.name.value) ? '' : 'مطلوب.'); check(r.f.count, amount(r.f.count, true)); check(r.f.time, amount(r.f.time)); };
+      (used(current).length ? used(current) : rows(current).slice(0, 1)).forEach(task);
+      const names = used(current).map(r => key(r.f.name.value));
+      used(future).forEach(r => {
+        if (r.f.impact.value === 'existing') { const to = linkedRow(r); check(r.f.linked, !to ? 'اختر العمل الحالي.' : names.filter(n => n === key(to.f.name.value)).length > 1 ? 'اسم هذا العمل مكرر في الجدول الأول. ميّز بين الاسمين.' : ''); }
+        check(r.f.start, text(r.f.start.value) ? '' : 'مطلوب.'); task(r);
+      });
+      return node.querySelector('[aria-invalid]');
+    }
+    const taskOf = ({ f }) => ({ name: text(f.name.value), frequency_count: Number(f.count.value), frequency_type: f.freq.value, time_per_occurrence: Number(f.time.value), time_unit: f.unit.value });
+    const collect = () => ({ headcount: Number(headcount.value), current: used(current).map(taskOf), future: used(future).map(r => ({ ...taskOf(r), impact_type: r.f.impact.value, expected_start: text(r.f.start.value), linked_task_name: linkedRow(r) ? text(linkedRow(r).f.name.value) : '' })) });
+
+    const raw = r => Object.fromEntries(Object.entries(r.f).map(([k, x]) => [k, x.value]));
+    const state = () => ({ headcount: headcount.value, current: rows(current).map(raw), future: rows(future).map(r => ({ ...raw(r), linked: rows(current).indexOf(linkedRow(r)) })) });
+    // Puts a state back. note: shown beside a task (correction of an earlier answer).
+    function load(s) {
+      current.replaceChildren(); future.replaceChildren(); headcount.value = s.headcount;
+      const put = (r, v) => { for (const k in r.f) if (k !== 'linked' && v[k] != null) r.f[k].value = v[k]; if (v.note) r.f.name.parentNode.append(el('p', { class: 'task-note' }, 'ملاحظة المراجع: ' + v.note)); };
+      (s.current.length ? s.current : [{}]).forEach(v => put(addCurrent(), v)); sync();
+      (s.future.length ? s.future : [{}]).forEach(v => { const r = addFuture(); put(r, v); setImpact(r); const to = current.rows[v.linked]; if (to && r.f.impact.value === 'existing') r.f.linked.value = to.key; });
+    }
     addCurrent(); addFuture();
-    return { node };
+    return { node, state, load, validate, collect };
   }
   return { timeRules, countRules, form };
 })();

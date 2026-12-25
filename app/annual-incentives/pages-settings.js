@@ -5,12 +5,12 @@
   const label = (title, input) => [el('label', { for: input.id }, title), input];
   const number = (id, value, disabled) => el('input', { id, value, disabled, inputmode: 'decimal', autocomplete: 'off', class: 'num' });
 
-  // Editable rows. columns = [{ key, title, num, wide }]; code(i) is the generated code of a row.
+  // Editable rows. columns = [{ key, title, num, wide }]; code(row) is the code of a row.
   function editor(rows, columns, { code, add, blank, changed }) {
     const body = el('tbody');
     const edit = () => { changed(); draw(); body.dispatchEvent(new Event('change', { bubbles: true })); };
     function draw() {
-      body.replaceChildren(...rows.map((r, i) => el('tr', {}, code && el('td', { 'data-label': 'الرمز', class: 'code' }, code(i)),
+      body.replaceChildren(...rows.map((r, i) => el('tr', {}, code && el('td', { 'data-label': 'الرمز', class: 'code' }, code(r)),
         columns.map(c => el('td', { 'data-label': c.title, class: c.wide ? 'wide' : c.num ? 'narrow' : null }, el('input', { value: r[c.key] == null ? '' : r[c.key], 'aria-label': `${c.title}، الصف ${i + 1}`, inputmode: c.num && 'decimal', class: c.num && 'num', autocomplete: 'off', oninput: ev => { r[c.key] = c.num ? digits(ev.target.value) : ev.target.value; changed(); } }))),
         el('td', {}, el('button', { type: 'button', class: 'link danger', disabled: rows.length < 2, 'aria-label': 'حذف الصف ' + (i + 1), onclick: () => { rows.splice(i, 1); edit(); } }, 'حذف')))));
     }
@@ -23,21 +23,24 @@
     category: [{ name: 'مدراء الإدارات', rate: 20 }, { name: 'رؤساء الأقسام', rate: 15 }, { name: 'باقي الموظفين', rate: 10 }] };
   const RATES = [['10', '5', '2.5', '1.5', '0'], ['7', '3.5', '2', '1.25', '0'], ['5', '2.5', '1.5', '0', '0']], rates = i => Object.fromEntries(LEVELS.map((p, j) => [p.key, RATES[i][j]]));
   const INCREMENT_DEFAULTS = { grade: [['1', '6'], ['7', '10'], ['11', '15']].map(([gradeFrom, gradeTo], i) => ({ gradeFrom, gradeTo, ...rates(i) })), category: ['مدراء الإدارات فأعلى', 'رؤساء الأقسام', 'الموظفين التنفيذيين'].map((categoryName, i) => ({ categoryName, ...rates(i) })) };
-  const code = (isBonus, mode) => i => mode === 'grade' ? 'G' + String(i + 1).padStart(2, '0') : 'C' + (isBonus ? i + 1 : String(i + 1).padStart(2, '0'));
 
   INCPages.entitlement = ({ study }) => {
     const isBonus = study.studyType === 'Bonus', saved = study.entitlement, sets = copy(isBonus ? BONUS_DEFAULTS : INCREMENT_DEFAULTS); let mode = saved ? saved.classificationMode : 'grade';
     if (saved) sets[mode] = copy(saved.rows);
-    const box = el('div'), summary = el('p', { class: 'hint', role: 'status' });
+    const key = isBonus ? 'code' : 'categoryId', next = m => checks.nextCode(isBonus, m, [...(study.issuedIds || []), ...study.employees.map(e => e.groupCode), ...sets[m].map(r => r[key])]);
+    if (isBonus && saved) sets[mode].forEach((r, i) => { r.code = r.code || checks.firstCode(true, mode, i); });
+    for (const m of ['grade', 'category']) sets[m].forEach(r => { r[key] = r[key] || next(m); });
+    const box = el('div'), summary = el('p', { class: 'hint', role: 'status' }), moved = el('p', { class: 'msg warn', role: 'status', hidden: true });
     function describe() {
       const rows = sets[mode], values = rows.flatMap(r => isBonus ? [r.rate] : LEVELS.map(p => r[p.key])).filter(v => String(v).trim() !== '' && Number.isFinite(Number(v))).map(Number);
       summary.textContent = `عدد ${mode === 'grade' ? 'المجموعات' : 'الفئات'}: ${rows.length}` + (values.length ? `، والنسب من ${num(Math.min(...values))}% إلى ${num(Math.max(...values))}%.` : '.');
+      const codes = new Set(rows.map(r => r[key])), lost = study.employees.filter(e => !codes.has(e.groupCode)).length; moved.hidden = !lost; moved.textContent = `عدد الموظفين الذين حُذفت مجموعتهم أو تغيّرت: ${num(lost)}. بعد الحفظ ستختار لهم مجموعة في صفحة بيانات الموظفين.`;
     }
     function draw() {
       const grade = mode === 'grade', rate = isBonus ? [{ key: 'rate', title: 'نسبة الاستحقاق %', num: true }] : LEVELS.map(p => ({ key: p.key, title: p.label + ' %', num: true }));
       const columns = isBonus ? [{ key: 'name', title: grade ? 'اسم المجموعة' : 'الفئة الوظيفية', wide: true }, ...(grade ? [{ key: 'from', title: 'من درجة', num: true }, { key: 'to', title: 'إلى درجة', num: true }] : [])] : grade ? [{ key: 'gradeFrom', title: 'من درجة', num: true }, { key: 'gradeTo', title: 'إلى درجة', num: true }] : [{ key: 'categoryName', title: 'اسم الفئة', wide: true }];
-      box.replaceChildren(editor(sets[mode], [...columns, ...rate], { code: code(isBonus, mode), add: grade ? 'إضافة مجموعة' : 'إضافة فئة', changed: describe,
-        blank: () => isBonus ? { name: grade ? 'المجموعة ' + (sets[mode].length + 1) : 'فئة جديدة', from: '', to: '', rate: '' } : { gradeFrom: '', gradeTo: '', categoryName: '', ...Object.fromEntries(LEVELS.map(p => [p.key, '0'])) } }));
+      box.replaceChildren(editor(sets[mode], [...columns, ...rate], { code: r => r[key], add: grade ? 'إضافة مجموعة' : 'إضافة فئة', changed: describe,
+        blank: () => isBonus ? { code: next(mode), name: grade ? 'المجموعة ' + (sets[mode].length + 1) : 'فئة جديدة', from: '', to: '', rate: '' } : { categoryId: next(mode), gradeFrom: '', gradeTo: '', categoryName: '', ...Object.fromEntries(LEVELS.map(p => [p.key, '0'])) } }));
       describe();
     }
     draw();
@@ -46,12 +49,12 @@
         : help('إرشادات تحديد النسب', 'ينبغي أن تتدرج نسب الزيادة تصاعدياً مع ارتفاع مستوى تقييم الأداء الفردي. الصفر مسموح، والقيم السالبة ممنوعة. النسب الظاهرة أول مرة استرشادية ويمكن تعديلها بما يناسب سياسة المنشأة.'),
       el('section', { class: 'card' }, el('h2', {}, 'طريقة تحديد الشرائح'), el('div', { class: 'choices', onchange: ev => { mode = ev.target.value; draw(); } },
         choice('mode', 'grade', 'حسب الدرجات الوظيفية', mode === 'grade', 'عندما يكون لكل موظف درجة وظيفية معتمدة.'), choice('mode', 'category', 'حسب الفئات الوظيفية', mode === 'category', 'عندما يكون التصنيف مثل مدراء ورؤساء أقسام وموظفين.'))),
-      el('section', { class: 'card' }, el('h2', {}, isBonus ? 'نسب الاستحقاق' : 'مصفوفة نسب الزيادة السنوية'), summary, box,
-        el('p', { class: 'hint' }, 'الرمز يُنشأ تلقائياً حسب ترتيب الصف، وبه يُربط الموظف بشريحته.' + (study.employees.length ? ' في هذه الدراسة موظفون محفوظون، فراجع درجاتهم إذا حذفت صفاً أو أضفته في الوسط.' : '')))],
+      el('section', { class: 'card' }, el('h2', {}, isBonus ? 'نسب الاستحقاق' : 'مصفوفة نسب الزيادة السنوية'), summary, box, moved,
+        el('p', { class: 'hint' }, 'الرمز يُنشأ تلقائياً، وبه يُربط الموظف بشريحته. ولا يتغير رمز الصف المحفوظ عند حذف صف آخر.'))],
       saved: 'حُفظت نسب الاستحقاق.',
       save: ({ sb }) => {
         const rows = sets[mode]; if (isBonus) checks.entitlement(mode, rows);
-        return INCData.saveEntitlement(sb, study, { classificationMode: mode, rows: isBonus ? rows : rows.map((r, i) => ({ ...r, categoryId: code(false, mode)(i), sortOrder: i + 1 })) });
+        return INCData.saveEntitlement(sb, study, { classificationMode: mode, rows: isBonus ? rows : rows.map((r, i) => ({ ...r, sortOrder: i + 1 })) });
       } };
   };
 
@@ -116,7 +119,7 @@
       saved: 'حُفظت محددات الاستحقاق والحدود.',
       save: ({ sb }) => {
         const max = limits.max(), min = limits.min(), value = digits(months.value).trim(), idle = x => Number.isFinite(Number(x)) && Number(x) >= 0 ? Number(x) : 0;   // values of switched-off fields must not block saving
-        if (!isBonus) { const kind = x => x.isFixed ? 'fixed' : 'multiplier', amount = x => x.isFixed ? x.fixed : x.multiple; return INCData.saveLimits(sb, study, { serviceEnabled: service.checked, serviceValue: value, serviceUnit: unit.value.toLowerCase(), minEnabled: min.enabled, minType: kind(min), minValue: amount(min), maxEnabled: max.enabled, maxType: kind(max), maxValue: amount(max) }); }
+        if (!isBonus) { const kind = x => x.isFixed ? 'fixed' : 'multiplier', amount = x => x.isFixed ? x.fixed : x.multiple; const p = { serviceEnabled: service.checked, serviceValue: value, serviceUnit: unit.value.toLowerCase(), minEnabled: min.enabled, minType: kind(min), minValue: amount(min), maxEnabled: max.enabled, maxType: kind(max), maxValue: amount(max) }; checks.incrementLimits(p); return INCData.saveLimits(sb, study, p); }
         const limit = x => ({ enabled: x.enabled, method: x.isFixed ? 'FIXED_AMOUNT' : 'SALARY_MULTIPLE', salaryMultiple: x.enabled && !x.isFixed ? x.multiple.trim() : idle(x.multiple), fixedAmount: x.enabled && x.isFixed ? x.fixed.trim() : idle(x.fixed) });
         return INCData.saveLimits(sb, study, { service: { enabled: service.checked, minimumValue: service.checked ? value : Math.round(idle(value)), minimumUnit: unit.value }, maximumBonus: limit(max), minimumBonus: limit(min) });
       } };

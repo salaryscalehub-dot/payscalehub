@@ -1029,5 +1029,5 @@ Number(emp.incrementBefore),
     return { summary: summaryRows, details: [headers].concat(rows) };
 }
 
-return { INC_EMP_PERFORMANCE, incElValidate_, getIncrementEligibilityLimits, prepareEntitlement, getIncrementEmployeesPageData, prepareEmployees, incBudgetCalculate_, prepareBudget, getIncrementFinalReportData, finalReportSheets };
+return { INC_EMP_PERFORMANCE, incEntGrade_, incElValidate_, getIncrementEligibilityLimits, prepareEntitlement, getIncrementEmployeesPageData, prepareEmployees, incBudgetCalculate_, prepareBudget, getIncrementFinalReportData, finalReportSheets };
 });

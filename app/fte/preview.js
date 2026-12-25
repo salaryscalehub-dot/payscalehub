@@ -5,7 +5,8 @@
   const rules = el('div', {}, el('div', { class: 'card part' }, el('h2', {}, 'قبل البدء بتعبئة الاستبانة'), el('p', { class: 'lead' }, 'يرجى قراءة محددات احتساب الوقت المستغرق ومحددات احتساب التكرار بعناية قبل إدخال الأعمال والمهام الخاصة بالوحدة التنظيمية.')),
     FTESurvey.timeRules(), FTESurvey.countRules(),
     el('div', { class: 'card part confirm' }, el('p', {}, 'بالضغط على الزر أدناه أقر بأنني قرأت محددات احتساب الوقت والتكرار وفهمتها.'), el('button', { onclick: () => show(true) }, 'قرأت المحددات وأرغب في بدء تعبئة الاستبانة')));
-  const rulesActions = el('div', { class: 'actions' }), formActions = el('div', { class: 'actions' }, el('button', { disabled: true, title: 'قيد التجهيز' }, 'إعداد الرسالة والوحدات التنظيمية'), el('button', { class: 'alt', onclick: () => show(false) }, 'العودة إلى المحددات'));
+  const next = el('a', { class: 'btn' }, 'إعداد الرسالة والوحدات التنظيمية');
+  const rulesActions = el('div', { class: 'actions' }), formActions = el('div', { class: 'actions' }, next, el('button', { class: 'alt', onclick: () => show(false) }, 'العودة إلى المحددات'));
   const survey = el('div', { hidden: true }, FTESurvey.form({ unitName: 'يتم تحديدها تلقائيًا من رابط الاستبانة' }).node, formActions); rules.append(rulesActions);
   function show(form, first) {
     rules.hidden = form; survey.hidden = !form; (form ? formActions : rulesActions).append(back);
@@ -16,5 +17,5 @@
   show(false, true);
   view.append(el('div', { class: 'page-head' }, el('div', {}, title, lead), el('span', { class: 'tag trial' }, 'وضع المعاينة، لا يُحفظ ما تكتبه')),
     el('div', { class: 'card factors strip' }, fact('الجهة', company), fact('فترة الدراسة', period), fact('الوحدة التنظيمية', el('strong', {}, 'يتم تحديدها عند إرسال الاستبانة'))), rules, survey);
-  FTEPage.start(({ org, study }) => { company.textContent = org.name; period.textContent = study.period_label; back.href = FTEPage.link(org.id, 'builder.html', study.id); });
+  FTEPage.start(({ org, study }) => { company.textContent = org.name; period.textContent = study.period_label; back.href = FTEPage.link(org.id, 'builder.html', study.id); next.href = FTEPage.link(org.id, 'units.html', study.id); });
 })();

@@ -186,7 +186,8 @@ function getReviewFactorsData(study) {
 
           const isCategory = mode === 'category';
 
-          const generatedId = isCategory
+          // A saved code wins: it does not change when a row above it is deleted. Not in the original.
+          const generatedId = study.entitlement.rows[index].code ? study.entitlement.rows[index].code : isCategory
             ? 'C' + (index + 1)
             : 'G' + String(index + 1).padStart(2, '0');
 
@@ -404,8 +405,8 @@ function prepareEmployees(study, incoming, today) {
     throw new Error('لا توجد بيانات موظفين للحفظ.');
   }
 
-  if (incoming.length > 1000) {
-    throw new Error('الحد الأقصى هو 1000 موظف لكل دراسة.');
+  if (incoming.length > 10000) {   // 1000 in the original
+    throw new Error('الحد الأقصى هو 10,000 موظف لكل دراسة.');
   }
 
   // التحقق مجدداً من الأكواد المعتمدة، وليس الاعتماد على فحص الواجهة.
@@ -539,8 +540,8 @@ function budgetCalculateStudy_(study) {
     throw new Error('لا توجد بيانات موظفين محفوظة لهذه الدراسة.');
   }
 
-  if (source.length > 1000) {
-    throw new Error('الحد الأقصى هو 1000 موظف.');
+  if (source.length > 10000) {
+    throw new Error('الحد الأقصى هو 10,000 موظف.');
   }
 
   const limits = review.eligibilityLimits;
@@ -1147,6 +1148,7 @@ function prepareEntitlement(payload) {
   if (mode !== 'grade' && mode !== 'category') throw new Error('طريقة تحديد شرائح الاستحقاق غير صحيحة.');
   if (!rows.length) throw new Error('يجب إنشاء شريحة استحقاق واحدة على الأقل.');
   return { classificationMode: mode, rows: rows.map(row => ({
+    ...(row.code ? { code: String(row.code) } : {}),
     name: String(row.name || '').trim(),
     from: mode === 'grade' ? String(row.from || '').trim() : '',
     to: mode === 'grade' ? String(row.to || '').trim() : '',

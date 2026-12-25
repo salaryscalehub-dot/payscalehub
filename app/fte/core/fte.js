@@ -1,4 +1,4 @@
-// Workload calculations of the FTE tool, moved from tools/fte (Code.js, Methodology.html) without changing any result.
+// Workload calculations of the FTE tool, moved from tools/fte (Code.js, Methodology.html). Only the rounding of an exact .30 differs (ف3).
 // Input rows have the column names of the fte_ tables; results have the field names of the original functions, so both can be compared.
 // Behaviours ف1 to ف25 in docs/tools/fte.md are kept on purpose. platform/tests/fte/core.test.cjs runs the original next to this file.
 // annualHours, methodology and round2 also exist in SQL (private.fte_*), because answers arrive from people without an account.
@@ -107,8 +107,8 @@ const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text(v));
 // ---------- final report ----------
 const taskKey = v => text(v).replace(/\s+/g, ' ');
 
-// Up from a decimal part of 0.30. Kept as written: 2.30 gives 2, because 2.30 - 2 is slightly under 0.30 in the computer (ف3).
-function recommendedHeadcount(value) { const n = Math.max(num(value), 0), whole = Math.floor(n); return n - whole >= 0.30 ? whole + 1 : whole; }
+// Up from a decimal part of 0.30. Changed from the original (ف3): it gave 2 for 2.30, because 2.30 - 2 is slightly under 0.30 in the computer.
+function recommendedHeadcount(value) { const cents = Math.round(Math.max(num(value), 0) * 100), rest = cents % 100; return (cents - rest) / 100 + (rest >= 30 ? 1 : 0); }
 const roundedEmployees = value => recommendedHeadcount(Math.abs(num(value)));   // the number in brackets on the report cards (ف5)
 
 function unitResult(unit, available) {

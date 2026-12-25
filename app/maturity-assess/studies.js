@@ -2,12 +2,7 @@
 (function () {
   const { el, date } = PSH;
   const DONE = 'مكتملة';
-  const scope = s => s.assessment_target === 'إدارة محددة' ? 'إدارة محددة - ' + s.department_name : s.assessment_target;
-  // A button that leads to a page, or a disabled one while that page is not built.
-  const go = (text, page, org, id, cls) => {
-    const href = MATPage.url(page, org.id, id);
-    return href ? el('a', { class: 'btn ' + (cls || ''), href }, text) : el('button', { class: cls, disabled: true, title: 'قيد التجهيز' }, text);
-  };
+  const go = (text, page, org, id, cls) => el('a', { class: 'btn ' + (cls || ''), href: MATPage.url(page, org.id, id) }, text);
   const kpi = (title, value) => el('div', { class: 'card mat-kpi' }, el('span', {}, title), el('strong', {}, value));
 
   const summary = el('div', { class: 'mat-kpis' }), body = el('div', { class: 'card scroll' }), action = el('div');
@@ -26,7 +21,7 @@
       el('thead', {}, el('tr', {}, ['اسم الدراسة', 'المنظمة', 'نطاق التقييم', 'تاريخ التقييم', 'الحالة', 'إجراء'].map(t => el('th', { scope: 'col' }, t)))),
       el('tbody', {}, studies.map(s => el('tr', {},
         el('td', {}, el('strong', {}, s.study_name), s.is_demo && el('span', { class: 'mat-demo' }, 'بيانات تجريبية')),
-        el('td', {}, org.name), el('td', {}, scope(s)), el('td', { class: 'mat-nowrap' }, date(s.assessment_date)),
+        el('td', {}, org.name), el('td', {}, MATPage.scope(s)), el('td', { class: 'mat-nowrap' }, date(s.assessment_date)),
         el('td', {}, el('span', { class: 'tag ' + (s.status === DONE ? 'paid' : 'trial') }, s.status)),
         el('td', {}, el('div', { class: 'foot' }, go('فتح', 'setup', org, s.id, 'alt'), s.status === DONE && go('النتيجة العامة', 'results', org, s.id, 'alt'))))))));
   });

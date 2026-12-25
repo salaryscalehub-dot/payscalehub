@@ -7,7 +7,22 @@
 const text = v => String(v == null ? '' : v).trim();
 const badNumber = v => text(v) === '' || !Number.isFinite(Number(v)) || Number(v) < 0;
 
-// Bonus entitlement page. Like the original, a range with letters is not checked for overlap, and "from" may exceed "to".
+// A grade as { prefix, n }, or null. "G05", "الدرجة 5" and "5" are the same grade.
+function gradeOf(v) { const g = increment.incEntGrade_(text(v).replace(/\s+/g, '')); return g && { prefix: ['G', 'GRADE', 'الدرجة', 'درجة'].includes(g.prefix) ? '' : g.prefix, n: g.n }; }
+
+// Row codes link employees to their group, so a saved row keeps its code and a deleted code is not given to another row.
+const firstCode = (isBonus, mode, i) => mode === 'grade' ? 'G' + String(i + 1).padStart(2, '0') : 'C' + (isBonus ? i + 1 : String(i + 1).padStart(2, '0'));
+function nextCode(isBonus, mode, used) { const n = Math.max(0, ...used.filter(c => c && c[0].toUpperCase() === (mode === 'grade' ? 'G' : 'C')).map(c => Number(c.slice(1)) || 0)); return firstCode(isBonus, mode, n); }
+
+// Employees whose group or performance level no longer exists in the settings.
+function unmatched(study) {
+  if (!study.employees.length) return 0;
+  try { const ref = reference(study), key = performanceKey(study), groups = new Set(ref.groups.map(g => g.code)), levels = new Set(ref.levels.map(p => p.code)); return study.employees.filter(e => !groups.has(e.groupCode) || !levels.has(e[key])).length; } catch (e) { return 0; }
+}
+
+function incrementLimits(p) { if (p.serviceEnabled && !/^\d+$/.test(text(p.serviceValue))) throw new Error('مدة الخدمة يجب أن تكون عدداً صحيحاً دون كسور.'); }
+
+// Bonus entitlement page. Unlike the original, ranges with letters are checked too, and "from" may not exceed "to".
 function entitlement(mode, rows) {
   if (!rows.length) throw new Error('يجب إنشاء شريحة استحقاق واحدة على الأقل.');
   for (const r of rows) {
@@ -16,7 +31,10 @@ function entitlement(mode, rows) {
     if (mode === 'grade' && (!text(r.from) || !text(r.to))) throw new Error('أدخل بداية ونهاية نطاق الدرجات لكل مجموعة.');
   }
   if (new Set(rows.map(r => text(r.name).toLowerCase())).size < rows.length) throw new Error('لا يمكن تكرار اسم شريحة الاستحقاق.');
-  if (mode === 'grade' && rows.some((a, i) => rows.slice(i + 1).some(b => Number(a.from) <= Number(b.to) && Number(b.from) <= Number(a.to))))
+  if (mode !== 'grade') return;
+  const ranges = rows.map(r => ({ name: text(r.name), a: gradeOf(r.from), b: gradeOf(r.to) })).filter(r => r.a && r.b && r.a.prefix === r.b.prefix), wrong = ranges.find(r => r.a.n > r.b.n);
+  if (wrong) throw new Error(`بداية نطاق الدرجات أكبر من نهايته في «${wrong.name}».`);
+  if (ranges.some((x, i) => ranges.slice(i + 1).some(y => x.a.prefix === y.a.prefix && x.a.n <= y.b.n && y.a.n <= x.b.n)))
     throw new Error('يوجد تداخل بين نطاقات الدرجات. يجب أن تنتمي كل درجة إلى مجموعة واحدة فقط.');
 }
 
@@ -90,5 +108,5 @@ function isStale(study) {
   } catch (e) { return true; }
 }
 
-return { entitlement, corporate, individual, reference, employees, performanceKey, isStale };
+return { gradeOf, firstCode, nextCode, unmatched, incrementLimits, entitlement, corporate, individual, reference, employees, performanceKey, isStale };
 });

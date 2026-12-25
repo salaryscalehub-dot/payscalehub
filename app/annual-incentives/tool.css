@@ -14,7 +14,7 @@ main{max-width:none;width:100%;margin:0;padding:24px 28px 40px}
 .empty{padding:36px 18px;text-align:center}.empty p{margin:0 0 12px;color:var(--muted)}
 fieldset{border:0;padding:0;margin:12px 0 0}legend{font-weight:600;font-size:13px;padding:0;margin-bottom:4px}
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}.choices label{margin:0;font-weight:400;border:1px solid var(--field);border-radius:var(--radius-s);padding:8px 12px;display:flex;gap:8px;align-items:center;cursor:pointer}.choices label:has(:checked){border-color:var(--primary);background:var(--info-bg)}.choices input{width:auto;min-height:0;margin:0}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}dialog .msg{margin:12px 0 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}dialog .msg{margin:12px 0 0}dialog.wide{max-width:620px}dialog.wide ol{margin:8px 0;padding-inline-start:20px;line-height:1.9}dialog.wide textarea{white-space:pre;overflow:auto;margin-bottom:12px}
 @media screen and (max-width:820px){
   body{display:block}.side{position:static;height:auto;gap:10px;padding:14px 16px}.side-foot{margin-top:0;padding-top:8px}main{padding:18px 14px 32px}
   .metric{padding:10px 12px}.metric span{font-size:12px}

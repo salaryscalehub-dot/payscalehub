@@ -1,28 +1,27 @@
 // Frame of every maturity assessment page: sidebar with the steps, sign-in and access checks.
 // MATPage.start(render) draws the frame at once, then calls render({ sb, org, canEdit, view, say }) when the user may open the tool.
+// MATPage.startStudy(render, { results }) also loads the study in the address: { study, answers }, and with results: true the library,
+// after checking that all criteria are answered.
+// MATPage.beforeLeave: a page sets it to an async function; a link or sign-out goes on only when it returns true.
 window.MATPage = (function () {
   const { sb, rpc, message, el } = PSH;
-  // Steps of one study. file: null = not built yet, shown but not clickable.
   const PAGES = [
-    { id: 'setup', title: 'إعدادات التقييم', file: null },
-    { id: 'methodology', title: 'شرح المنهجية', file: null },
-    { id: 'assessment', title: 'التقييم', file: null },
-    { id: 'results', title: 'النتيجة العامة', file: null },
-    { id: 'axes', title: 'تحليل المحاور', file: null },
-    { id: 'initiatives', title: 'المبادرات', file: null },
-    { id: 'report', title: 'التقرير النهائي', file: null }
+    { id: 'setup', title: 'إعدادات التقييم', file: 'setup.html' },
+    { id: 'methodology', title: 'شرح المنهجية', file: 'methodology.html' },
+    { id: 'assessment', title: 'التقييم', file: 'assessment.html' },
+    { id: 'results', title: 'النتيجة العامة', file: 'results.html' },
+    { id: 'axes', title: 'تحليل المحاور', file: 'axes.html' },
+    { id: 'initiatives', title: 'المبادرات', file: 'initiatives.html' },
+    { id: 'report', title: 'التقرير النهائي', file: 'report.html' }
   ];
   const HOME = '../', current = document.body.dataset.page, params = new URLSearchParams(location.search), asked = params.get('org'), study = params.get('study');
   const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), steps = el('nav', { 'aria-label': 'خطوات التقييم' });
 
-  // Address of a page, or null when it is not built yet.
-  const url = (id, org, studyId) => {
-    const page = id === 'studies' ? { file: './' } : PAGES.find(p => p.id === id);
-    return page.file && page.file + '?' + new URLSearchParams({ org, ...(studyId && { study: studyId }) });
-  };
+  const url = (id, org, studyId, more) => (id === 'studies' ? './' : PAGES.find(p => p.id === id).file) + '?' + new URLSearchParams({ org, ...(studyId && { study: studyId }), ...more });
+  const done = new Set();   // finished steps, shown with a check mark
   const step = (id, title, mark, org) => {
     const href = (id === 'studies' || study) && url(id, org || '', id === 'studies' ? null : study);
-    return el(href ? 'a' : 'span', { class: 'mat-step', href: href || null, 'aria-current': id === current && 'page' }, el('b', { 'aria-hidden': 'true' }, mark), title);
+    return el(href ? 'a' : 'span', { class: 'mat-step' + (done.has(id) ? ' is-done' : ''), href: href || null, 'aria-current': id === current && 'page' }, el('b', { 'aria-hidden': 'true' }, done.has(id) ? '✓' : mark), title, done.has(id) && el('span', { class: 'mat-sr' }, '(مكتملة)'));
   };
   function drawSteps(org) {
     steps.replaceChildren(step('studies', 'لوحة الدراسات', '▦', org), el('p', { class: 'mat-side-label' }, 'خطوات الدراسة'), ...PAGES.map((p, i) => step(p.id, p.title, String(i + 1), org)));
@@ -31,13 +30,21 @@ window.MATPage = (function () {
   function stop(title, text, ...actions) { say(''); view.replaceChildren(el('div', { class: 'card' }, el('h1', {}, title), el('p', {}, text), el('div', { class: 'row' }, actions))); }
   const home = text => el('a', { class: 'btn', href: HOME }, text);
 
+  const page = { beforeLeave: null }, mayLeave = async href => !page.beforeLeave || await page.beforeLeave(href);
+  document.addEventListener('click', async ev => {
+    const a = ev.target.closest('a[href]');
+    if (!a || !page.beforeLeave || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    ev.preventDefault();
+    if (await mayLeave(a.href)) location.href = a.href;
+  });
+
   async function start(render) {
     drawSteps(asked);
     document.body.classList.add('mat-app');
     document.body.append(
       el('aside', { class: 'mat-side' },
         el('a', { class: 'mat-brand', href: HOME }, el('strong', {}, 'PayScale Hub'), el('span', {}, 'تقييم النضج التشغيلي')), steps,
-        el('div', { class: 'mat-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
+        el('div', { class: 'mat-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { if (!await mayLeave()) return; await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
       el('main', {}, msg, view));
     if (!view.childNodes.length) view.append(el('div', { class: 'skeleton', role: 'status', 'aria-label': 'جارٍ التحميل' }));
     try {
@@ -54,5 +61,38 @@ window.MATPage = (function () {
       await render({ sb, org, canEdit: org.role !== 'viewer', view, say });
     } catch (e) { stop('تعذر تحميل البيانات', message(e), el('button', { onclick: () => location.reload() }, 'إعادة المحاولة')); }
   }
-  return { start, url, view };
+  const scope = s => s.assessment_target === 'إدارة محددة' ? 'إدارة محددة - ' + s.department_name : s.assessment_target;
+  function markSteps(org, answers) {
+    done.clear(); done.add('setup');
+    if (MATCore.content.AXES.every(a => !MATCore.calc.missingCriteria(a.key, answers).length)) done.add('assessment');
+    drawSteps(org.id);
+  }
+  function startStudy(render, { results } = {}) {
+    return start(async ctx => {
+      const { org } = ctx, back = el('a', { class: 'btn', href: url('studies', org.id) }, 'العودة إلى لوحة الدراسات');
+      if (!study) return stop('اختر دراسة أولاً', 'افتح دراسة من لوحة الدراسات، أو أنشئ دراسة جديدة.', back);
+      const [loaded, library] = await Promise.all([/^[0-9a-f-]{36}$/i.test(study) ? MATData.loadStudy(sb, org.id, study) : null, results && MATData.loadLibrary(sb)]);
+      if (!loaded) return stop('تعذر العثور على الدراسة', 'ربما فُتح الرابط بحساب شركة أخرى.', back);
+      markSteps(org, loaded.answers);
+      const open = MATCore.content.AXES.map(a => [a, MATCore.calc.missingCriteria(a.key, loaded.answers).length]).filter(x => x[1]);
+      if (results && open.length) return stop('النتائج تظهر بعد إكمال التقييم', 'بقي ' + open.map(([a, n]) => `${n} في محور ${a.name}`).join('، و') + '.',
+        el('a', { class: 'btn', href: url('assessment', org.id, study, { axis: open[0][0].key }) }, 'إكمال التقييم'));
+      view.replaceChildren();
+      const locked = loaded.study.status === 'مكتملة';   // a finished study is read-only until reopened
+      await render({ ...ctx, ...loaded, library, canEdit: ctx.canEdit && !locked, lockBar: locked && lockBar(ctx), to: (id, more) => url(id, org.id, study, more) });
+    });
+  }
+  function lockBar({ sb, canEdit }) {
+    const note = el('div', { role: 'alert' }), button = canEdit && el('button', { class: 'alt', onclick: async () => {
+      button.disabled = true;
+      try { await PSH.busy('جارٍ إعادة فتح الدراسة', () => MATData.reopenStudy(sb, study)); location.reload(); }
+      catch (e) { button.disabled = false; note.replaceChildren(el('p', { class: 'msg err' }, 'تعذرت إعادة فتح الدراسة. ' + message(e))); }
+    } }, 'إعادة فتح الدراسة');
+    return el('div', { class: 'card mat-lock' }, el('div', {}, el('strong', {}, 'الدراسة مكتملة ومقفلة'), el('p', {}, canEdit ? 'أعد فتحها إن أردت تعديل الإعدادات أو الإجابات.' : 'يعيد فتحها من يملك صلاحية التعديل.')), button, note);
+  }
+  // Title of a study page, with the study it belongs to.
+  const head = (title, text, study, ...side) => el('div', { class: 'mat-head' }, el('div', {}, el('h1', {}, title), el('p', { class: 'lead' }, text), el('p', { class: 'mat-study' }, study.study_name + ' · ' + scope(study))), side);
+  // Previous and next buttons at the end of a page.
+  const pager = (...buttons) => el('div', { class: 'mat-pager' }, buttons);
+  return Object.assign(page, { start, startStudy, url, view, scope, markSteps, head, pager, studyId: study });
 })();

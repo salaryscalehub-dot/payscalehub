@@ -21,5 +21,24 @@ window.FTEData = (function () {
   const saveMethodology = (study, m) => PSH.rpc('fte_save_methodology', { p_study: study.id, p_version: study.version, p_daily: m.daily_hours, p_weekly: m.weekly_days, p_leave: m.annual_leave_days,
     p_departure: m.departure_minutes, p_holidays: m.public_holidays_days, p_rate: m.productivity_rate });
   const createStudy = (org, s) => PSH.rpc('fte_create_study', { p_org: org, p_name: s.name, p_period: s.period, p_contact_name: s.contactName, p_contact_email: s.contactEmail });
-  return { studiesPage, readStudy, saveMethodology, createStudy };
+  const byPosition = (a, b) => a.position - b.position || (a.id < b.id ? -1 : 1);
+  const readUnits = async (sb, study) => (await readAll(sb, 'fte_units', '*', { study_id: study.id })).sort(byPosition);
+  // Units with their tasks, as core/fte.js returns them.
+  async function detailedUnits(sb, study) {
+    const [units, tasks] = await Promise.all([readUnits(sb, study), readAll(sb, 'fte_tasks', '*', { study_id: study.id })]);
+    return { units, detailed: FTECore.detailedUnits(units, tasks.sort(byPosition)) };
+  }
+  const saveUnits = (study, subject, body, units) => PSH.rpc('fte_save_units', { p_study: study.id, p_version: study.version, p_subject: subject, p_body: body, p_units: units });
+  // New survey links with their messages, ready for FTELinks.show. units: rows of fte_units.
+  async function sendSurveys({ study, org }, units, resend) {
+    const made = await PSH.rpc('fte_send_surveys', { p_study: study.id, p_units: units.map(u => u.id), p_resend: resend }), byId = new Map(units.map(u => [u.id, u]));
+    return made.map(x => { const u = byId.get(x.unit_id), link = FTELinks.address(x.token); return { unit: u.name, to: u.manager_name, email: u.manager_email, link, ...FTEMessages.survey(study, { org: org.name, manager: u.manager_name, unit: u.name, link }) }; });
+  }
+  // purpose: review (email = the reviewer) or edit (back to the unit manager). notes: [{ task_id, note }]
+  async function sendAnswer({ org }, unit, purpose, email, notes) {
+    const link = FTELinks.address(await PSH.rpc('fte_send_answer', { p_unit: unit.id, p_purpose: purpose, p_email: email, p_notes: notes })), v = { org: org.name, unit: unit.name, link };
+    return { unit: unit.name, to: purpose === 'edit' ? unit.manager_name : 'المدقق', email: purpose === 'edit' ? unit.manager_email : email, link, ...FTEMessages[purpose](v) };
+  }
+  const approveReport = study => PSH.rpc('fte_approve_report', { p_study: study.id });
+  return { studiesPage, readStudy, saveMethodology, createStudy, readUnits, detailedUnits, saveUnits, sendSurveys, sendAnswer, approveReport };
 })();

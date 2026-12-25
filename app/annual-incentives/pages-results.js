@@ -7,7 +7,7 @@
   const words = study => study.studyType === 'Bonus' ? { many: 'الحوافز', one: 'البونص', before: 'bonusBefore', after: 'bonusAfter', unit: ' ريال' } : { many: 'الزيادات', one: 'الزيادة', before: 'incrementBefore', after: 'incrementAfter', unit: ' ريال شهرياً' };
 
   // ---------- employees ----------
-  INCPages.employees = ({ study, canEdit, touch }) => {
+  INCPages.employees = ({ sb, org, study, canEdit, touch, say }) => {
     const isBonus = study.studyType === 'Bonus', key = checks.performanceKey(study), ref = checks.reference(study), rows = study.employees.map(e => ({ ...e })), info = new Map(); let onlyBad = false;
     const search = finder('بحث بالاسم أو الرقم الوظيفي', () => show()), bad = el('button', { type: 'button', class: 'alt', 'aria-pressed': 'false', onclick: () => { onlyBad = !onlyBad; show(); } }), counts = el('div', { class: 'metrics' });
     const select = (r, field, options) => { const known = options.some(o => o.code === r[field]); return el('select', { 'data-field': field, disabled: !canEdit }, el('option', { value: '', selected: !r[field] }, 'اختر'), r[field] && !known && el('option', { value: r[field], selected: true }, r[field] + ' (غير معتمد)'), options.map(o => el('option', { value: o.code, selected: o.code === r[field] }, isBonus || field === 'groupCode' ? `${o.code}، ${o.label}` : o.label))); };
@@ -39,9 +39,34 @@
     function show(keep) { check(); shown.length = 0; const found = matches(search.value); grid.set(rows.filter(r => found(r) && (!onlyBad || Object.keys(info.get(r).errors).length)), keep); }
     async function remove(r) { if (await ask('حذف موظف', `سيُحذف «${r.employeeName || r.employeeId || 'سجل جديد'}» من هذه الدراسة عند حفظ الصفحة.`, 'حذف الموظف')) { rows.splice(rows.indexOf(r), 1); touch(); show(true); } }
     function add() { rows.unshift({ employeeId: '', employeeName: '', groupCode: '', basicSalary: '', joiningDate: '', [key]: '' }); search.value = ''; onlyBad = false; touch(); show(); shown[0][1].querySelector('input').focus(); }
+
+    // new rows from the company list or from Excel; saved only with the page
+    function take(result, source) {
+      if (result.rows.length > 10000) throw new Error('الحد الأقصى هو 10,000 موظف لكل دراسة.');
+      rows.splice(0, rows.length, ...result.rows); search.value = ''; onlyBad = false; touch(); show(); const wrong = check();
+      say([`${source}: أضيف ${num(result.added)} وحُدّث ${num(result.updated)}.`, result.absent && `بقي ${num(result.absent)} من موظفي الدراسة ليسوا في القائمة، واحذفهم إن لزم.`, wrong && `يحتاج ${num(wrong)} سجلاً إلى إكمال، مثل مستوى الأداء.`, 'لم تُحفظ الصفحة بعد.'].filter(Boolean).join(' '), 'info');
+    }
+    async function fetchCompany() {
+      say('');
+      try {
+        const list = await busy('جارٍ جلب الموظفين', () => INCData.companyEmployees(sb, org.id));
+        if (list.is_demo || !list.employees.length) { if (await ask('لا توجد قائمة موظفين', 'لم يُرفع ملف موظفي الشركة بعد. يُرفع مرة واحدة في أداة سلم الرواتب، ثم تجلبه من هنا.', 'فتح صفحة رفع الملف')) location.href = '../salary-scale/import.html?org=' + org.id; return; }
+        take(INCCore.people.fromCompany(study, rows, list.employees), 'قائمة الشركة');
+      } catch (e) { say(message(e)); }
+    }
+    function pasteBox() {
+      const area = el('textarea', { id: 'paste', rows: 8, dir: 'rtl', autocomplete: 'off', spellcheck: false }), wrong = el('div', { role: 'alert' });
+      const copy = async ev => { const b = ev.currentTarget; try { await navigator.clipboard.writeText(INCCore.people.toCopy(study, rows)); b.textContent = 'نُسخ الجدول'; } catch (e) { wrong.replaceChildren(el('p', { class: 'msg err' }, 'تعذر النسخ. اسمح للمتصفح باستعمال الحافظة ثم حاول مرة أخرى.')); } };
+      const box = el('dialog', { class: 'wide', 'aria-labelledby': 'paste_title', onclose: () => box.remove() }, el('h2', { id: 'paste_title' }, 'إدخال جماعي من إكسل'),
+        el('ol', {}, ['انسخ الجدول والصقه في ملف إكسل.', 'أكمل الناقص فيه، مثل تاريخ الالتحاق ومستوى الأداء.', 'انسخ الجدول من إكسل مع صف العناوين، والصقه هنا.'].map(t => el('li', {}, t))),
+        el('p', { class: 'hint' }, 'الخانة الفارغة لا تمسح القيمة الموجودة. ومستويات الأداء المعتمدة: ' + ref.levels.map(l => isBonus ? `${l.code} (${l.label})` : l.label).join('، ') + '.'),
+        el('button', { type: 'button', class: 'alt', onclick: copy }, 'نسخ الجدول'), el('label', { for: 'paste' }, 'البيانات المنسوخة من إكسل'), area, wrong,
+        el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => { try { take(INCCore.people.fromPaste(study, rows, area.value), 'البيانات الملصقة'); box.close(); } catch (e) { wrong.replaceChildren(el('p', { class: 'msg err' }, message(e))); } } }, 'إضافة إلى الجدول'), el('button', { type: 'button', class: 'alt', onclick: () => box.close() }, 'إلغاء')));
+      document.body.append(box); box.showModal();
+    }
     show();
-    return { lead: 'موظفو هذه الدراسة ودرجاتهم ورواتبهم ومستويات أدائهم. التعديل هنا لا يغيّر بياناتهم في أداة أخرى.', body: [counts,
-      el('section', { class: 'card flush people' }, el('div', { class: 'bar' }, search, bad, canEdit && el('button', { type: 'button', class: 'alt', onclick: add }, 'إضافة موظف')), grid.node)],
+    return { lead: 'موظفو هذه الدراسة ودرجاتهم ورواتبهم ومستويات أدائهم. التعديل هنا لا يغيّر بياناتهم في أداة أخرى.', body: [study.unmatched > 0 && el('p', { class: 'msg warn' }, `تغيّرت الإعدادات، ويحتاج ${num(study.unmatched)} موظفاً إلى مجموعة أو مستوى أداء معتمد.`), counts,
+      el('section', { class: 'card flush people' }, el('div', { class: 'bar' }, search, bad, canEdit && el('button', { type: 'button', class: 'alt', onclick: add }, 'إضافة موظف'), canEdit && el('button', { type: 'button', class: 'alt', onclick: pasteBox }, 'إدخال جماعي من إكسل'), canEdit && el('button', { type: 'button', class: study.employees.length ? 'alt' : null, onclick: fetchCompany }, 'جلب موظفي الشركة')), grid.node)],
       invalid: () => rows.length > 0 && check() > 0, saved: 'حُفظت بيانات الموظفين.', full: true,
       save: ({ sb }) => { const wrong = check(); if (wrong) { onlyBad = true; search.value = ''; show(); throw new Error(`صحح السجلات المخالفة قبل الحفظ، وعددها ${num(wrong)}. تظهر الآن في الجدول وحدها.`); } return INCData.saveEmployees(sb, study, rows); } };
   };
