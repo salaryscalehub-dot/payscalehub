@@ -4,6 +4,8 @@ window.EngParts = (function () {
   const pct = x => (Math.round((Number(x) || 0) * 10) / 10) + '%', number = x => Number(x || 0).toLocaleString('en-US');
   const facts = (items, cls) => el('dl', { class: 'facts ' + (cls || '') }, items.map(([label, value, note]) => el('div', {}, el('dt', {}, label), el('dd', {}, String(value)), note && el('small', {}, note))));
   const studyFacts = (org, study, a) => facts([['اسم الدراسة', study.name], ['اسم الجهة', org.name], ['فترة الدراسة', EngCore.periodLabel(study.period)], ['المشاركات المكتملة', number(a.completed)], ['نسبة المشاركة', 'لا تُحسب للرابط العام']]);
+  // An axis without five-level answers has no satisfaction figure (the original report prints 0%, Q9)
+  const axisSatisfaction = axis => axis.questions.some(q => q.questionType === 'LIKERT' && q.responseCount) ? pct(EngCore.axisSatisfaction(axis)) : 'لا ينطبق';
   const bullets = text => { const list = String(text).split(/(?:\r?\n)+|•/).map(x => x.trim()).filter(Boolean); return el('ul', { class: 'points' }, list.map(x => el('li', {}, x))); };
   const notReady = a => el('div', { class: 'card empty' }, el('strong', {}, a.completed ? 'النتائج محجوبة حفاظاً على سرية المجيبين' : 'لا توجد مشاركات بعد'), el('p', {}, `تظهر النتائج عند اكتمال ${a.minimum} مشاركات. المكتمل الآن: ${a.completed}.`));
 
@@ -35,15 +37,15 @@ window.EngParts = (function () {
       el('ol', { class: 'scale' }, q.distribution.map((x, i) => { const b = el('i'); b.style.height = x / top * 44 + 'px'; return el('li', { title: `${i}: ${pct(x)}`, 'aria-label': `الدرجة ${i}، ${pct(x)}` }, b, el('span', {}, String(i))); })),
       e && el('p', { class: 'hint' }, 'المؤشر = نسبة المروجين ناقص نسبة المنتقدين، من 100- إلى 100+. كلما ارتفع زاد استعداد الموظفين للتوصية بالشركة.')];
   }
-  // brief: the report prints only the number of answers for 0 to 10 questions (Q9), and texts in their own section
+  // brief: the report prints texts in their own section
   function answers(q, hidden, brief) {
     if (hidden.has(q.questionId)) return el('p', { class: 'hint' }, 'أقل من 5 إجابات، فلا تُعرض النتيجة.');
     if (!q.responseCount) return el('p', { class: 'hint' }, 'لا توجد إجابات متاحة لهذا السؤال.');
     const count = el('span', { class: 'hint' }, 'عدد الإجابات: ' + number(q.responseCount)), d = q.distribution;
     if (q.questionType === 'LIKERT') { const s = likert(d); return [bar(s), key(s), el('p', { class: 'answer-line' }, count, brief ? el('strong', {}, 'رضا السؤال: ' + pct(d.stronglyAgree + d.agree)) : el('strong', {}, 'المتوسط: ' + EngCore.likertAverage(d).toFixed(1) + ' من 5'))]; }
     if (q.questionType === 'YES_NO') { const s = [{ label: 'نعم', share: d.yes, cls: 'l5' }, { label: 'لا', share: d.no, cls: 'l1' }]; return [bar(s), key(s), count]; }
-    if (brief) return q.questionType === 'TEXT' ? el('p', { class: 'hint' }, 'إجابة كتابية. تُعرض النصوص كاملة في قسم الإجابات الكتابية.') : count;
-    return q.questionType === 'TEXT' ? [count, texts(q)] : [scale(q), count];
+    if (q.questionType !== 'TEXT') return [scale(q), count];
+    return brief ? el('p', { class: 'hint' }, 'إجابة كتابية. تُعرض النصوص كاملة في قسم الإجابات الكتابية.') : [count, texts(q)];
   }
   const texts = q => el('ul', { class: 'texts' }, q.textResponses.map(t => el('li', {}, String(t))));
   const questions = (axis, hidden, brief) => el('ol', { class: 'results' }, axis.questions.map((q, i) => el('li', {}, el('div', { class: 'question-name' }, el('b', {}, String(i + 1)), q.questionText), el('div', {}, answers(q, hidden, brief)))));
@@ -55,5 +57,5 @@ window.EngParts = (function () {
     el('ol', { class: 'included' }, x.recommendations.map(r => el('li', {}, el('div', { class: 'axis-head' }, el('strong', {}, r.questionText), el('span', { class: 'tag' }, 'الفجوة: ' + pct(r.gapPercent))), bullets(r.recommendation)))));
   const alone = r => el('article', { class: 'alone' }, el('div', { class: 'axis-head' }, el('span', { class: 'tag' }, r.reason.replace('شيت', 'قائمة')), el('span', { class: 'tag' }, 'الفجوة: ' + pct(r.gapPercent))), el('strong', {}, r.axisName + '، ' + r.questionText), bullets(r.recommendation));
   const date1 = () => date(new Date());
-  return { LABELS, pct, number, facts, studyFacts, bullets, notReady, overall, questions, texts, size, initiative, alone, today: date1 };
+  return { LABELS, pct, axisSatisfaction, number, facts, studyFacts, bullets, notReady, overall, questions, texts, size, initiative, alone, today: date1 };
 })();

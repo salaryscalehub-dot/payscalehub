@@ -12,8 +12,9 @@
   SSPage.view.append(
     el('div', { class: 'panel' }, el('h1', {}, 'رفع ملف الموظفين'), el('p', { class: 'employee-review-subtitle' }, 'ارفع بيانات موظفي شركتك مرة واحدة. نفحص الملف ونعرض عليك النتيجة أولاً، ولا يتغير شيء قبل اعتمادك.'),
       el('div', { class: 'import-actions' }, el('button', { type: 'button', class: 'alt', onclick: template }, 'تحميل النموذج'), back)),
-    el('div', { class: 'panel' }, el('h2', {}, 'اختيار الملف'), el('p', { class: 'import-text' }, 'الأعمدة اللازمة، بأي ترتيب:'), el('ul', { class: 'columns' }, core.FIELDS.map(f => el('li', { class: core.REQUIRED.includes(f) ? null : 'optional' }, f[1]))),
-      el('p', { class: 'import-text' }, 'الأعمدة ', el('bdi', {}, 'P10'), ' إلى ', el('bdi', {}, 'P90'), ' هي قيم السوق، وهي اختيارية، وكذلك الدرجة الوظيفية. الجنسية إحدى أربع مجموعات: ', el('bdi', {}, 'Saudi / Arab / Eastern / Western'), '، أو بالعربية: سعودي، عربي، شرقي، غربي.'), drop),
+    el('div', { class: 'panel' }, el('h2', {}, 'اختيار الملف'), el('p', { class: 'import-text' }, 'الأعمدة بأي ترتيب، وذات الإطار المتقطع اختيارية:'), el('ul', { class: 'columns' }, core.FIELDS.map(f => el('li', { class: core.REQUIRED.includes(f) ? null : 'optional' }, f[1]))),
+      el('p', { class: 'import-text' }, 'الأعمدة ', el('bdi', {}, 'P10'), ' إلى ', el('bdi', {}, 'P90'), ' هي قيم السوق، وهي اختيارية، وكذلك الدرجة الوظيفية. الجنسية إحدى أربع مجموعات: ', el('bdi', {}, 'Saudi / Arab / Eastern / Western'), '، أو بالعربية: سعودي، عربي، شرقي، غربي.'),
+      el('p', { class: 'import-text' }, 'تاريخ الالتحاق والبريد والإدارة ورقم المدير المباشر أعمدة اختيارية، تستفيد منها أداتا الحوافز وإدارة الأداء.'), drop),
     feedback, result);
 
   function say(text, kind, ...more) { feedback.replaceChildren(text ? el('p', { class: kind || 'err' }, text, more) : ''); }
@@ -56,16 +57,22 @@
 
     const effect = demo ? `ستُحذف البيانات التجريبية (${num(now)} موظفاً والقطاعات المرجعية وإعدادات السلم)، ويحل محلها ${num(ok)} موظفاً من الملف.`
       : `سيحل الملف محل بيانات الموظفين الحالية: إضافة ${num(diff.added)}، وتغيير ${num(diff.changed)}، وحذف ${num(diff.removed)} غير موجودين بين السجلات المقبولة. ويُسجل ذلك في سجل التغييرات.`;
-    const agree = el('input', { type: 'checkbox', id: 'agree', onchange: () => { approve.disabled = !agree.checked; } }), approve = el('button', { type: 'button', id: 'approve', disabled: true, onclick: () => store(values, approve) }, `اعتماد ${num(ok)} موظفاً`);
+    const agree = el('input', { type: 'checkbox', id: 'agree', onchange: () => { approve.disabled = !agree.checked; } }), approve = el('button', { type: 'button', id: 'approve', disabled: true, onclick: () => store(values, core.details(r), approve) }, `اعتماد ${num(ok)} موظفاً`);
     result.append(el('div', { class: 'panel approve' }, el('h2', {}, 'اعتماد الملف'), el('p', { class: 'import-text' }, effect), el('label', {}, agree, el('span', {}, (bad ? `أوافق على اعتماد السجلات المقبولة فقط وترك ${num(bad)} مرفوضة، ` : 'أوافق على اعتماد الملف، ') + 'وأعلم أن البيانات المستبدلة لا يمكن استرجاعها من هذه الصفحة.')), approve));
   }
-  async function store(values, button) {
+  // The employees are already stored when this runs, so a failure here is reported beside the success, with a way to try again.
+  async function storeDetails(rows, place) {
+    try { await busy('جارٍ حفظ التفاصيل الإضافية', () => SSData.saveDetails(sb, org.id, rows)); place.replaceChildren(el('p', { class: 'ok' }, 'حُفظت التفاصيل الإضافية أيضاً.')); }
+    catch (e) { place.replaceChildren(el('p', { class: 'err' }, 'حُفظ الموظفون، ولم تُحفظ التفاصيل الإضافية (تاريخ الالتحاق والبريد والإدارة والمدير): ' + message(e)), el('button', { type: 'button', class: 'alt', id: 'retryDetails', onclick: () => storeDetails(rows, place) }, 'إعادة حفظ التفاصيل')); }
+  }
+  async function store(values, details, button) {
     button.disabled = true; say('');
     try {
       await busy('جارٍ حفظ بيانات الموظفين', () => SSData.importEmployees(sb, loaded.study, values));
       result.replaceChildren(); drop.closest('.panel').hidden = true; const q = '?org=' + encodeURIComponent(org.id);
       say(`تم حفظ ${num(values.length - 1)} موظفاً بنجاح.`, 'ok'); feedback.append(el('div', { class: 'import-actions' }, el('a', { class: 'btn', href: 'levels.html' + q }, 'تحديد المستويات الوظيفية'), el('a', { class: 'btn alt', href: 'review.html' + q }, 'مراجعة البيانات')));
       back.hidden = true;
+      if (details) { const place = el('div', { class: 'details-state' }); feedback.firstChild.after(place); await storeDetails(details, place); }
     } catch (e) { say('تعذر حفظ الملف: ' + message(e)); button.disabled = false; }
     feedback.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
@@ -73,9 +80,10 @@
   async function template() {
     try {
       await script('vendor/xlsx.mini.min.js');
-      const book = XLSX.utils.book_new(), titles = core.FIELDS.map(f => f[1]), sheet = XLSX.utils.aoa_to_sheet([titles]); sheet['!cols'] = titles.map((t, i) => ({ wch: i > 6 ? 10 : 22 }));
+      const book = XLSX.utils.book_new(), titles = core.FIELDS.map(f => f[1]), sheet = XLSX.utils.aoa_to_sheet([titles]); sheet['!cols'] = titles.map((t, i) => ({ wch: i > 6 && i < 12 ? 10 : 22 }));
       const help = XLSX.utils.aoa_to_sheet([['العمود', 'المطلوب', 'مثال'], ['كود الموظف', 'لازم، ولا يتكرر', '1001'], ['اسم الموظف', 'إن تُرك فارغاً يظهر الكود مكانه', 'موظف 1'], ['المسمى الوظيفي', 'لازم', 'محاسب'], ['العائلة الوظيفية', 'لازم، وبكتابة موحدة لكل عائلة', 'المالية'], ['الجنسية', 'لازم: Saudi أو Arab أو Eastern أو Western', 'Saudi'],
-        ['الدرجة الوظيفية', 'اختياري: رقم الدرجة إن كان لدى الشركة درجات', 'G7'], ['الراتب الحالي', 'لازم: الراتب الشهري بالريال', '9500'], ['P10 إلى P90', 'اختياري: قيم السوق الشهرية لدرجة الموظف وجنسيته، من الأصغر إلى الأكبر', '']]); help['!cols'] = [{ wch: 20 }, { wch: 62 }, { wch: 14 }];
+        ['الدرجة الوظيفية', 'اختياري: رقم الدرجة إن كان لدى الشركة درجات', 'G7'], ['الراتب الحالي', 'لازم: الراتب الشهري بالريال', '9500'], ['P10 إلى P90', 'اختياري: قيم السوق الشهرية لدرجة الموظف وجنسيته، من الأصغر إلى الأكبر', ''],
+        ['تاريخ الالتحاق', 'اختياري: يوم ثم شهر ثم سنة ميلادية', '25/03/2020'], ['البريد الإلكتروني', 'اختياري: بريد العمل', 'employee@example.com'], ['الإدارة', 'اختياري', 'الإدارة المالية'], ['رقم المدير المباشر', 'اختياري: كود المدير كما هو في عمود كود الموظف', '1000']]); help['!cols'] = [{ wch: 20 }, { wch: 62 }, { wch: 14 }];
       book.Workbook = { Views: [{ RTL: true }] }; XLSX.utils.book_append_sheet(book, sheet, 'الموظفون'); XLSX.utils.book_append_sheet(book, help, 'تعليمات'); XLSX.writeFile(book, 'نموذج_الموظفين.xlsx');
     } catch (e) { say(message(e)); }
   }
