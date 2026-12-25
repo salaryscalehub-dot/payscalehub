@@ -6,7 +6,7 @@ window.SSPage = (function () {
   const PAGES = [
     { id: 'study', title: 'معلومات الدراسة', file: './' },
     { id: 'stats', title: 'الإحصائيات', file: 'stats.html' },
-    { id: 'review', title: 'مراجعة وتحديث بيانات الموظفين', file: null },
+    { id: 'review', title: 'مراجعة وتحديث بيانات الموظفين', file: 'review.html' },
     { id: 'employees', title: 'بيانات الموظفين والتموضع السوقي', file: null },
     { id: 'scale', title: 'التموضع المستهدف وتطوير سلم الرواتب', file: null }
   ];
@@ -17,7 +17,7 @@ window.SSPage = (function () {
   function drawSteps(org) {
     const at = PAGES.findIndex(p => p.id === current);
     steps.replaceChildren(...PAGES.map((p, i) => el('li', {}, el(p.file ? 'a' : 'span', {
-      class: 'step' + (i < at ? ' done' : i > at ? ' next-step' : ''), href: p.file && link(p, org), 'aria-current': p.id === current && 'page', title: p.file ? null : 'قيد التجهيز'
+      class: 'sidebar-item ' + (i < at ? 'is-complete' : i > at ? 'is-future' : 'is-active'), href: p.file && link(p, org), 'aria-current': p.id === current && 'page', title: p.file ? null : 'قيد التجهيز'
     }, el('i', { 'aria-hidden': 'true' }, i < at ? '✓' : ''), el('b', {}, String(i + 1)), el('span', {}, p.title)))));
   }
   function say(text, kind) { msg.replaceChildren(text ? el('p', { class: 'msg ' + (kind || 'err') }, text) : ''); }
@@ -26,12 +26,13 @@ window.SSPage = (function () {
 
   async function start(render) {
     drawSteps(asked);
-    document.body.append(el('div', { class: 'shell' },
-      el('aside', { class: 'side' },
-        el('a', { class: 'side-brand', href: HOME }, el('span', { class: 'logo', dir: 'ltr' }, 'PSH'), el('span', {}, el('strong', { dir: 'ltr' }, 'PayScale Hub'), el('small', {}, 'دراسة المقارنة المعيارية للرواتب'))),
-        el('nav', { class: 'steps', 'aria-label': 'مراحل الدراسة' }, el('h2', {}, 'مراحل الدراسة'), steps),
+    document.body.classList.add('tool-app');
+    document.body.append(
+      el('aside', { class: 'study-sidebar' },
+        el('a', { class: 'sidebar-header', href: HOME }, el('span', { class: 'sidebar-logo' }, 'PSH'), el('span', {}, el('span', { class: 'sidebar-title' }, 'PayScale Hub'), el('span', { class: 'sidebar-subtitle' }, 'دراسة المقارنة المعيارية للرواتب'))),
+        el('nav', { class: 'sidebar-nav', 'aria-label': 'مراحل الدراسة' }, el('div', { class: 'sidebar-section-title' }, 'مراحل الدراسة'), steps),
         el('div', { class: 'side-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
-      el('main', {}, msg, view)));
+      el('main', {}, msg, view));
     if (!view.childNodes.length) view.append(el('div', { class: 'skeleton', role: 'status', 'aria-label': 'جارٍ التحميل' }));
     try {
       const { data: { session } } = await sb.auth.getSession();
@@ -43,8 +44,6 @@ window.SSPage = (function () {
       const tool = org.tools.find(t => t.code === 'SALARY_SCALE');
       if (tool.state !== 'trial' && tool.state !== 'paid') return stop('سلم الرواتب مقفل حالياً', 'انتهت المدة، وبياناتك محفوظة. اشترِ الأداة من لوحة الشركة لفتحها من جديد.', home('الانتقال إلى لوحة الشركة'));
       await render({ sb, org, view, say });
-      const next = PAGES[PAGES.findIndex(p => p.id === current) + 1];
-      if (next && next.file) view.append(el('div', { class: 'next' }, el('a', { class: 'btn', href: link(next, org.id) }, 'الانتقال إلى ' + next.title)));
     } catch (e) { stop('تعذر تحميل البيانات', message(e), el('button', { onclick: () => location.reload() }, 'إعادة المحاولة')); }
   }
   return { start, view };
