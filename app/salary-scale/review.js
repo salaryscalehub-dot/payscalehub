@@ -9,6 +9,7 @@
 
   let state = { rows: [], jobFamilies: [], grades: [] }, loaded = null, shown = [], added = 0, saving = false;
 
+  const upload = el('a', { class: 'btn alt upload', hidden: true }, 'رفع ملف الموظفين');
   const badge = el('span', { class: 'tag info', hidden: true }, 'بيانات تجريبية');
   const ack = el('input', { type: 'checkbox', id: 'acknowledgeCheckbox', disabled: true });
   const add = el('button', { class: 'secondary', id: 'addEmployeeBtn', type: 'button', disabled: true }, el('span', { 'aria-hidden': 'true' }, '👤+'), 'إضافة موظف جديد');
@@ -20,7 +21,7 @@
   const lockTitle = el('strong', {}, 'يجب الإقرار أولاً قبل بدء التعديل'), lockText = el('span', {}, 'ضع علامة على الإقرار أعلاه لفتح بيانات الموظفين والسماح بالتعديل والإضافة والحذف.'), lock = el('div', { class: 'locked-layer' }, el('div', { class: 'locked-box' }, lockTitle, lockText));
 
   SSPage.view.append(
-    el('div', { class: 'panel' }, el('div', { class: 'title-row' }, el('h1', {}, 'مراجعة وتحديث بيانات الموظفين'), badge), el('p', { class: 'employee-review-subtitle' }, 'يمكنك من هذه الصفحة مراجعة بيانات الموظفين الأساسية وتحديثها قبل الانتقال إلى صفحة بيانات الموظفين والتموضع السوقي.')),
+    el('div', { class: 'panel' }, el('div', { class: 'title-row' }, el('h1', {}, 'مراجعة وتحديث بيانات الموظفين'), badge), el('p', { class: 'employee-review-subtitle' }, 'يمكنك من هذه الصفحة مراجعة بيانات الموظفين الأساسية وتحديثها قبل الانتقال إلى صفحة بيانات الموظفين والتموضع السوقي.'), upload),
     el('div', { class: 'panel note-wrap' }, el('div', { class: 'note-title-row' }, el('span', { class: 'note-icon', 'aria-hidden': 'true' }, 'i'), el('h2', {}, 'ملاحظات مهمة قبل التعديل')), el('ul', { class: 'note-list' },
       el('li', {}, 'تعديل المسمى الوظيفي لا يؤدي تلقائياً إلى تعديل الدرجة الوظيفية.'),
       el('li', {}, 'تعديل الدرجة الوظيفية يتم من ضمن الدرجات المعتمدة في الدراسة فقط.'),
@@ -116,6 +117,7 @@
     if (loaded) accept(core.getEmployeeEditorData(loaded.values));
     draw();
     const mayEdit = org.role === 'owner' || org.role === 'editor';
+    upload.href = 'import.html?org=' + encodeURIComponent(org.id); upload.hidden = !(mayEdit && loaded);
     ack.disabled = !state.rows.length || !mayEdit;
     if (!mayEdit) { lockTitle.textContent = 'صلاحيتك للاطلاع فقط'; lockText.textContent = 'صلاحيتك في هذه الشركة لا تسمح بتعديل بيانات الموظفين.'; } else if (!state.rows.length) { lockTitle.textContent = 'لا توجد بيانات موظفين'; lockText.textContent = 'لم تُضف بيانات موظفين لهذه الشركة بعد.'; }
     save.addEventListener('click', async () => {
