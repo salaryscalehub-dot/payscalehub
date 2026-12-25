@@ -26,10 +26,10 @@
 
   // The page is readable before the data arrives.
   SSPage.view.append(
-    el('div', { class: 'study-card first' }, el('div', { class: 'title-row' }, el('h1', {}, 'معلومات الدراسة والقطاعات المختارة'), badge), el('p', {}, 'عرض معلومات الشركة الأساسية والقطاعات المرجعية المستخدمة في الدراسة المعيارية للرواتب.')),
-    el('div', { class: 'study-card study-facts' }, el('div', { class: 'kpis' }, [company, field, count, year].map(f => f.node))),
-    el('div', { class: 'study-card' }, el('h2', {}, 'القطاعات المختارة للمقارنة'), el('p', {}, 'قائمة القطاعات المرجعية التي تم اختيارها لاستخدامها في المقارنة المعيارية للرواتب.'), list),
-    el('div', { class: 'study-card' }, el('h2', {}, 'دليل المصطلحات المستخدمة في الدراسة'), el('p', {}, 'توضيح لأهم المصطلحات المستخدمة في صفحات الدراسة.'),
+    el('div', { class: 'panel' }, el('div', { class: 'title-row' }, el('h1', {}, 'معلومات الدراسة والقطاعات المختارة'), badge), el('p', { class: 'subtitle' }, 'عرض معلومات الشركة الأساسية والقطاعات المرجعية المستخدمة في الدراسة المعيارية للرواتب.')),
+    el('div', { class: 'panel study-facts' }, el('div', { class: 'kpis' }, [company, field, count, year].map(f => f.node))),
+    el('div', { class: 'panel' }, el('h2', {}, 'القطاعات المختارة للمقارنة'), el('p', { class: 'section-sub' }, 'قائمة القطاعات المرجعية التي تم اختيارها لاستخدامها في المقارنة المعيارية للرواتب.'), list),
+    el('div', { class: 'panel' }, el('h2', {}, 'دليل المصطلحات المستخدمة في الدراسة'), el('p', { class: 'section-sub' }, 'توضيح لأهم المصطلحات المستخدمة في صفحات الدراسة.'),
       el('div', { class: 'terms-wrap' }, el('table', { class: 'terms' }, el('thead', {}, el('tr', {}, ['المصطلح', 'الرمز', 'التعريف'].map(t => el('th', { scope: 'col' }, t)))),
         el('tbody', {}, TERMS.map(([ar, code, text]) => el('tr', {}, el('td', {}, ar), el('td', {}, el('bdi', {}, code)), el('td', {}, text))))))));
 
