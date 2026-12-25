@@ -1277,6 +1277,7 @@ return {
     buildAllScales();
     updateAllFamilyImpactRows();
   },
+  updateImpact: updateAllFamilyImpactRows,   // the page calls it after a spread or step change (SAL-014)
   getSettings: function() { return Object.assign({}, settings); },
   getPositioning: function() { return Object.assign({}, positioning); },
   getFamilies: function() { return families; },

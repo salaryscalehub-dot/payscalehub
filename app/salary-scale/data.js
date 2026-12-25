@@ -47,5 +47,10 @@ async function save(sb, loaded, payload) {
   return { study: Object.assign({}, loaded.study, { version }), values };
 }
 
-return { load, save, readStudy, studyInfo };
+// Settings of the salary scale page. An unusable spread is stored as the default.
+const saveScaleSettings = async (sb, study, { spread, steps, positioning }) => {
+  const value = Number(spread); must(await sb.rpc('ss_save_scale_settings', { p_study: study.id, p_spread: value > 0 && value <= 1000 ? value : null, p_steps: Number(steps), p_positioning: positioning }));
+};
+
+return { load, save, readStudy, studyInfo, saveScaleSettings };
 });
