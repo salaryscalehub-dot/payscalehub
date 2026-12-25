@@ -4,6 +4,8 @@
   const say = (t, ok) => $('msg').replaceChildren(t ? el('p', { class: 'msg ' + (ok ? 'ok' : 'err') }, t) : '');
   const STATUS = { pending: ['trial', 'بانتظار المراجعة'], approved: ['paid', 'مفعّل'], rejected: ['expired', 'مرفوض'] };
   const ACTION = { ORG_CREATED_WITH_TRIAL: 'تسجيل شركة جديدة', PURCHASE_REQUESTED: 'إرسال طلب شراء', PURCHASE_APPROVED: 'تفعيل اشتراك', PURCHASE_REJECTED: 'رفض طلب شراء', PLATFORM_ADMIN_GRANTED: 'منح صلاحية إدارة المنصة' };
+  const STATE = { trial: ['trial', 'تجربة'], paid: ['paid', 'مشترك'], expired: ['expired', 'منتهية'], none: ['', 'غير مفعّلة'] };
+  const ROLE = { owner: 'مالك', editor: 'محرر', viewer: 'مطّلع' };
   const PAGE = 20;
   const tag = ([cls, text]) => el('span', { class: 'tag ' + cls }, text);
   const hint = (...k) => el('div', { class: 'hint' }, ...k);
@@ -40,8 +42,8 @@
   function home(d) {
     const c = d.counts;
     return [
-      el('section', { class: 'kpis' }, [['إجمالي الشركات', c.orgs, 'orgs', ''], ['شركات في التجربة', c.trial, 'orgs', 'info'], ['شركات مشتركة', c.paid, 'orgs', 'ok'], ['شركات تنتهي خلال 30 يوماً', c.expiring, 'orgs', 'warn'], ['طلبات تنتظر المراجعة', c.pending, 'requests', 'warn']]
-        .map(([t, n, to, cls]) => el('a', { class: 'card ' + cls, href: '#' + to }, el('b', {}, String(n)), el('span', {}, t)))),
+      el('section', { class: 'kpis' }, [['إجمالي الشركات', c.orgs, 'orgs', ''], ['شركات في التجربة', c.trial, 'orgs', 'info', 'trial'], ['شركات مشتركة', c.paid, 'orgs', 'ok', 'paid'], ['شركات تنتهي خلال 30 يوماً', c.expiring, 'orgs', 'warn', 'soon'], ['طلبات تنتظر المراجعة', c.pending, 'requests', 'warn']]
+        .map(([t, n, to, cls, state]) => el('a', { class: 'card ' + cls, href: '#' + to, onclick: () => { if (to === 'orgs') Object.assign(orgList, { q: '', sector: '', page: 1, state: state || '' }); else Object.assign(requestList, { q: '', tool: '', page: 1, status: 'pending' }); } }, el('b', {}, String(n)), el('span', {}, t)))),
       el('section', {}, el('h2', {}, 'طلبات تنتظر المراجعة'), table(HEADS, d.pending.map(requestRow), 'لا توجد طلبات تنتظر المراجعة.'),
         c.pending > d.pending.length && el('p', { class: 'hint' }, 'تظهر هنا أحدث ' + d.pending.length + ' طلباً. ', el('a', { href: '#requests' }, 'عرض كل الطلبات'))),
       el('section', { class: 'pair' },
@@ -50,47 +52,89 @@
     ];
   }
 
-  // Filters stay as they are when the list reloads after a decision.
-  const filter = { q: '', status: '', tool: '', page: 1 };
-  function requests(d) {
-    const list = el('div'), tools = [...new Map(d.requests.map(r => [r.tool_code, r.tool_name]))];
-    if (!tools.some(t => t[0] === filter.tool)) filter.tool = '';
-    const pick = (key, label, options) => { const s = el('select', { 'aria-label': label, onchange: () => { filter[key] = s.value; filter.page = 1; draw(); } }, options.map(([v, t]) => el('option', { value: v }, t))); s.value = filter[key]; return s; };
-    const q = el('input', { type: 'search', placeholder: 'ابحث باسم الشركة أو البريد أو مرجع الحوالة', 'aria-label': 'بحث في الطلبات', oninput: () => { filter.q = q.value; filter.page = 1; draw(); } }); q.value = filter.q;
+  // Search, filters and pages over rows already loaded. The state object outlives a reload, so filters stay after an action.
+  function listing(state, { rows, total, search, filters, heads, row, words, none }) {
+    const list = el('div');
+    const q = el('input', { type: 'search', placeholder: search, 'aria-label': search, oninput: () => { state.q = q.value; state.page = 1; draw(); } }); q.value = state.q || '';
+    const picks = filters.map(({ key, label, options }) => {
+      const s = el('select', { 'aria-label': label, onchange: () => { state[key] = s.value; state.page = 1; draw(); } }, options.map(([v, t]) => el('option', { value: v }, t)));
+      if (!options.some(o => o[0] === (state[key] || ''))) state[key] = '';
+      s.value = state[key] || ''; return s;
+    });
     function draw() {
-      const s = filter.q.trim().toLowerCase();
-      const rows = d.requests.filter(r => (!filter.status || r.status === filter.status) && (!filter.tool || r.tool_code === filter.tool)
-        && (!s || [r.org_name, r.requested_by, r.contact_name, r.contact_phone, r.transfer_reference].some(x => (x || '').toLowerCase().includes(s))));
-      const pages = Math.max(1, Math.ceil(rows.length / PAGE)); filter.page = Math.min(filter.page, pages);
-      const move = n => { filter.page += n; draw(); };
-      list.replaceChildren(table(HEADS, rows.slice((filter.page - 1) * PAGE, filter.page * PAGE).map(requestRow), d.requests.length ? 'لا توجد نتائج مطابقة. غيّر البحث أو المرشحات.' : 'لا توجد طلبات شراء.'),
-        el('div', { class: 'pager' }, el('span', {}, 'عدد النتائج: ' + rows.length + (d.total > d.requests.length ? ' (من أحدث ' + d.requests.length + ' طلب)' : '')),
-          pages > 1 && el('div', {}, el('button', { class: 'alt', disabled: filter.page === 1, onclick: () => move(-1) }, 'الصفحة السابقة'), el('button', { class: 'alt', disabled: filter.page === pages, onclick: () => move(1) }, 'الصفحة التالية')),
-          el('span', {}, 'صفحة ' + filter.page + ' من ' + pages)));
+      const t = (state.q || '').trim().toLowerCase();
+      const hits = rows.filter(r => filters.every(f => !state[f.key] || f.test(r, state[f.key])) && (!t || words(r).some(x => (x || '').toLowerCase().includes(t))));
+      const pages = Math.max(1, Math.ceil(hits.length / PAGE)); state.page = Math.min(state.page || 1, pages);
+      const move = n => { state.page += n; draw(); };
+      list.replaceChildren(table(heads, hits.slice((state.page - 1) * PAGE, state.page * PAGE).map(row), rows.length ? 'لا توجد نتائج مطابقة. غيّر البحث أو المرشحات.' : none),
+        el('div', { class: 'pager' }, el('span', {}, 'عدد النتائج: ' + hits.length + (total > rows.length ? ' (من أحدث ' + rows.length + ')' : '')),
+          pages > 1 && el('div', {}, el('button', { class: 'alt', disabled: state.page === 1, onclick: () => move(-1) }, 'الصفحة السابقة'), el('button', { class: 'alt', disabled: state.page === pages, onclick: () => move(1) }, 'الصفحة التالية')),
+          el('span', {}, 'صفحة ' + state.page + ' من ' + pages)));
     }
     draw();
-    return [el('div', { class: 'card filters' }, q, pick('status', 'الحالة', [['', 'كل الحالات'], ...Object.entries(STATUS).map(([k, v]) => [k, v[1]])]), pick('tool', 'الأداة', [['', 'كل الأدوات'], ...tools])), list];
+    return [el('div', { class: 'card filters' }, q, picks), list];
   }
+  const distinct = (rows, value, text = value) => [...new Map(rows.filter(value).map(r => [value(r), text(r)]))];
 
-  const orgs = d => [table(['الشركة', 'المالك', 'تاريخ التسجيل', 'الأدوات'], d.orgs.map(o => el('tr', {},
-    td(o.name, o.sector && hint(o.sector)), td(el('bdi', {}, o.owner_email || '')), td(date(o.created_at)),
-    td(o.entitlements.map(e => el('div', {}, e.tool + ': ' + (e.kind === 'trial' ? 'تجربة' : 'مدفوع') + (e.active ? '' : ' (منتهٍ)') + (e.ends_at ? ' حتى ' + date(e.ends_at) : '')))))), 'لا توجد شركات مسجلة.')];
+  const requestList = {}, orgList = {};
+  const requests = d => listing(requestList, { rows: d.requests, total: d.total, search: 'ابحث باسم الشركة أو البريد أو مرجع الحوالة', heads: HEADS, row: requestRow, none: 'لا توجد طلبات شراء.',
+    words: r => [r.org_name, r.requested_by, r.contact_name, r.contact_phone, r.transfer_reference],
+    filters: [{ key: 'status', label: 'الحالة', options: [['', 'كل الحالات'], ...Object.entries(STATUS).map(([k, v]) => [k, v[1]])], test: (r, v) => r.status === v },
+      { key: 'tool', label: 'الأداة', options: [['', 'كل الأدوات'], ...distinct(d.requests, r => r.tool_code, r => r.tool_name)], test: (r, v) => r.tool_code === v }] });
+
+  const until = x => x.state === 'none' ? '' : !x.ends_at ? 'دون تاريخ انتهاء' : [date(x.ends_at), hint(x.days_left == null ? 'انتهت' : left(x.days_left))];
+  const soon = x => x.days_left != null && x.days_left <= 30;
+  const orgs = d => listing(orgList, { rows: d.orgs, total: d.total, search: 'ابحث باسم الشركة أو المالك أو البريد أو الجوال', none: 'لا توجد شركات مسجلة.',
+    heads: ['الشركة', 'المالك', 'تاريخ التسجيل', 'المستخدمون', 'الحالة', 'تاريخ الانتهاء', 'الإجراء'],
+    words: o => [o.name, o.owner_name, o.owner_email, o.owner_phone],
+    row: o => el('tr', {}, td(o.name, o.sector && hint(o.sector)), td(o.owner_name, o.owner_name ? hint(el('bdi', {}, o.owner_email || '')) : el('bdi', {}, o.owner_email || 'لا يوجد مالك')),
+      td(date(o.created_at)), td(String(o.members)), td(tag(STATE[o.state])), td(until(o)), td(el('a', { class: 'btn alt', href: '#org/' + o.id }, 'عرض الشركة'))),
+    filters: [{ key: 'state', label: 'الحالة', options: [['', 'كل الحالات'], ['trial', 'تجربة'], ['paid', 'مشترك'], ['soon', 'تنتهي خلال 30 يوماً'], ['expired', 'منتهية'], ['none', 'غير مفعّلة']], test: (o, v) => v === 'soon' ? soon(o) : o.state === v },
+      { key: 'sector', label: 'القطاع', options: [['', 'كل القطاعات'], ...distinct(d.orgs, o => o.sector)], test: (o, v) => o.sector === v }] });
+
+  function company(d) {
+    const o = d.org, owner = d.members.find(m => m.role === 'owner') || {}, done = (box, t, ok) => box.replaceChildren(el('p', { class: 'msg ' + (ok ? 'ok' : 'err') }, t));
+    const kv = (k, v) => el('div', {}, el('span', {}, k), v || 'غير مسجّل');
+    // Messages appear next to the button that caused them.
+    const action = (text, cls, wait, okText, work) => { const box = el('div', { role: 'alert' }), b = el('button', { class: 'full ' + cls, type: 'button', onclick: async () => {
+      box.replaceChildren(); b.disabled = true;
+      try { await busy(wait, work); done(box, okText, true); } catch (e) { done(box, message(e)); } finally { b.disabled = false; }
+    } }, text); return [b, box]; };
+    const note = el('textarea', { rows: 5, maxlength: 2000, 'aria-label': 'ملاحظات داخلية', placeholder: 'ملاحظة لا تراها الشركة' }); note.value = d.note ? d.note.text : '';
+    const last = d.members.map(m => m.last_sign_in_at).filter(Boolean).sort().pop();
+    return [el('div', { class: 'split' },
+      el('div', { class: 'stack' },
+        el('div', { class: 'card' }, el('h2', {}, 'بيانات الشركة'), el('div', { class: 'facts' }, kv('القطاع', o.sector), kv('المالك', owner.name), kv('البريد', owner.email && el('bdi', {}, owner.email)),
+          kv('الجوال', owner.phone && el('bdi', {}, owner.phone)), kv('تاريخ التسجيل', date(o.created_at)), kv('آخر دخول', last && time(last)))),
+        el('div', {}, el('h2', {}, 'الأدوات والاشتراك'), table(['الأداة', 'الحالة', 'تاريخ الانتهاء', 'طلب الشراء'], d.tools.map(t => el('tr', {}, td(t.name),
+          td(tag(t.state === 'none' && !t.available ? ['', 'قريباً'] : STATE[t.state])), td(until(t)),
+          td(t.request ? [hint('مرجع الحوالة: ' + (t.request.transfer_reference || 'لم يُذكر')), el('div', { class: 'foot' }, el('button', { onclick: () => decide(t.request, true) }, 'تفعيل الأداة'), el('button', { class: 'alt', onclick: () => decide(t.request, false) }, 'رفض الطلب'))] : hint('لا يوجد طلب معلق')))), 'لا توجد أدوات.')),
+        el('div', {}, el('h2', {}, 'المستخدمون'), table(['الاسم', 'البريد', 'الدور', 'آخر دخول'], d.members.map(m => el('tr', {}, td(m.name || 'غير مسجّل'), td(el('bdi', {}, m.email)), td(ROLE[m.role]), td(m.last_sign_in_at ? time(m.last_sign_in_at) : 'لم يدخل بعد'))), 'لا يوجد مستخدمون.'))),
+      el('div', { class: 'stack' },
+        el('div', { class: 'card' }, el('h2', {}, 'حساب الدخول'), hint('يُرسل الرابط إلى بريد المالك، ولا تظهر كلمة المرور لأحد.'),
+          owner.email ? action('إرسال رابط كلمة المرور', 'alt', 'جارٍ إرسال الرابط', 'أُرسل الرابط إلى بريد المالك.', async () => {
+            const { error } = await sb.auth.resetPasswordForEmail(owner.email, { redirectTo: new URL('./', location.href).href }); if (error) throw error; }) : hint('لا يوجد مالك مرتبط بالشركة.')),
+        el('div', { class: 'card' }, el('h2', {}, 'ملاحظات داخلية'), d.note && hint('آخر تعديل: ' + time(d.note.at)), note,
+          action('حفظ الملاحظة', '', 'جارٍ حفظ الملاحظة', 'تم حفظ الملاحظة.', () => rpc('web_admin_save_note', { p_org: o.id, p_note: note.value })))))];
+  }
 
   const SCREENS = {
     home: ['نظرة عامة', 'ملخص المنصة وما يحتاج إلى إجراء منك.', 'web_admin_home', home, d => d.counts.pending],
     requests: ['طلبات الشراء', 'راجع الحوالة، ثم فعّل الأداة أو ارفض الطلب مع ذكر السبب.', 'web_admin_requests', requests, d => d.requests.filter(r => r.status === 'pending').length],
-    orgs: ['الشركات', 'الشركات المسجلة وحالة اشتراكها.', 'admin_overview', orgs, d => d.requests.filter(r => r.status === 'pending').length]
+    orgs: ['الشركات', 'الشركات المسجلة وحالة اشتراكها.', 'web_admin_orgs', orgs, d => d.pending],
+    org: ['تفاصيل الشركة', '', 'web_admin_org', company, d => d.pending]
   };
   let turn = 0;
   async function open() {
-    const key = SCREENS[location.hash.slice(1)] ? location.hash.slice(1) : 'home', [title, lead, fn, draw, pending] = SCREENS[key], mine = ++turn;
-    say(''); $('title').textContent = title; $('lead').textContent = lead;
-    document.querySelectorAll('#nav a').forEach(a => a.getAttribute('href') === '#' + key ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    const [name, id] = location.hash.slice(1).split('/'), key = name === 'org' && !id ? 'orgs' : SCREENS[name] ? name : 'home', [title, lead, fn, draw, pending] = SCREENS[key], mine = ++turn;
+    say(''); $('title').textContent = title; $('lead').textContent = lead; $('back').hidden = key !== 'org';
+    document.querySelectorAll('#nav a').forEach(a => a.getAttribute('href') === (key === 'org' ? '#orgs' : '#' + key) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     $('view').replaceChildren(el('div', { class: 'skeleton', role: 'status', 'aria-label': 'جارٍ التحميل' }));
     try {
-      const d = await rpc(fn);
+      const d = await rpc(fn, key === 'org' ? { p_org: id } : undefined);
       if (mine !== turn) return;                       // the admin already moved to another section
       const n = pending(d); $('pendingCount').hidden = !n; $('pendingCount').textContent = n;
+      if (key === 'org') $('title').textContent = d.org.name;
       $('side').hidden = false; $('view').replaceChildren(...draw(d));
     } catch (e) {
       if (mine !== turn) return;
