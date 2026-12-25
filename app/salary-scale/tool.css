@@ -1,0 +1,18 @@
+/* Salary scale layout only. Colours, cards, tables and buttons come from ../shared/app.css. */
+.shell{display:grid;grid-template-columns:248px minmax(0,1fr);max-width:1360px;margin:0 auto}
+.shell main{max-width:none;margin:0;width:100%}
+.steps{padding:24px 20px 24px 0}.steps h2{font-size:13px;color:var(--muted);margin:0 10px 8px}
+.steps ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.step{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:var(--radius-s);color:var(--text);text-decoration:none;font-size:13px;line-height:1.5}
+.step b{flex:none;width:24px;height:24px;border-radius:50%;border:1px solid var(--border);background:var(--card);display:grid;place-items:center;font-size:12px}
+a.step:hover{background:var(--card)}.step.off{color:var(--muted)}
+.step[aria-current]{background:var(--card);box-shadow:var(--shadow);font-weight:700;color:var(--primary)}.step[aria-current] b{background:var(--primary);border-color:var(--primary);color:#fff}
+.head{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap}
+.facts{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 16px}
+.facts div{display:grid;gap:2px;align-content:start}.facts dt{color:var(--muted);font-size:12px}.facts dd{margin:0;font-size:17px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
+.facts .skeleton,.list .skeleton{min-height:28px}
+.list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.list li{border:1px solid var(--border);border-radius:var(--radius-s);padding:8px 12px;font-weight:600;font-size:13px;overflow-wrap:anywhere}
+.block{margin-top:16px}.block>.lead{margin-bottom:0;font-size:13px}.block .scroll{margin-top:12px;border:1px solid var(--border);border-radius:var(--radius-s);max-height:none}
+td.term{font-weight:600;white-space:nowrap}
+@media (max-width:900px){.shell{display:block}.steps{padding:12px 20px 0}.steps ol{display:flex;overflow-x:auto;padding-bottom:4px}.step{white-space:nowrap}.shell main{padding-top:16px}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}td.term{white-space:normal}}

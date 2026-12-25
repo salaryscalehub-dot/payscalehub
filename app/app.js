@@ -1,7 +1,7 @@
 (function () {
   const { sb, rpc, message, busy, el, date, money } = PSH;
   const $ = id => document.getElementById(id);
-  const TOOL_URL = {};                       // filled when a tool goes live, e.g. SALARY_SCALE: 'salary-scale/'
+  const TOOL_URL = { SALARY_SCALE: 'salary-scale/' };   // tools that are live
   const here = location.origin + location.pathname;
   let recovering = /type=recovery/.test(location.hash);
   let openSignup = location.hash === '#signup';   // the public site's request button lands here; used once

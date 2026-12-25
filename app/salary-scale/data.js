@@ -47,5 +47,5 @@ async function save(sb, loaded, payload) {
   return { study: Object.assign({}, loaded.study, { version }), values };
 }
 
-return { load, save, studyInfo };
+return { load, save, readStudy, studyInfo };
 });
