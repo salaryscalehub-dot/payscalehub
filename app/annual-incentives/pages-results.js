@@ -1,0 +1,103 @@
+// Employees, budget and final report pages.
+(function () {
+  const { el, date, busy, message } = PSH, { num, percent, digits, tag, table, metric, choice, paged, ask, period, TYPES } = INCUI, checks = INCCore.checks;
+  const today = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);   // Riyadh
+  const finder = (placeholder, onsearch) => el('input', { type: 'search', placeholder, 'aria-label': placeholder, 'data-view': true, autocomplete: 'off', oninput: onsearch });
+  const matches = q => { const s = digits(q).trim().toLowerCase(); return e => !s || String(e.employeeId).toLowerCase().includes(s) || String(e.employeeName).toLowerCase().includes(s); };
+  const words = study => study.studyType === 'Bonus' ? { many: 'الحوافز', one: 'البونص', before: 'bonusBefore', after: 'bonusAfter', unit: ' ريال' } : { many: 'الزيادات', one: 'الزيادة', before: 'incrementBefore', after: 'incrementAfter', unit: ' ريال شهرياً' };
+
+  // ---------- employees ----------
+  INCPages.employees = ({ study, canEdit, touch }) => {
+    const isBonus = study.studyType === 'Bonus', key = checks.performanceKey(study), ref = checks.reference(study), rows = study.employees.map(e => ({ ...e })), info = new Map(); let onlyBad = false;
+    const search = finder('بحث بالاسم أو الرقم الوظيفي', () => show()), bad = el('button', { type: 'button', class: 'alt', 'aria-pressed': 'false', onclick: () => { onlyBad = !onlyBad; show(); } }), counts = el('div', { class: 'metrics' });
+    const select = (r, field, options) => { const known = options.some(o => o.code === r[field]); return el('select', { 'data-field': field, disabled: !canEdit }, el('option', { value: '', selected: !r[field] }, 'اختر'), r[field] && !known && el('option', { value: r[field], selected: true }, r[field] + ' (غير معتمد)'), options.map(o => el('option', { value: o.code, selected: o.code === r[field] }, isBonus || field === 'groupCode' ? `${o.code}، ${o.label}` : o.label))); };
+    const input = (r, field, attrs) => el('input', { 'data-field': field, value: r[field] == null ? '' : r[field], disabled: !canEdit, autocomplete: 'off', ...attrs });
+    const head = ['الرقم الوظيفي', 'اسم الموظف', 'الدرجة / الفئة', 'الراتب الأساسي', 'تاريخ الالتحاق', 'مستوى الأداء', 'النسبة', ...(isBonus ? ['المعامل الفردي'] : []), 'الأهلية', ...(canEdit ? ['الإجراء'] : [])];
+    const shown = [];   // [row, tr] pairs on the page, refreshed without rebuilding the inputs
+
+    function mark(r, tr) {
+      const x = info.get(r), cells = tr.querySelectorAll('[data-out]');
+      tr.querySelectorAll('[data-field]').forEach(f => { const e = x.errors[f.dataset.field]; f.setAttribute('aria-invalid', String(!!e)); f.title = e || ''; let note = f.nextSibling; if (e && !note) f.after(note = el('small', { class: 'wrong' })); if (note) e ? note.textContent = e : note.remove(); });
+      const values = { rate: percent(x.rate), factor: num(x.factor), eligible: x.eligible === null ? '—' : x.eligible ? tag(`مؤهل ${num(x.fraction * 100, 0)}%`, 'paid') : tag('غير مؤهل', 'trial') };
+      cells.forEach(c => c.replaceChildren(values[c.dataset.out]));
+    }
+    function row(r) {
+      const tr = el('tr', { oninput: ev => { const f = ev.target.dataset.field; if (f) r[f] = f === 'basicSalary' ? digits(ev.target.value) : ev.target.value; }, onchange: () => { check(); shown.forEach(([a, b]) => mark(a, b)); } },
+        el('td', {}, input(r, 'employeeId', { 'aria-label': 'الرقم الوظيفي' })), el('td', { class: 'wide' }, input(r, 'employeeName', { 'aria-label': 'اسم الموظف' })), el('td', {}, select(r, 'groupCode', ref.groups)), el('td', {}, input(r, 'basicSalary', { inputmode: 'decimal', class: 'num', 'aria-label': 'الراتب الأساسي' })),
+        el('td', {}, input(r, 'joiningDate', { type: 'date', 'aria-label': 'تاريخ الالتحاق' })), el('td', {}, select(r, key, ref.levels)), el('td', { 'data-out': 'rate', class: 'num' }), isBonus && el('td', { 'data-out': 'factor', class: 'num' }), el('td', { 'data-out': 'eligible' }),
+        canEdit && el('td', {}, el('button', { type: 'button', class: 'link danger', 'aria-label': 'حذف ' + (r.employeeName || 'الصف'), onclick: () => remove(r) }, 'حذف')));
+      shown.push([r, tr]); mark(r, tr); return tr;
+    }
+    const grid = paged(head, row, 'لا يوجد موظفون مطابقون.');
+    function check() {
+      const result = checks.employees(study, ref, rows, today()); rows.forEach((r, i) => info.set(r, result[i]));
+      const wrong = result.filter(x => Object.keys(x.errors).length).length;
+      counts.replaceChildren(metric('إجمالي الموظفين', num(rows.length)), metric('سجلات سليمة', num(rows.length - wrong)), metric('سجلات تحتاج تصحيحاً', num(wrong)));
+      bad.textContent = onlyBad ? 'عرض كل السجلات' : 'عرض السجلات المخالفة فقط'; bad.setAttribute('aria-pressed', String(onlyBad)); bad.hidden = !wrong && !onlyBad;
+      return wrong;
+    }
+    function show(keep) { check(); shown.length = 0; const found = matches(search.value); grid.set(rows.filter(r => found(r) && (!onlyBad || Object.keys(info.get(r).errors).length)), keep); }
+    async function remove(r) { if (await ask('حذف موظف', `سيُحذف «${r.employeeName || r.employeeId || 'سجل جديد'}» من هذه الدراسة عند حفظ الصفحة.`, 'حذف الموظف')) { rows.splice(rows.indexOf(r), 1); touch(); show(true); } }
+    function add() { rows.unshift({ employeeId: '', employeeName: '', groupCode: '', basicSalary: '', joiningDate: '', [key]: '' }); search.value = ''; onlyBad = false; touch(); show(); shown[0][1].querySelector('input').focus(); }
+    show();
+    return { lead: 'موظفو هذه الدراسة ودرجاتهم ورواتبهم ومستويات أدائهم. التعديل هنا لا يغيّر بياناتهم في أداة أخرى.', body: [counts,
+      el('section', { class: 'card flush people' }, el('div', { class: 'bar' }, search, bad, canEdit && el('button', { type: 'button', class: 'alt', onclick: add }, 'إضافة موظف')), grid.node)],
+      invalid: () => rows.length > 0 && check() > 0, saved: 'حُفظت بيانات الموظفين.', full: true,
+      save: ({ sb }) => { const wrong = check(); if (wrong) { onlyBad = true; search.value = ''; show(); throw new Error(`صحح السجلات المخالفة قبل الحفظ، وعددها ${num(wrong)}. تظهر الآن في الجدول وحدها.`); } return INCData.saveEmployees(sb, study, rows); } };
+  };
+
+  // ---------- budget ----------
+  INCPages.budget = ({ study, canEdit }) => {
+    const isBonus = study.studyType === 'Bonus', w = words(study), core = isBonus ? INCCore.bonus : INCCore.increment, calc = isBonus ? core.budgetCalculateStudy_(study) : core.incBudgetCalculate_(study), saved = study.budget;
+    const amount = el('input', { id: 'budget_amount', inputmode: 'decimal', class: 'num', autocomplete: 'off', disabled: !canEdit, value: saved && saved.amount != null ? saved.amount : '' }), field = el('div', { class: 'short' }, el('label', { for: 'budget_amount' }, 'قيمة الموازنة بالريال' + (isBonus ? '' : ' (شهرياً)')), amount);
+    const mode = el('div', { class: 'choices' }, choice('budget', 'ALLOCATED', `توجد موازنة مخصصة ${isBonus ? 'للحوافز' : 'للزيادات'}`, saved && saved.mode === 'ALLOCATED'), choice('budget', 'NONE', 'لا توجد موازنة مخصصة', saved && saved.mode === 'NONE')); if (!canEdit) mode.querySelectorAll('input').forEach(i => { i.disabled = true; });
+    const payload = () => { const m = mode.querySelector(':checked'); return { budgetMode: m ? m.value : '', budgetAmount: m && m.value === 'ALLOCATED' ? digits(amount.value).trim() : null }; };
+    const totals = el('div', { class: 'metrics' }), note = el('p', { class: 'hint', role: 'status' }), filter = el('select', { 'data-view': true, 'aria-label': 'عرض', onchange: () => show() }, el('option', { value: '' }, 'جميع الموظفين'), el('option', { value: 'yes' }, 'المؤهلون فقط')), search = finder('بحث بالاسم أو الرقم الوظيفي', () => show()); let factor;
+    const grid = paged(['الرقم الوظيفي', 'اسم الموظف', 'الراتب الأساسي', 'الأهلية', `${w.one} قبل العامل المصحح`, `${w.one} بعد العامل المصحح`], e => el('tr', {}, el('td', {}, e.employeeId), el('td', {}, e.employeeName), el('td', { class: 'num' }, num(e.basicSalary)), el('td', {}, e.eligible ? tag('مؤهل', 'paid') : tag('غير مؤهل', 'trial')), el('td', { class: 'num' }, num(e[w.before])), el('td', { class: 'num' }, factor === undefined ? '—' : num(e[w.before] * (factor === null ? 1 : factor)))), 'لا توجد بيانات مطابقة.');
+    function show(keep) { const found = matches(search.value); grid.set(calc.employees.filter(e => found(e) && (!filter.value || e.eligible)), keep); }
+    function preview() {
+      const p = payload(); field.hidden = p.budgetMode !== 'ALLOCATED'; let b = null, text;
+      try { const r = core.prepareBudget(study, p); b = isBonus ? r.budget : r; text = b.mode === 'NONE' ? `لا توجد موازنة مخصصة؛ تبقى ${w.many} دون تصحيح.` : b.correctionFactor < 1 ? `الموازنة أقل من الإجمالي، فتُخفض ${w.many} لتتوافق معها.` : b.correctionFactor > 1 ? `الموازنة أكبر من الإجمالي، فترتفع ${w.many} لتوزيع كامل الموازنة، وقد تتجاوز الحد الأعلى.` : `الموازنة تساوي الإجمالي، فلا تتغير ${w.many}.`; } catch (e) { text = message(e); }
+      factor = b ? b.correctionFactor : undefined; note.textContent = text;
+      totals.replaceChildren(metric('الموظفون المؤهلون', `${num(calc.eligibleEmployees)} من ${num(calc.totalEmployees)}`), metric(`إجمالي ${w.many} قبل العامل المصحح`, num(calc.totalBefore) + w.unit), metric('العامل المصحح', !b ? '—' : b.correctionFactor === null ? 'لا يُطبق' : num(b.correctionFactor, 6)), metric(`إجمالي ${w.many} بعد العامل المصحح`, b ? num(b.totalAfter) + w.unit : '—'));
+      show(true);
+    }
+    preview();
+    return { lead: `مقارنة إجمالي ${w.many} بالموازنة، واحتساب العامل المصحح تلقائياً.`, body: [study.stale && el('p', { class: 'msg warn' }, 'تغيّرت الإعدادات أو بيانات الموظفين بعد آخر حفظ للموازنة. احفظ الموازنة من جديد لتحديث التقرير.'), totals,
+      el('section', { class: 'card', oninput: preview }, el('h2', {}, 'الموازنة المخصصة'), mode, field, note, INCUI.help('كيف يُحسب العامل المصحح؟', `العامل المصحح = الموازنة ÷ إجمالي ${w.many} قبل التصحيح، ويُضرب في مبلغ كل موظف. أقل من 1 يخفض المبالغ، وأكبر من 1 يرفعها.`, 'يُطبق الحد الأدنى والأعلى قبل العامل المصحح ولا يُعاد تطبيقهما بعده، فقد ينزل المبلغ النهائي عن الحد الأدنى المعتمد.')),
+      el('section', { class: 'card flush' }, el('div', { class: 'bar' }, search, filter), grid.node)], saved: 'حُفظت الموازنة ونتائج الاحتساب.', full: true,
+      invalid: () => study.stale, save: ({ sb }) => INCData.saveBudget(sb, study, payload()) };
+  };
+
+  // ---------- final report ----------
+  let library;   // loaded only when a file is exported
+  const xlsx = () => library || (library = new Promise((done, failed) => document.head.append(el('script', { src: 'vendor/xlsx.mini.min.js', onload: () => done(window.XLSX), onerror: () => { library = null; failed(new Error('تعذر تحميل مكتبة التصدير. حاول مرة أخرى.')); } }))));
+  async function exportFile(study, data, org) {
+    const isBonus = study.studyType === 'Bonus', core = isBonus ? INCCore.bonus : INCCore.increment, X = await xlsx(), sheets = core.finalReportSheets(data, isBonus ? undefined : core.getIncrementEligibilityLimits(study));
+    const summary = [[sheets.summary[0][0], ''], ['اسم المنشأة', org.name], ...sheets.summary.slice(1).map(([k, v]) => [k, v === 'Increment' ? 'زيادة سنوية' : v])];
+    const book = X.utils.book_new(), add = (name, rows, widths, format) => { const s = X.utils.aoa_to_sheet(rows); s['!cols'] = widths.map(wch => ({ wch })); for (const at in s) if (at[0] !== '!' && s[at].t === 'n') s[at].z = format(rows[0][X.utils.decode_cell(at).c], rows[X.utils.decode_cell(at).r][0]); X.utils.book_append_sheet(book, s, name); };
+    const shape = title => /عدد|الموظفين المؤهلين/.test(title) ? '#,##0' : /معامل|العامل المصحح|عامل الأهلية|نسبة/.test(title) ? '0.00####' : '#,##0.00';
+    add('ملخص الدراسة', summary, [34, 60], (_, title) => shape(title)); add('تفاصيل الموظفين', sheets.details, sheets.details[0].map((h, i) => i === 1 ? 30 : Math.max(14, h.length + 2)), title => shape(title));
+    book.Workbook = { Views: [{ RTL: true }] }; X.writeFile(book, `تقرير ${study.studyName}`.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 100) + '.xlsx');
+  }
+
+  INCPages.report = ({ study, org, say }) => {
+    const isBonus = study.studyType === 'Bonus', w = words(study), data = isBonus ? INCCore.bonus.getFinalReportData(study) : INCCore.increment.getIncrementFinalReportData(study);
+    const before = isBonus ? data.budget.totalBefore : data.totalBefore, after = isBonus ? data.budget.totalAfter : data.totalAfter, factor = isBonus ? data.budget.correctionFactor : study.budget.mode === 'NONE' ? null : data.correctionFactor, salaries = data.employees.reduce((s, e) => s + e.basicSalary, 0);
+    const search = finder('بحث بالاسم أو الرقم الوظيفي', () => show()), show = () => grid.set(data.employees.filter(matches(search.value)));
+    const cell = v => el('td', { class: 'num' }, v), optional = v => v == null ? '—' : num(v);
+    const grid = paged(['الرقم الوظيفي', 'اسم الموظف', 'الدرجة / الفئة', 'الراتب الأساسي الشهري', 'نسبة الاستحقاق', ...(isBonus ? ['المعامل الفردي'] : []), 'الأهلية', ...(isBonus ? [] : ['الحد الأدنى الفعلي', 'الحد الأعلى الفعلي']), `${w.one} قبل التصحيح`, `${w.one} بعد التصحيح`],
+      e => el('tr', {}, el('td', {}, e.employeeId), el('td', {}, e.employeeName), el('td', {}, e.groupCode), cell(num(e.basicSalary)), cell(percent(e.entitlementRate)), isBonus && cell(num(e.individualFactor)), el('td', {}, e.eligible ? tag('مؤهل', 'paid') : tag('غير مؤهل', 'trial')), !isBonus && [cell(optional(e.effectiveMin)), cell(optional(e.effectiveMax))], cell(num(e[w.before])), el('td', { class: 'num final' }, num(e[w.after]))), 'لا توجد نتائج مطابقة.');
+    show();
+    const all = () => { grid.set(data.employees); grid.everything(); }, back = () => show();   // printing shows every employee
+    addEventListener('beforeprint', all); addEventListener('afterprint', back);
+    const download = async () => { say(''); try { await busy('جارٍ تجهيز ملف التقرير', () => exportFile(study, data, org)); say('تم تجهيز ملف التقرير وتنزيله.', 'ok'); } catch (e) { say(message(e)); } };
+    return { lead: 'النتائج النهائية بعد تطبيق جميع عوامل الاحتساب والموازنة المحفوظة.', close() { removeEventListener('beforeprint', all); removeEventListener('afterprint', back); },
+      actions: [el('button', { type: 'button', onclick: download }, 'تنزيل ملف التقرير المفصل'), el('button', { type: 'button', class: 'alt', onclick: () => window.print() }, 'طباعة التقرير')],
+      body: [el('p', { class: 'print-only' }, `${org.name} · ${study.studyName} · ${TYPES[study.studyType]} · ${period(study.periodMode, study.periodStart, study.periodEnd)} · تاريخ الطباعة ${date(Date.now())}`),
+        el('div', { class: 'metrics' }, metric(`إجمالي ${w.many} النهائي`, num(after) + w.unit), metric(`إجمالي ${w.many} قبل التصحيح`, num(before) + w.unit), metric('العامل المصحح', factor === null ? 'لا يُطبق' : num(factor, 6), factor === null ? 'لا توجد موازنة مخصصة' : 'وفق الموازنة المحفوظة'), metric('الموظفون المؤهلون', `${num(data.eligibleEmployees)} من ${num(data.totalEmployees)}`),
+          metric('إجمالي الرواتب الأساسية الشهرية', num(salaries) + ' ريال'), isBonus && metric('معامل الأداء المؤسسي', num(data.corporateFactor), 'موحد لجميع الموظفين')),
+        el('section', { class: 'card flush' }, el('div', { class: 'bar no-print' }, search), grid.node),
+        el('p', { class: 'hint' }, 'المبالغ معروضة بخانتين عشريتين، والملف المفصل يحتفظ بها دون تقريب ومعها جميع عوامل الاحتساب.')] };
+  };
+})();

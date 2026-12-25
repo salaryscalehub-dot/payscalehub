@@ -1,9 +1,8 @@
 // First page: the company's studies, and creating a new one.
 INCPage.start(async ({ sb, org, view, say }) => {
-  const { el, date, busy, message } = PSH, canEdit = org.role !== 'viewer';
-  const TYPES = { Bonus: 'بونص سنوي', Increment: 'زيادة سنوية' };
+  const { el, date, busy, message } = PSH, { TYPES } = INCUI, canEdit = org.role !== 'viewer';
   const money = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 }) + ' ريال';
-  const period = s => s.period_mode === 'year' ? 'سنة ' + s.period_start.slice(0, 4) : `من ${date(s.period_start)} إلى ${date(s.period_end)}`;
+  const period = s => INCUI.period(s.period_mode, s.period_start, s.period_end);
 
   function row(s) {
     return el('tr', {},
@@ -12,7 +11,7 @@ INCPage.start(async ({ sb, org, view, say }) => {
       el('td', { 'data-label': 'فترة الاستحقاق' }, period(s)),
       el('td', { 'data-label': 'الإجمالي بعد الموازنة', class: 'num' }, s.budget ? money(s.budget.totalAfter) + (s.study_type === 'Increment' ? ' شهرياً' : '') : 'لم يُحسب بعد'),
       el('td', { 'data-label': 'تاريخ الإنشاء' }, date(s.created_at)),
-      el('td', {}, el('button', { class: 'alt', disabled: true, title: 'قيد التجهيز' }, 'فتح الدراسة')));
+      el('td', {}, el('a', { class: 'btn alt', href: `study.html?org=${org.id}&study=${s.id}` }, 'فتح الدراسة')));
   }
 
   async function draw() {

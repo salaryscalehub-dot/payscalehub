@@ -71,5 +71,21 @@ async function load(sb, study, parts) {
   return db;
 }
 
-return { studies, load, employeeRows, PARTS: Object.keys(TABLES).concat('proposals') };
+// Company employees (public.org_employees, from the file uploaded in the salary scale tool) into the rows of a study.
+// The file fills and updates; it never empties a cell typed here, and never removes anyone. Numbers missing or repeated in the file are skipped.
+function mergeEmployees(rows, list) {
+  const MAP = { employee_name: 'name', email: 'email', job_title: 'job_title', department: 'department', job_family: 'job_family', manager_number: 'manager_code' }, text = v => String(blank(v)).trim();
+  const seen = new Map(); list.forEach(x => { const n = text(x.code); seen.set(n, (seen.get(n) || 0) + 1); });
+  const out = rows.map(r => ({ ...r })), by = new Map(out.map(r => [r.employee_number, r])), counts = { added: 0, updated: 0, skipped: 0, absent: 0 };
+  list.forEach(x => {
+    const n = text(x.code); if (!n || seen.get(n) > 1) return counts.skipped++;
+    const old = by.get(n), row = old || { employee_number: n }; let changed = false;
+    Object.entries(MAP).forEach(([to, from]) => { const v = text(x[from]).slice(0, 200); if (!old) row[to] = v; else if (v && v !== row[to]) { row[to] = v; changed = true; } });
+    if (!old) { out.push(row); counts.added++; } else if (changed) counts.updated++;
+  });
+  counts.absent = rows.filter(r => !seen.has(r.employee_number)).length;
+  return { rows: out, counts };
+}
+
+return { studies, load, employeeRows, mergeEmployees, PARTS: Object.keys(TABLES).concat('proposals') };
 });

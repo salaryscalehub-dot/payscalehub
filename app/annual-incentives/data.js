@@ -40,7 +40,7 @@ async function load(sb, id) {
 
 function toStudy(s, people, results) {
   const isBonus = s.study_type === 'Bonus', performance = isBonus ? 'individualPerformanceId' : 'performanceLevel';
-  const study = { studyId: s.id, studyName: s.study_name, studyType: s.study_type, periodMode: s.period_mode, periodStart: s.period_start, periodEnd: s.period_end,
+  const study = { studyId: s.id, orgId: s.org_id, studyName: s.study_name, studyType: s.study_type, periodMode: s.period_mode, periodStart: s.period_start, periodEnd: s.period_end,
     createdAt: riyadh(s.created_at).slice(0, 10), policyAcknowledged: s.policy_acknowledged, isDemo: s.is_demo, version: s.version,
     entitlement: s.entitlement, limits: s.limits,
     employees: people.map(e => ({ employeeId: e.employee_id, employeeName: e.employee_name, groupCode: e.group_code, basicSalary: e.basic_salary, joiningDate: e.joining_date, [performance]: e.performance })),
@@ -48,6 +48,12 @@ function toStudy(s, people, results) {
   return Object.assign(study, isBonus
     ? { corporate: s.corporate, individual: s.individual || [], results: results.map(r => ({ employeeId: r.employee_id, bonusBefore: r.amount_before, bonusAfter: r.amount_after })) }
     : { issuedIds: s.issued_ids });
+}
+
+// After saving settings: the new study row with the employees and results already here, or the whole study if someone else saved too.
+async function reload(sb, study, version) {
+  const s = await readStudy(sb, study.studyId);
+  return s && s.version === version ? Object.assign(toStudy(s, [], []), { employees: study.employees }, study.results && { results: study.results }) : load(sb, study.studyId);
 }
 
 async function createStudy(sb, orgId, payload) {
@@ -79,5 +85,5 @@ async function saveBudget(sb, study, payload) {
     p_results: prepared.results.map(r => ({ employee_id: r.employeeId, amount_before: r.bonusBefore, amount_after: r.bonusAfter })) }));
 }
 
-return { listStudies, load, createStudy, acknowledgePolicy, saveEntitlement, saveCorporate, saveIndividual, saveLimits, saveEmployees, saveBudget };
+return { listStudies, load, reload, createStudy, acknowledgePolicy, saveEntitlement, saveCorporate, saveIndividual, saveLimits, saveEmployees, saveBudget };
 });

@@ -1,5 +1,5 @@
 // Page 3: the employees of the study and who manages whom. Checks and manager names come from getEmployeePageData (core); edits stay on the page until saved.
-PERPage.start(async ({ sb, study, say, canEdit, go }) => {
+PERPage.start(async ({ sb, org, study, say, canEdit, go }) => {
   const { el, rpc, busy, message } = PSH, db = await PERData.load(sb, study, ['employees']), technical = study.axis_technical;
   const FIELDS = [['employee_number', 'الرقم الوظيفي'], ['employee_name', 'اسم الموظف'], ['email', 'البريد الإلكتروني'], ['job_title', 'المسمى الوظيفي'], ['department', 'الإدارة'], technical && ['job_family', 'العائلة الوظيفية'], ['manager_number', 'الرقم الوظيفي للمدير المباشر']].filter(Boolean);
   const SHOWN = { employee_number: 'employeeNumber', employee_name: 'name', email: 'email', job_title: 'jobTitle', department: 'department', job_family: 'family', manager_number: 'directManagerNumber' };
@@ -44,6 +44,22 @@ PERPage.start(async ({ sb, study, say, canEdit, go }) => {
       el('div', { class: 'row end' }, el('button', { type: 'button', class: 'alt', onclick: () => box.close() }, 'إلغاء'), el('button', {}, 'موافق'))));
     box.addEventListener('close', () => box.remove()); document.body.append(box); box.showModal();
   }
+  // Copies the company's employees into this study. Nothing is saved until the user saves.
+  async function fetchAll() {
+    say('');
+    try {
+      const found = await busy('جارٍ جلب الموظفين', () => rpc('org_employees', { p_org: org.id, p_tool: 'PERFORMANCE_MGT' }));
+      if (found.is_demo || !found.employees.length) {
+        if (await PERPage.confirm('لا يوجد ملف موظفين للشركة', 'يُرفع ملف الموظفين مرة واحدة في أداة سلم الرواتب، ثم تستخدمه بقية الأدوات. ارفعه هناك ثم عد إلى هذه الصفحة.', 'الانتقال إلى رفع الملف')) location.href = '../salary-scale/import.html?org=' + encodeURIComponent(org.id);
+        return;
+      }
+      const { rows: merged, counts: c } = PERData.mergeEmployees(rows, found.employees);
+      const extra = [c.absent && 'موظفون في الدراسة وليسوا في الملف، ويبقون كما هم: ' + c.absent + '.', c.skipped && 'سطور في الملف رقمها ناقص أو مكرر، ولن تُجلب: ' + c.skipped + '.'].filter(Boolean);
+      if (!c.added && !c.updated) return say('بيانات الدراسة مطابقة لملف الشركة. ' + extra.join(' '), 'info');
+      if (!await PERPage.confirm('جلب الموظفين', ['موظفون جدد: ' + c.added + '. موظفون تتغير بياناتهم: ' + c.updated + '.', ...extra, 'لا يُحفظ شيء قبل أن تضغط زر الحفظ.'], 'جلب')) return;
+      rows = merged; changed(); say('جُلبت بيانات الموظفين. راجعها ثم احفظ التعديلات.', 'info');
+    } catch (e) { say(message(e)); }
+  }
   async function save(next) {
     say('');
     if (next && (page.stats.correction || page.stats.incomplete)) return say('صحّح البيانات وأكمل الناقص قبل الانتقال إلى الجدارات. اضغط على المربعات أعلى الجدول لعرضها.');
@@ -66,7 +82,7 @@ PERPage.start(async ({ sb, study, say, canEdit, go }) => {
   PERPage.show(PERPage.heading('الموظفون والهيكل', 'موظفو هذه الدراسة، ومن يدير من. المدير الثاني هو مدير المدير المباشر.'),
     el('div', { class: 'card inline' }, el('div', {}, el('label', { for: 'top' }, 'المسؤول الإداري الأعلى'), el('p', { class: 'hint' }, 'لا يُقيَّم، ولا يُطلب له مدير مباشر.')), top, canEdit && el('button', { class: 'alt', type: 'button', onclick: saveTop }, 'حفظ المسؤول الأعلى')),
     el('div', { class: 'kpis three gap' }, filters.map(f => f.node)),
-    el('div', { class: 'tools' }, search, canEdit && el('button', { type: 'button', class: 'alt', onclick: () => edit(-1) }, 'إضافة موظف'), el('button', { type: 'button', class: 'alt', onclick: exportAll }, 'تصدير إلى إكسل')), list.node,
+    el('div', { class: 'tools' }, search, canEdit && el('button', { type: 'button', class: 'alt', onclick: fetchAll }, 'جلب الموظفين'), canEdit && el('button', { type: 'button', class: 'alt', onclick: () => edit(-1) }, 'إضافة موظف'), el('button', { type: 'button', class: 'alt', onclick: exportAll }, 'تصدير إلى إكسل')), list.node,
     canEdit && el('div', { class: 'row end' }, unsaved, el('button', { type: 'button', class: 'alt', onclick: () => save(false) }, 'حفظ التعديلات'), el('button', { type: 'button', onclick: () => save(true) }, 'حفظ والانتقال للجدارات')));
   draw();
 }, { study: true });

@@ -1,6 +1,7 @@
-// Reads and saves employee engagement data in Supabase.
+// Reads and saves employee engagement data in Supabase, in the shape core/engagement.js expects.
 window.EngData = (function () {
-  const must = ({ data, error }) => { if (error) throw error; return data; };
+  const must = ({ data, error }) => { if (error) throw error; return data; }, { rpc } = PSH;
+  const toQuestion = q => ({ questionId: q.question_id, axisNumber: q.axis_number, axisName: q.axis_name, questionNumber: q.question_number, questionText: q.question_text, answerType: q.answer_type, active: q.is_active, isCustom: q.is_custom, recommendation: q.custom_recommendation });
   // Everything the studies page shows. Figures count active bank questions only, as the original does.
   async function studiesPage(sb, orgId) {
     const [studies, bank] = await Promise.all([
@@ -8,6 +9,24 @@ window.EngData = (function () {
       sb.from('eng_bank_questions').select('axis_number').eq('is_active', true).then(must)]);
     return { studies, questionCount: bank.length, axisCount: new Set(bank.map(q => q.axis_number)).size };
   }
-  const createStudy = (orgId, s) => PSH.rpc('eng_create_study', { p_org: orgId, p_period: s.period, p_contact_name: s.contactName, p_contact_email: s.contactEmail });
-  return { studiesPage, createStudy };
+  const readStudy = async (sb, orgId, id) => /^[0-9a-f-]{36}$/.test(id || '') ? must(await sb.from('eng_studies').select('*').eq('org_id', orgId).eq('id', id).maybeSingle()) : null;
+  const questions = async (sb, studyId) => must(await sb.from('eng_questions').select('*').eq('study_id', studyId).order('axis_number').order('question_number')).map(toQuestion);
+  const results = studyId => rpc('eng_results', { p_study: studyId });
+  // Figures of the results, gaps, initiatives and report pages. ready: false until enough people have answered.
+  async function analysis(sb, study) {
+    const [list, res, bank, catalog] = await Promise.all([questions(sb, study.id), results(study.id), sb.from('eng_bank_questions').select('question_id,gap_statement,recommendation,initiative_id').eq('is_active', true).then(must), sb.from('eng_bank_initiatives').select('*').then(must)]);
+    const active = list.filter(q => q.active), counts = res.counts || {}, axes = EngCore.questionResults(list, counts), hidden = new Set(res.hidden);
+    const gaps = EngCore.gaps(axes, Object.fromEntries(bank.map(b => [b.question_id, { gapStatement: b.gap_statement, recommendation: b.recommendation, initiativeId: b.initiative_id }])), Object.fromEntries(list.filter(q => q.recommendation).map(q => [q.questionId, q.recommendation])));
+    return { ready: !!res.counts, completed: res.completed, minimum: res.minimum, hidden, axes, questionCount: active.length, satisfaction: EngCore.satisfaction(list, counts), gaps,
+      initiatives: EngCore.initiatives(gaps, catalog.map(i => ({ initiativeId: i.initiative_id, initiativeName: i.name, rationale: i.rationale }))) };
+  }
+  const createStudy = (orgId, s) => rpc('eng_create_study', { p_org: orgId, p_period: s.period, p_contact_name: s.contactName, p_contact_email: s.contactEmail });
+  const saveQuestions = (id, active) => rpc('eng_save_questions', { p_study: id, p_active: active });
+  const addQuestion = (id, axis, text, type) => rpc('eng_add_question', { p_study: id, p_axis: axis, p_text: text, p_type: type });
+  const saveStart = (id, title, intro, fields) => rpc('eng_save_start', { p_study: id, p_title: title, p_intro: intro, p_fields: fields });
+  const setStatus = (id, status) => rpc('eng_set_status', { p_study: id, p_status: status });
+  const replaceLink = id => rpc('eng_replace_link', { p_study: id });
+  const saveRecommendation = (id, question, text) => rpc('eng_save_recommendation', { p_study: id, p_question: question, p_text: text });
+  const surveyLink = token => new URL('survey.html#' + token, location.href.split(/[?#]/)[0]).href;
+  return { studiesPage, readStudy, questions, results, analysis, createStudy, saveQuestions, addQuestion, saveStart, setStatus, replaceLink, saveRecommendation, surveyLink };
 })();

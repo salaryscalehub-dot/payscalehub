@@ -1,8 +1,9 @@
 // Frame of every annual incentives page: sidebar, sign-in and access checks.
-// INCPage.start(render) draws the frame at once, then calls render({ sb, org, view, say }) when the user may open the tool.
+// INCPage.start(render) draws the frame at once, then calls render({ sb, org, view, say, nav }) when the user may open the tool.
 window.INCPage = (function () {
   const { sb, rpc, message, el } = PSH, HOME = '../', asked = new URLSearchParams(location.search).get('org');
-  const orgName = el('span'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), studies = el('a', { 'aria-current': 'page' }, 'الدراسات');
+  const orgName = el('span'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), inStudy = /study\.html$/.test(location.pathname);
+  const studies = el('a', { 'aria-current': !inStudy && 'page' }, inStudy ? 'العودة إلى الدراسات' : 'الدراسات'), nav = el('nav', { 'aria-label': 'صفحات الأداة' }, studies);
   const setOrg = id => studies.setAttribute('href', './' + (id ? '?org=' + encodeURIComponent(id) : ''));
 
   function say(text, kind) { msg.replaceChildren(text ? el('p', { class: 'msg ' + (kind || 'err') }, text) : ''); }
@@ -14,7 +15,7 @@ window.INCPage = (function () {
     document.body.append(
       el('aside', { class: 'side' },
         el('div', { class: 'side-brand' }, el('strong', {}, 'الحوافز السنوية'), el('span', {}, 'دراسات البونص والزيادة السنوية')),
-        el('nav', { 'aria-label': 'صفحات الأداة' }, studies),
+        nav,
         el('div', { class: 'side-foot' }, orgName, who, el('div', { class: 'links' }, el('a', { href: HOME }, 'لوحة الشركة'),
           el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
       el('main', {}, msg, view));
@@ -30,7 +31,7 @@ window.INCPage = (function () {
       const { state } = org.tools.find(t => t.code === 'ANNUAL_INCENTIVES');
       if (state === 'expired') return stop('الحوافز السنوية مقفلة حالياً', 'انتهت المدة، وبياناتك محفوظة. اشترِ الأداة من لوحة الشركة لفتحها من جديد.', home('الانتقال إلى لوحة الشركة'));
       if (state !== 'trial' && state !== 'paid') return stop('الحوافز السنوية غير مفعّلة', 'هذه الأداة غير مفعّلة لشركتك.', home('الانتقال إلى لوحة الشركة'));
-      await render({ sb, org, view, say });
+      await render({ sb, org, view, say, nav });
     } catch (e) { stop('تعذر تحميل البيانات', message(e), el('button', { onclick: () => location.reload() }, 'إعادة المحاولة')); }
   }
   return { start };

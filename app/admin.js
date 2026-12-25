@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const say = (t, ok) => $('msg').replaceChildren(t ? el('p', { class: 'msg ' + (ok ? 'ok' : 'err') }, t) : '');
   const STATUS = { pending: ['trial', 'بانتظار المراجعة'], approved: ['paid', 'مفعّل'], rejected: ['expired', 'مرفوض'] };
-  const ACTION = { ORG_CREATED_WITH_TRIAL: 'تسجيل شركة جديدة', PURCHASE_REQUESTED: 'إرسال طلب شراء', PURCHASE_APPROVED: 'تفعيل اشتراك', PURCHASE_REJECTED: 'رفض طلب شراء', ACCOUNT_CREATED: 'إنشاء حساب شركة', ACCESS_EMAIL_SENT: 'إرسال بيانات الدخول بالإيميل', ACCESS_EMAIL_FAILED: 'تعذر إرسال بيانات الدخول بالإيميل', TRIAL_STARTED: 'أول دخول وبدء التجربة', SEED_FAILED: 'تعذر تجهيز البيانات التجريبية', TRIAL_EXTENDED: 'تمديد التجربة', TOOL_ACTIVATED: 'تفعيل أداة دون طلب', ORG_SUSPENDED: 'إيقاف حساب شركة', ORG_REACTIVATED: 'إعادة تفعيل حساب شركة', PLATFORM_ADMIN_GRANTED: 'منح صلاحية إدارة المنصة' };
+  const ACTION = { ORG_CREATED_WITH_TRIAL: 'تسجيل شركة جديدة', PURCHASE_REQUESTED: 'إرسال طلب شراء', PURCHASE_APPROVED: 'تفعيل اشتراك', PURCHASE_REJECTED: 'رفض طلب شراء', ACCOUNT_CREATED: 'إنشاء حساب شركة', ACCESS_EMAIL_SENT: 'إرسال بيانات الدخول بالإيميل', ACCESS_EMAIL_FAILED: 'تعذر إرسال بيانات الدخول بالإيميل', TRIAL_STARTED: 'أول دخول وبدء التجربة', SEED_FAILED: 'تعذر تجهيز البيانات التجريبية', TRIAL_EXTENDED: 'تمديد التجربة', TOOL_ACTIVATED: 'تفعيل أداة دون طلب', ORG_SUSPENDED: 'إيقاف حساب شركة', ORG_REACTIVATED: 'إعادة تفعيل حساب شركة', TOOL_UPDATED: 'تعديل سعر أداة أو وصفها', PLATFORM_ADMIN_GRANTED: 'منح صلاحية إدارة المنصة' };
   const STATE = { trial: ['trial', 'تجربة'], paid: ['paid', 'مشترك'], expired: ['expired', 'منتهية'], none: ['', 'غير مفعّلة'] };
   const WAITING = ['', 'لم يدخل بعد'];
   const SUSPENDED = ['expired', 'موقوفة'];
@@ -161,7 +161,7 @@
           td(t.request ? [hint('مرجع الحوالة: ' + (t.request.transfer_reference || 'لم يُذكر')), el('div', { class: 'foot' }, el('button', { onclick: () => decide(t.request, true) }, 'تفعيل الأداة'), el('button', { class: 'alt', onclick: () => decide(t.request, false) }, 'رفض الطلب'))] : el('div', { class: 'foot' }, t.available && !(t.state === 'paid' && !t.ends_at) && el('button', { class: 'alt', onclick: () => activate(o, t) }, t.state === 'paid' ? 'تجديد الاشتراك' : 'تفعيل دون طلب')),
             t.has_trial && t.state !== 'paid' && el('div', { class: 'foot' }, el('button', { class: 'alt', onclick: () => extend(o, t) }, 'تمديد التجربة'))))), 'لا توجد أدوات.')),
         el('div', {}, el('h2', {}, 'المستخدمون'), table(['الاسم', 'البريد', 'الدور', 'آخر دخول'], d.members.map(m => el('tr', {}, td(m.name || 'غير مسجّل'), td(el('bdi', {}, m.email)), td(ROLE[m.role]), td(m.last_sign_in_at ? time(m.last_sign_in_at) : 'لم يدخل بعد'))), 'لا يوجد مستخدمون.'))),
-      el('div', { class: 'stack' },
+      el('div', { class: 'stack' }, el('a', { class: 'btn alt', href: '#preview/' + o.id }, 'معاينة بوابة العميل'),
         el('div', { class: 'card' }, el('h2', {}, 'حساب الدخول'), hint(o.waiting ? 'لم يدخل العميل بعد. تبدأ التجربة من أول دخول.' : o.first_password ? 'ما زال العميل يستعمل كلمة المرور الأولى.' : 'اختار العميل كلمة مروره، ولا تظهر لأحد.'),
           owner.email && el('button', { class: 'full', type: 'button', onclick: () => access({ id: o.id, org: o.name, name: owner.name, email: owner.email, phone: owner.phone, password: o.first_password }) }, 'إرسال بيانات الدخول'),
           owner.email ? action('إرسال رابط كلمة المرور', 'alt', 'جارٍ إرسال الرابط', 'أُرسل الرابط إلى بريد المالك.', async () => {
@@ -172,23 +172,49 @@
           el('button', { class: 'full alt', type: 'button', onclick: () => suspend(o, !o.suspended_at) }, o.suspended_at ? 'إعادة تفعيل الحساب' : 'إيقاف الحساب'))))];
   }
 
+  const editTool = t => ask({ title: 'تعديل ' + t.name, lead: 'السعر الجديد للطلبات القادمة فقط، ولا يغيّر الطلبات المرسلة.', ok: 'حفظ التعديل', wait: 'جارٍ حفظ التعديل', done: 'تم حفظ التعديل.',
+    fields: [input('السعر بالريال', 'price', { type: 'number', min: 1, max: 1000000, step: 1, value: t.price }), input('الوصف الذي يراه العميل', 'description', { maxlength: 160, value: t.description })],
+    work: v => rpc('web_admin_save_tool', { p_code: t.code, p_price: Number(v.price), p_description: v.description }) });
+  const tools = d => [table(['الأداة', 'السعر', 'شركات في التجربة', 'شركات مشتركة', 'الحالة', 'الإجراء'], d.tools.map(t => el('tr', {}, td(t.name, hint(t.description || 'لا يوجد وصف')), td(money(t.price)), td(String(t.trial || 0)), td(String(t.paid || 0)),
+    td(tag(t.available ? ['paid', 'متاحة للعملاء'] : ['', 'قريباً'])), td(el('button', { class: 'alt', onclick: () => editTool(t) }, 'تعديل السعر والوصف')))), 'لا توجد أدوات.')];
+
+  const logList = {};
+  const log = d => listing(logList, { rows: d.log, total: d.total, search: 'ابحث باسم الشركة أو بريد المنفّذ', none: 'لا توجد عمليات مسجلة.', heads: ['العملية', 'الشركة', 'المنفّذ', 'التفاصيل', 'الوقت'],
+    words: x => [x.org_name, x.actor],
+    row: x => el('tr', {}, td(ACTION[x.action] || 'عملية أخرى'), td(x.org_id && x.org_name ? el('a', { href: '#org/' + x.org_id }, x.org_name) : ''), td(x.actor ? el('bdi', {}, x.actor) : 'المنصة'),
+      td([x.tool_name, x.days && 'الأيام: ' + x.days, x.reason && 'السبب: ' + x.reason, x.note && 'ملاحظة: ' + x.note].filter(Boolean).join('، ')), td(time(x.at))),
+    filters: [{ key: 'action', label: 'العملية', options: [['', 'كل العمليات'], ...distinct(d.log, x => ACTION[x.action] && x.action, x => ACTION[x.action])], test: (x, v) => x.action === v }] });
+
+  // What the customer sees on their own page, read only. No studies, employees or salaries are loaded here.
+  const previewList = {};
+  const preview = d => d.orgs ? listing(previewList, { rows: d.orgs, total: d.total, search: 'ابحث باسم الشركة أو البريد', none: 'لا توجد شركات مسجلة.', heads: ['الشركة', 'المالك', 'الحالة', 'الإجراء'], words: o => [o.name, o.owner_name, o.owner_email], filters: [],
+      row: o => el('tr', {}, td(o.name), td(el('bdi', {}, o.owner_email || 'لا يوجد مالك')), td(tag(o.suspended ? SUSPENDED : o.waiting ? WAITING : STATE[o.state])), td(el('a', { class: 'btn alt', href: '#preview/' + o.id }, 'معاينة'))) })
+    : [el('p', { class: 'msg info' }, 'معاينة فقط: الأزرار لا تعمل، ولا تظهر هنا بيانات الدراسات أو الموظفين.'), d.org.suspended_at
+      ? el('div', { class: 'card' }, el('h2', {}, 'حساب الشركة موقوف'), el('p', {}, 'الأدوات مقفلة حالياً، وبياناتك محفوظة. تواصل مع إدارة المنصة لإعادة التفعيل.'))
+      : el('div', { class: 'grid' }, d.tools.map(t => { const on = t.state === 'trial' || t.state === 'paid'; return el('article', { class: 'card tool' },
+        el('div', { class: 'top' }, el('h2', {}, t.name), tag(t.state === 'none' ? ['', t.available ? (d.org.waiting ? 'تبدأ من أول دخول' : 'غير مفعّلة') : 'قريباً'] : t.state === 'trial' ? ['trial', 'تجربة مجانية: ' + left(t.days_left)] : t.state === 'paid' ? ['paid', t.ends_at ? 'مشترك حتى ' + date(t.ends_at) : 'مشترك'] : ['expired', 'انتهت المدة'])),
+        el('div', { class: 'foot' }, on && t.available && el('button', { disabled: true }, 'فتح الأداة'), t.request ? hint('طلب الشراء قيد المراجعة.') : t.available && t.state !== 'paid' && el('button', { class: 'alt', disabled: true }, 'شراء'))); }))];
+
   const SCREENS = {
     home: ['نظرة عامة', 'ملخص المنصة وما يحتاج إلى إجراء منك.', 'web_admin_home', home, d => d.counts.pending],
     requests: ['طلبات الشراء', 'راجع الحوالة، ثم فعّل الأداة أو ارفض الطلب مع ذكر السبب.', 'web_admin_requests', requests, d => d.requests.filter(r => r.status === 'pending').length],
     orgs: ['الشركات', 'الشركات المسجلة وحالة اشتراكها.', 'web_admin_orgs', orgs, d => d.pending],
-    org: ['تفاصيل الشركة', '', 'web_admin_org', company, d => d.pending]
+    org: ['تفاصيل الشركة', '', 'web_admin_org', company, d => d.pending],
+    tools: ['الأدوات', 'أسعار الأدوات ووصفها وعدد الشركات في كل أداة.', 'web_admin_tools', tools, d => d.pending],
+    preview: ['معاينة بوابة العميل', 'اختر شركة لترى صفحتها كما يراها العميل.', 'web_admin_orgs', preview, d => d.pending],
+    log: ['سجل العمليات', 'أحدث العمليات في المنصة ومن نفّذها.', 'web_admin_log', log, d => d.pending]
   };
   let turn = 0;
   async function open() {
-    const [name, id] = location.hash.slice(1).split('/'), key = name === 'org' && !id ? 'orgs' : SCREENS[name] ? name : 'home', [title, lead, fn, draw, pending] = SCREENS[key], mine = ++turn;
-    say(''); $('title').textContent = title; $('lead').textContent = lead; $('back').hidden = key !== 'org'; $('add').hidden = key !== 'orgs';
+    const [name, id] = location.hash.slice(1).split('/'), key = name === 'org' && !id ? 'orgs' : SCREENS[name] ? name : 'home', [title, lead, fn, draw, pending] = SCREENS[key], mine = ++turn, one = !!id && (key === 'org' || key === 'preview');
+    say(''); $('title').textContent = title; $('lead').textContent = lead; $('back').hidden = !one; $('back').href = key === 'preview' ? '#preview' : '#orgs'; $('add').hidden = key !== 'orgs';
     document.querySelectorAll('#nav a').forEach(a => a.getAttribute('href') === (key === 'org' ? '#orgs' : '#' + key) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     $('view').replaceChildren(el('div', { class: 'skeleton', role: 'status', 'aria-label': 'جارٍ التحميل' }));
     try {
-      const d = await rpc(fn, key === 'org' ? { p_org: id } : undefined);
+      const d = await rpc(one ? 'web_admin_org' : fn, one ? { p_org: id } : undefined);
       if (mine !== turn) return;                       // the admin already moved to another section
       const n = pending(d); $('pendingCount').hidden = !n; $('pendingCount').textContent = n;
-      if (key === 'org') $('title').textContent = d.org.name;
+      if (one) { $('title').textContent = d.org.name; if (key === 'preview') $('lead').textContent = 'أدوات شركتك وحالة اشتراكها.'; }
       $('side').hidden = false; $('view').replaceChildren(...draw(d).filter(Boolean));
     } catch (e) {
       if (mine !== turn) return;
