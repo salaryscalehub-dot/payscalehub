@@ -8,7 +8,8 @@ const COLUMNS = ['employee_code', 'employee_name', 'job_title', 'job_family', 'n
   'p10', 'p25', 'p50', 'p75', 'p90', 'current_positioning'];   // same order as core.HEADERS
 const NUMERIC = new Set(['current_salary', 'p10', 'p25', 'p50', 'p75', 'p90']);
 
-const must = ({ data, error }) => { if (error) throw error; return data; };
+// 57014: the database stopped the request at its time limit, and undid it.
+const must = ({ data, error }) => { if (error) throw error.code === '57014' ? new Error('الخادم مشغول الآن ولم تكتمل العملية، فلم يتغير شيء من بياناتك. حاول مرة أخرى بعد دقيقة.') : error; return data; };
 const toValues = rows => [core.HEADERS.slice()].concat(rows.map(r => COLUMNS.map(c => r[c] === null ? '' : r[c])));
 const toRows = values => values.slice(1).map(v => Object.fromEntries(COLUMNS.map((c, i) => [c, NUMERIC.has(c) && v[i] === '' ? null : v[i]])));
 
