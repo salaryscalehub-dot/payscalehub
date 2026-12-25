@@ -4,6 +4,7 @@
   const TOOL_URL = {};                       // filled when a tool goes live, e.g. SALARY_SCALE: 'salary-scale/'
   const here = location.origin + location.pathname;
   let recovering = /type=recovery/.test(location.hash);
+  let openSignup = location.hash === '#signup';   // the public site's request button lands here; used once
   const linkError = new URLSearchParams(location.hash.slice(1)).get('error_description');
 
   function say(text, ok) { $('msg').replaceChildren(text ? el('p', { class: 'msg ' + (ok ? 'ok' : 'err') }, text) : ''); }
@@ -102,8 +103,9 @@
 
   async function route() {
     const { data: { session } } = await sb.auth.getSession();
+    const first = openSignup; openSignup = false;
     $('nav').hidden = !session;
-    if (!session) return login();
+    if (!session) return first ? signup() : login();
     $('who').textContent = session.user.email;
     if (recovering) return newPassword();
     try {
