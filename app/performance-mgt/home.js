@@ -1,0 +1,42 @@
+// Page 1: the company's studies, and the results of the chosen one. All figures come from per_study_summary in the database; nothing is calculated here.
+PERPage.start(async ({ sb, org, view, say }) => {
+  const { el, message, rpc } = PSH, all = await PERData.studies(sb, org.id);
+  const month = d => d ? d.slice(5, 7) + '/' + d.slice(0, 4) : '—';
+  const badge = s => el('span', { class: 'tag ' + (s === 'نشطة' ? 'paid' : 'trial') }, s);
+  const kpi = (label, value, note) => el('div', { class: 'card kpi' }, el('span', {}, label), el('strong', {}, String(value)), el('small', {}, note));
+  const count = s => all.filter(x => x.status === s).length;
+  const results = el('section', { 'aria-live': 'polite' }), body = el('tbody');
+
+  // One hue: the bars show size only. Each bar carries its value as text, so colour is never needed to read it.
+  const bars = (title, rows, max) => el('div', { class: 'card' }, el('h3', {}, title), rows.length
+    ? el('ul', { class: 'bars' }, rows.map(r => { const fill = el('i'); fill.style.width = Math.max(0, Math.min(100, r.value / max * 100)) + '%'; return el('li', { title: r.label + ': ' + r.display }, el('span', {}, r.label), el('div', { class: 'track', 'aria-hidden': 'true' }, fill), el('b', {}, String(r.display))); }))
+    : el('p', { class: 'hint' }, 'لا توجد نتائج مكتملة حتى الآن.'));
+
+  let asked = 0;
+  async function show(study) {
+    const turn = ++asked;
+    body.querySelectorAll('tr').forEach(r => r.classList.toggle('is-current', r.dataset.id === study.id));
+    results.replaceChildren(el('div', { class: 'skeleton', role: 'status', 'aria-label': 'جارٍ التحميل' }));
+    try {
+      const r = await rpc('per_study_summary', { p_study: study.id });
+      if (turn !== asked) return;                       // another study was chosen meanwhile
+      const s = r.stats, scores = s.completed && r.scores || [], share = s.total ? Math.round(s.completed / s.total * 100) : 0;
+      results.replaceChildren(
+        el('div', { class: 'head' }, el('div', {}, el('h2', {}, 'نتائج: ' + study.study_name), el('p', { class: 'lead' }, 'النتائج النهائية المحفوظة لهذه الدراسة.')), study.is_demo && el('span', { class: 'tag info' }, 'بيانات تجريبية')),
+        el('div', { class: 'kpis' }, kpi('الموظفون المشمولون', s.total, 'دون المسؤول الإداري الأعلى'), kpi('التقييمات المكتملة', s.completed, share + '% من المشمولين'), kpi('التقييمات غير المكتملة', s.incomplete, 'لم تصدر نتيجتها النهائية'), kpi('الاعتراضات المفتوحة', s.openObjections, 'مفتوحة أو قيد المعالجة')),
+        el('div', { class: 'charts' }, bars('متوسط النتيجة حسب الإدارة', r.departments.map(x => ({ ...x, display: x.value === null ? 'محجوب' : x.value.toFixed(1) + '%' })), 100),
+          bars('عدد الموظفين حسب النتيجة', scores.map(x => ({ ...x, display: String(x.value) })), Math.max(1, ...scores.map(x => x.value)))),
+        !r.departments.some(x => x.value === null) ? '' : el('p', { class: 'hint' }, 'يُحجب متوسط الإدارة التي فيها أقل من ثلاث نتائج، حفاظاً على خصوصية الموظفين.'));
+    } catch (e) { if (turn === asked) results.replaceChildren(el('p', { class: 'msg err' }, message(e))); }
+  }
+
+  body.append(...all.map(x => el('tr', { 'data-id': x.id },
+    el('td', {}, el('strong', {}, x.study_name)), el('td', {}, x.cycle_name || '—'), el('td', {}, el('bdi', { dir: 'ltr' }, month(x.start_date)), ' إلى ', el('bdi', { dir: 'ltr' }, month(x.end_date))),
+    el('td', {}, badge(x.status)), el('td', {}, el('button', { class: 'alt', onclick: () => show(x) }, 'عرض النتائج')))));
+  view.replaceChildren(
+    el('h1', {}, 'ملخص الدراسات'), el('p', { class: 'lead' }, 'متابعة دورات الأداء ونتائجها من مكان واحد.'),
+    el('div', { class: 'kpis three' }, kpi('إجمالي الدراسات', all.length, 'كل الدراسات المسجلة'), kpi('الدراسات النشطة', count('نشطة'), 'دورات قيد التنفيذ'), kpi('الدراسات المسودة', count('مسودة'), 'بانتظار الإعداد')),
+    all.length ? el('div', { class: 'card scroll studies' }, el('table', {}, el('thead', {}, el('tr', {}, ['الدراسة', 'دورة الأداء', 'الفترة', 'الحالة', 'الإجراءات'].map(t => el('th', { scope: 'col' }, t)))), body)) : el('div', { class: 'card' }, el('p', {}, 'لا توجد دراسات حتى الآن.')),
+    results);
+  if (all.length) await show(all[all.length - 1]);
+});

@@ -40,6 +40,11 @@ async function load(sb, orgId) {
 const studyInfo = study => study ? { 'Company Name': study.company_name, 'Company Field': study.company_field,
   'Selected Companies': study.selected_companies[0] || '', 'Selected Companies List': study.selected_companies.filter(Boolean) } : {};
 
+// Name and sector come from the company information shared by all tools; the study keeps only its own copy of the demo.
+const readCompany = async (sb, orgId) => must(await sb.rpc('org_profile', { p_org: orgId })) || {};
+// New accounts share one first password; it must be changed before the first employee file.
+const needsNewPassword = async sb => must(await sb.rpc('uses_default_password')) === true;
+
 // loaded: result of load(); payload: { rows } from the review page. Returns the new { study, values }.
 async function save(sb, loaded, payload) {
   const { values } = core.prepareEmployeeSave(loaded.values, payload);
@@ -55,5 +60,5 @@ const saveScaleSettings = async (sb, study, { spread, steps, positioning }) => {
 // values: result of importer.toValues. Replaces all employees; on a demo study it also clears the demo.
 const importEmployees = async (sb, study, values) => must(await sb.rpc('ss_import_employees', { p_study: study.id, p_version: study.version, p_rows: toRows(values) }));
 
-return { load, save, readStudy, studyInfo, saveScaleSettings, importEmployees };
+return { load, save, readStudy, readCompany, needsNewPassword, studyInfo, saveScaleSettings, importEmployees };
 });

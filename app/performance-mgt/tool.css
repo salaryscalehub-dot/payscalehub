@@ -1,0 +1,22 @@
+/* Performance management. Colours and fonts come from ../shared/app.css; only layout is defined here. */
+.per-app main{max-width:none;margin:0 264px 0 0;padding:24px 28px 40px;min-height:100vh}.per-app main>div{max-width:1320px;margin:0 auto}
+.side{position:fixed;inset:0 0 0 auto;width:264px;padding:18px 14px 14px;background:var(--side);color:var(--side-text);display:flex;flex-direction:column;overflow-y:auto;z-index:10}
+.side-head{display:grid;padding:0 8px 14px;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,.12);color:var(--side-text);text-decoration:none}.side-head strong{font-size:15px}.side-head span{font-size:12px;color:var(--side-muted)}
+.side nav{display:block}.side ol{list-style:none;margin:0;padding:0}
+.side-item{display:flex;align-items:center;gap:10px;min-height:40px;margin-bottom:2px;padding:4px 8px;border-radius:var(--radius-s);color:var(--side-text);text-decoration:none;font-size:13px;font-weight:600}
+.side-item b{flex:0 0 22px;height:22px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.28);border-radius:50%;font-size:11px}.side-item small{margin-inline-start:auto;font-size:11px;font-weight:400}
+a.side-item:hover{background:rgba(255,255,255,.07)}.side-item.is-active{background:var(--primary)}.side-item.is-off{color:var(--side-muted);font-weight:400}
+.side-foot{margin-top:auto;padding:12px 8px 0;border-top:1px solid rgba(255,255,255,.12);display:grid;gap:2px;font-size:12px;color:var(--side-muted);overflow-wrap:anywhere}.side-foot>strong{color:var(--side-text)}.side-foot>span{text-align:end}
+.side-foot div{display:flex;gap:16px}.side-foot a,.side-foot button.link{color:var(--side-text);font-size:12px;font-weight:600;padding:0;min-height:32px;height:32px;text-decoration:none;display:inline-flex;align-items:center}
+.side :focus-visible{outline-color:var(--side-text)}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px}.kpis.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kpi{display:grid;padding:14px 18px}.kpi span{font-size:13px;font-weight:600}.kpi strong{font-size:24px;line-height:1.4}.kpi small{font-size:12px;color:var(--muted)}
+.studies{max-height:320px}.studies .is-current td{background:var(--info-bg)}.studies button{height:32px;min-height:32px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.head h2{margin:0}.head .lead{margin-bottom:12px}
+.per-app .card+section,.per-app .kpis+section{margin-top:24px}
+.charts{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}h3{font-size:14px;font-weight:700;margin:0 0 10px}
+.bars{list-style:none;margin:0;padding:0;display:grid;gap:4px}.bars li{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 52px;gap:12px;align-items:center;min-height:28px;font-size:13px;border-radius:var(--radius-s)}.bars li:hover{background:var(--bg)}
+.track{height:12px}.track i{display:block;height:100%;background:var(--primary);border-radius:4px 0 0 4px}.bars b{text-align:end;font-variant-numeric:tabular-nums}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.per-app main{margin:0;padding:18px 14px 30px}.side{position:static;width:auto}.side-foot{margin-top:8px}}
+@media (max-width:480px){.kpis.three{grid-template-columns:minmax(0,1fr)}.kpi{padding:12px 14px}.bars li{grid-template-columns:110px minmax(0,1fr) 48px;gap:8px}}

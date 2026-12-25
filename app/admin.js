@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const say = (t, ok) => $('msg').replaceChildren(t ? el('p', { class: 'msg ' + (ok ? 'ok' : 'err') }, t) : '');
   const STATUS = { pending: ['trial', 'بانتظار المراجعة'], approved: ['paid', 'مفعّل'], rejected: ['expired', 'مرفوض'] };
-  const ACTION = { ORG_CREATED_WITH_TRIAL: 'تسجيل شركة جديدة', PURCHASE_REQUESTED: 'إرسال طلب شراء', PURCHASE_APPROVED: 'تفعيل اشتراك', PURCHASE_REJECTED: 'رفض طلب شراء', ACCOUNT_CREATED: 'إنشاء حساب شركة', TRIAL_STARTED: 'أول دخول وبدء التجربة', SEED_FAILED: 'تعذر تجهيز البيانات التجريبية', TRIAL_EXTENDED: 'تمديد التجربة', TOOL_ACTIVATED: 'تفعيل أداة دون طلب', ORG_SUSPENDED: 'إيقاف حساب شركة', ORG_REACTIVATED: 'إعادة تفعيل حساب شركة', PLATFORM_ADMIN_GRANTED: 'منح صلاحية إدارة المنصة' };
+  const ACTION = { ORG_CREATED_WITH_TRIAL: 'تسجيل شركة جديدة', PURCHASE_REQUESTED: 'إرسال طلب شراء', PURCHASE_APPROVED: 'تفعيل اشتراك', PURCHASE_REJECTED: 'رفض طلب شراء', ACCOUNT_CREATED: 'إنشاء حساب شركة', ACCESS_EMAIL_SENT: 'إرسال بيانات الدخول بالإيميل', ACCESS_EMAIL_FAILED: 'تعذر إرسال بيانات الدخول بالإيميل', TRIAL_STARTED: 'أول دخول وبدء التجربة', SEED_FAILED: 'تعذر تجهيز البيانات التجريبية', TRIAL_EXTENDED: 'تمديد التجربة', TOOL_ACTIVATED: 'تفعيل أداة دون طلب', ORG_SUSPENDED: 'إيقاف حساب شركة', ORG_REACTIVATED: 'إعادة تفعيل حساب شركة', PLATFORM_ADMIN_GRANTED: 'منح صلاحية إدارة المنصة' };
   const STATE = { trial: ['trial', 'تجربة'], paid: ['paid', 'مشترك'], expired: ['expired', 'منتهية'], none: ['', 'غير مفعّلة'] };
   const WAITING = ['', 'لم يدخل بعد'];
   const SUSPENDED = ['expired', 'موقوفة'];
@@ -50,17 +50,27 @@
     : { title: 'إعادة تفعيل حساب الشركة', lead: o.name + '. تعود الأدوات التي ما زالت مدتها سارية.', fields: noteField('ملاحظة (اختياري)'), ok: 'تأكيد إعادة التفعيل', wait: 'جارٍ إعادة تفعيل الحساب', done: 'تمت إعادة تفعيل حساب الشركة.',
         work: v => rpc('admin_set_org_suspended', { p_org: o.id, p_suspended: false, p_reason: v.note || null }) });
 
+  // Edge function call; its { error } is already Arabic.
+  async function server(name, body) {
+    const { data, error } = await sb.functions.invoke(name, { body });
+    if (!error) return data;
+    const reply = await (error.context && error.context.json ? error.context.json().catch(() => null) : null);
+    throw new Error((reply && reply.error) || error.message);
+  }
   // wa.me needs the international number without signs. A local Saudi mobile (05 or 5) gets 966.
   const waNumber = v => { const n = (v || '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/\D/g, '').replace(/^00/, ''); return /^0?5\d{8}$/.test(n) ? '966' + n.replace(/^0/, '') : n; };
   // Sign-in details, ready to send. password is null when the customer has already chosen their own.
-  function access({ org, name, email, phone, password }) {
-    const url = 'https://payscalehub.com/app/', copied = el('div', { role: 'status' });
+  function access({ id, org, name, email, phone, password }) {
+    const url = 'https://payscalehub.com/app/', status = el('div', { role: 'status' }), tell = (t, ok) => status.replaceChildren(el('p', { class: 'msg ' + (ok ? 'ok' : 'err') }, t));
     const text = ['مرحباً' + (name ? ' ' + name : '') + '،', 'حساب ' + org + ' في منصة PayScale Hub جاهز.', '', 'رابط الدخول: ' + url, 'اسم المستخدم: ' + email,
       password ? 'كلمة المرور: ' + password : 'كلمة المرور: التي اخترتها. وإن نسيتها فاضغط "نسيت كلمة المرور".', ...(password ? ['', 'يمكنك تغيير كلمة المرور بعد الدخول.'] : [])].join('\n');
-    $('decide').replaceChildren(el('h2', { id: 'dTitle' }, 'بيانات الدخول'), el('p', {}, org), el('pre', { class: 'letter' }, text), copied,
-      el('div', { class: 'row' }, el('a', { class: 'btn', id: 'wa', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + waNumber(phone) + '?text=' + encodeURIComponent(text) }, 'إرسال بالواتساب'),
-        el('button', { type: 'button', class: 'alt', onclick: () => navigator.clipboard.writeText(text).then(() => copied.replaceChildren(el('p', { class: 'msg ok' }, 'تم نسخ الرسالة.')), () => copied.replaceChildren(el('p', { class: 'msg err' }, 'تعذر النسخ. حدد النص وانسخه يدوياً.'))) }, 'نسخ الرسالة'),
-        el('button', { type: 'button', class: 'alt', onclick: () => $('decide').close() }, 'إغلاق')),
+    const wa = 'https://wa.me/' + waNumber(phone) + '?text=' + encodeURIComponent(text);
+    const mail = async () => { status.replaceChildren(); try { const r = await busy('جارٍ إرسال الإيميل', () => server('send-access', { org_id: id })); tell('أُرسلت الرسالة إلى ' + r.email + '.', true); } catch (e) { tell(message(e)); } };
+    const waLink = (label, more) => el('a', { class: 'btn' + (more.cls || ''), id: more.id, target: '_blank', rel: 'noopener', href: wa, onclick: more.onclick }, label);
+    $('decide').replaceChildren(el('h2', { id: 'dTitle' }, 'بيانات الدخول'), el('p', {}, org), el('pre', { class: 'letter' }, text), status,
+      el('div', { class: 'sends' }, el('button', { type: 'button', id: 'byMail', onclick: mail }, 'إرسال بالإيميل'), waLink('إرسال بالواتساب', { id: 'wa' }), waLink('إرسال بالاثنين معاً', { id: 'both', cls: ' alt', onclick: mail }),
+        el('button', { type: 'button', class: 'alt', onclick: () => navigator.clipboard.writeText(text).then(() => tell('تم نسخ الرسالة.', true), () => tell('تعذر النسخ. حدد النص وانسخه يدوياً.')) }, 'نسخ الرسالة')),
+      el('button', { type: 'button', class: 'link', onclick: () => $('decide').close() }, 'إغلاق'),
       phone ? '' : hint('لا يوجد رقم جوال، فيطلب منك الواتساب اختيار المحادثة.'));
     $('decide').showModal();
   }
@@ -69,9 +79,8 @@
     fields: [input('اسم الشركة', 'company', { minlength: 2, maxlength: 120 }), input('القطاع (اختياري)', 'sector', { maxlength: 80, required: false }), input('اسم المسؤول (اختياري)', 'name', { maxlength: 80, required: false }),
       input('البريد الإلكتروني', 'email', { type: 'email', maxlength: 200, dir: 'ltr' }), input('الجوال (اختياري، للواتساب)', 'phone', { type: 'tel', maxlength: 20, dir: 'ltr', required: false })],
     work: async v => {
-      const { data, error } = await sb.functions.invoke('create-account', { body: v });
-      if (error) { const reply = await (error.context && error.context.json ? error.context.json().catch(() => null) : null); throw new Error((reply && reply.error) || error.message); }
-      return () => access({ org: v.company, name: v.name, email: data.email, phone: v.phone, password: data.password });
+      const data = await server('create-account', v);
+      return () => access({ id: data.org_id, org: v.company, name: v.name, email: data.email, phone: v.phone, password: data.password });
     } });
 
   const HEADS = ['الشركة', 'الأداة', 'المبلغ', 'مرجع الحوالة', 'التاريخ', 'الحالة', 'الإجراء'];
@@ -154,7 +163,7 @@
         el('div', {}, el('h2', {}, 'المستخدمون'), table(['الاسم', 'البريد', 'الدور', 'آخر دخول'], d.members.map(m => el('tr', {}, td(m.name || 'غير مسجّل'), td(el('bdi', {}, m.email)), td(ROLE[m.role]), td(m.last_sign_in_at ? time(m.last_sign_in_at) : 'لم يدخل بعد'))), 'لا يوجد مستخدمون.'))),
       el('div', { class: 'stack' },
         el('div', { class: 'card' }, el('h2', {}, 'حساب الدخول'), hint(o.waiting ? 'لم يدخل العميل بعد. تبدأ التجربة من أول دخول.' : o.first_password ? 'ما زال العميل يستعمل كلمة المرور الأولى.' : 'اختار العميل كلمة مروره، ولا تظهر لأحد.'),
-          owner.email && el('button', { class: 'full', type: 'button', onclick: () => access({ org: o.name, name: owner.name, email: owner.email, phone: owner.phone, password: o.first_password }) }, 'إرسال بيانات الدخول'),
+          owner.email && el('button', { class: 'full', type: 'button', onclick: () => access({ id: o.id, org: o.name, name: owner.name, email: owner.email, phone: owner.phone, password: o.first_password }) }, 'إرسال بيانات الدخول'),
           owner.email ? action('إرسال رابط كلمة المرور', 'alt', 'جارٍ إرسال الرابط', 'أُرسل الرابط إلى بريد المالك.', async () => {
             const { error } = await sb.auth.resetPasswordForEmail(owner.email, { redirectTo: new URL('./', location.href).href }); if (error) throw error; }) : hint('لا يوجد مالك مرتبط بالشركة.')),
         el('div', { class: 'card' }, el('h2', {}, 'ملاحظات داخلية'), d.note && hint('آخر تعديل: ' + time(d.note.at)), note,

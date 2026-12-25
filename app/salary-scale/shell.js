@@ -41,6 +41,7 @@ window.SSPage = (function () {
       const ws = await rpc('my_workspace'), org = asked ? ws.orgs.find(o => o.id === asked) : ws.orgs[0];
       if (!org) return stop('تعذر فتح الأداة', 'هذه الشركة غير مرتبطة بحسابك.', home('العودة إلى لوحة الشركة'));
       orgName.textContent = org.name; drawSteps(org.id);
+      if (org.suspended) return stop('حساب الشركة موقوف', 'الأدوات مقفلة حالياً، وبياناتك محفوظة. تواصل مع إدارة المنصة لإعادة التفعيل.', home('العودة إلى لوحة الشركة'));
       const tool = org.tools.find(t => t.code === 'SALARY_SCALE');
       if (tool.state !== 'trial' && tool.state !== 'paid') return stop('سلم الرواتب مقفل حالياً', 'انتهت المدة، وبياناتك محفوظة. اشترِ الأداة من لوحة الشركة لفتحها من جديد.', home('الانتقال إلى لوحة الشركة'));
       await render({ sb, org, view, say });

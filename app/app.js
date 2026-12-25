@@ -5,6 +5,9 @@
   const here = location.origin + location.pathname;
   let recovering = /type=recovery/.test(location.hash);
   let openSignup = location.hash === '#signup';   // the public site's request button lands here; used once
+  // #password opens the change-password screen (tools link to it), then goes back to the page it was opened from, inside this app only.
+  let changing = location.hash === '#password';
+  const appRoot = new URL('./', location.href).href, back = document.referrer.startsWith(appRoot) && ![appRoot, appRoot + 'index.html'].includes(document.referrer.split(/[?#]/)[0]) ? document.referrer : null;
   const linkError = new URLSearchParams(location.hash.slice(1)).get('error_description');
 
   function say(text, ok) { $('msg').replaceChildren(text ? el('p', { class: 'msg ' + (ok ? 'ok' : 'err') }, text) : ''); }
@@ -60,8 +63,11 @@
     }, el('div', { class: 'row' }, swap('العودة إلى تسجيل الدخول', login))));
   }
   function newPassword() {
-    show(true, form('كلمة مرور جديدة', null, [field('كلمة المرور الجديدة', PW, '10 أحرف على الأقل، وفيها حروف وأرقام.')], 'حفظ كلمة المرور', 'جارٍ حفظ كلمة المرور',
-      async v => { must(await sb.auth.updateUser(v)); recovering = false; await route(); say('تم تغيير كلمة المرور.', true); }));
+    const chosen = changing;                          // opened by the user, not by a reset link
+    const leave = async () => { changing = false; history.replaceState(null, '', location.pathname); if (back) return location.replace(back); await route(); };
+    show(true, form(chosen ? 'تغيير كلمة المرور' : 'كلمة مرور جديدة', null, [field('كلمة المرور الجديدة', PW, '10 أحرف على الأقل، وفيها حروف وأرقام.')], 'حفظ كلمة المرور', 'جارٍ حفظ كلمة المرور',
+      async v => { must(await sb.auth.updateUser(v)); recovering = false; if (chosen) await leave(); else await route(); if (!chosen || !back) say('تم تغيير كلمة المرور.', true); },
+      chosen && el('div', { class: 'row' }, swap(back ? 'العودة دون تغيير' : 'إلغاء', leave))));
   }
   function company() {
     show(true, form('بيانات الشركة', 'خطوة أخيرة، ثم تبدأ تجربتك لمدة 14 يوماً.', [
@@ -113,7 +119,7 @@
     $('nav').hidden = !session;
     if (!session) return first ? signup() : login();
     $('who').textContent = session.user.email;
-    if (recovering) return newPassword();
+    if (recovering || changing) return newPassword();
     try {
       const ws = await rpc('my_workspace');
       $('adminLink').hidden = !ws.is_admin;
@@ -123,6 +129,7 @@
       else company();
     } catch (e) { show(true, el('div', { class: 'card' }, el('p', {}, message(e)), el('button', { onclick: route }, 'إعادة المحاولة'))); }
   }
+  addEventListener('hashchange', () => { if (location.hash === '#password') { changing = true; say(''); route(); } });
   $('logout').addEventListener('click', async () => { await sb.auth.signOut(); say(''); route(); });
   sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY' && !recovering) { recovering = true; setTimeout(route, 0); } });
   route().then(() => { if (linkError) say(message(linkError)); });

@@ -83,6 +83,7 @@
   SSPage.start(async c => {
     ({ sb, org } = c); back.href = 'review.html?org=' + encodeURIComponent(org.id);
     if (org.role !== 'owner' && org.role !== 'editor') return say('صلاحيتك في هذه الشركة لا تسمح برفع بيانات الموظفين.');
+    if (await SSData.needsNewPassword(sb)) return say('لحماية بيانات موظفيك، غيّر كلمة المرور الأولى مرة واحدة قبل رفع الملف، ثم عد إلى هذه الصفحة.', 'info', el('div', { class: 'import-actions' }, el('a', { class: 'btn', href: '../#password' }, 'تغيير كلمة المرور')));
     loaded = await SSData.load(sb, org.id); if (!loaded) return say('لا توجد دراسة لهذه الشركة بعد.');
     input.disabled = false;
   });

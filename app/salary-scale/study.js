@@ -24,9 +24,13 @@
   const company = fact('اسم الشركة', 'الشركة صاحبة الدراسة', '🏢'), field = fact('القطاع', 'مجال عمل الشركة', '💼'), count = fact('عدد القطاعات المرجعية', 'القطاعات المستخدمة في المقارنة', '📊'), year = fact('تاريخ الدراسة', 'سنة إعداد الدراسة', '🗓️');
   const badge = el('span', { class: 'tag info', hidden: true }, 'بيانات تجريبية'), list = el('ul', { class: 'sector-list' }, el('li', {}, wait()), el('li', {}, wait()));
 
+  const upload = el('a', { class: 'btn', href: 'import.html' }, 'ارفع ملف موظفيك');
+  const invite = el('div', { class: 'panel invite', hidden: true }, el('div', {}, el('h2', {}, 'ابدأ ببيانات شركتك'), el('p', { class: 'subtitle' }, 'ما تراه الآن بيانات تجريبية. ارفع ملف موظفيك لتظهر نتائج شركتك مكانها.')), upload);
+
   // The page is readable before the data arrives.
   SSPage.view.append(
     el('div', { class: 'panel' }, el('div', { class: 'title-row' }, el('h1', {}, 'معلومات الدراسة والقطاعات المختارة'), badge), el('p', { class: 'subtitle' }, 'عرض معلومات الشركة الأساسية والقطاعات المرجعية المستخدمة في الدراسة المعيارية للرواتب.')),
+    invite,
     el('div', { class: 'panel study-facts' }, el('div', { class: 'kpis' }, [company, field, count, year].map(f => f.node))),
     el('div', { class: 'panel' }, el('h2', {}, 'القطاعات المختارة للمقارنة'), el('p', { class: 'section-sub' }, 'قائمة القطاعات المرجعية التي تم اختيارها لاستخدامها في المقارنة المعيارية للرواتب.'), list),
     el('div', { class: 'panel' }, el('h2', {}, 'دليل المصطلحات المستخدمة في الدراسة'), el('p', { class: 'section-sub' }, 'توضيح لأهم المصطلحات المستخدمة في صفحات الدراسة.'),
@@ -34,10 +38,11 @@
         el('tbody', {}, TERMS.map(([ar, code, text]) => el('tr', {}, el('td', {}, ar), el('td', {}, el('bdi', {}, code)), el('td', {}, text))))))));
 
   SSPage.start(async ({ sb, org, say }) => {
-    const study = await SSData.readStudy(sb, org.id), info = SSData.studyInfo(study), chosen = info['Selected Companies List'] || [];
+    const [study, about] = await Promise.all([SSData.readStudy(sb, org.id), SSData.readCompany(sb, org.id)]), info = SSData.studyInfo(study), chosen = info['Selected Companies List'] || [];
     if (!study) say('لا توجد دراسة لهذه الشركة بعد.', 'info');
     badge.hidden = !(study && study.is_demo);
-    company.set(info['Company Name']); field.set(info['Company Field']); count.set(chosen.length ? String(chosen.length) : '-');
+    upload.href = 'import.html?org=' + encodeURIComponent(org.id); invite.hidden = !(study && study.is_demo && (org.role === 'owner' || org.role === 'editor'));
+    company.set(about.name); field.set(about.sector); count.set(chosen.length ? String(chosen.length) : '-');
     year.set(study && new Date(study.created_at).toLocaleDateString('en-US', { year: 'numeric', timeZone: 'Asia/Riyadh' }));
     list.replaceChildren(...(chosen.length ? chosen.map(c => el('li', {}, c)) : [el('li', {}, 'لا توجد قطاعات مختارة')]));
   });
