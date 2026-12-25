@@ -40,8 +40,8 @@
   function home(d) {
     const c = d.counts;
     return [
-      el('section', { class: 'kpis' }, [['إجمالي الشركات', c.orgs], ['شركات في التجربة', c.trial], ['شركات مشتركة', c.paid], ['شركات تنتهي خلال 30 يوماً', c.expiring], ['طلبات تنتظر المراجعة', c.pending]]
-        .map(([t, n]) => el('div', { class: 'card' }, el('span', {}, t), el('b', {}, String(n))))),
+      el('section', { class: 'kpis' }, [['إجمالي الشركات', c.orgs, 'orgs', ''], ['شركات في التجربة', c.trial, 'orgs', 'info'], ['شركات مشتركة', c.paid, 'orgs', 'ok'], ['شركات تنتهي خلال 30 يوماً', c.expiring, 'orgs', 'warn'], ['طلبات تنتظر المراجعة', c.pending, 'requests', 'warn']]
+        .map(([t, n, to, cls]) => el('a', { class: 'card ' + cls, href: '#' + to }, el('b', {}, String(n)), el('span', {}, t)))),
       el('section', {}, el('h2', {}, 'طلبات تنتظر المراجعة'), table(HEADS, d.pending.map(requestRow), 'لا توجد طلبات تنتظر المراجعة.'),
         c.pending > d.pending.length && el('p', { class: 'hint' }, 'تظهر هنا أحدث ' + d.pending.length + ' طلباً. ', el('a', { href: '#requests' }, 'عرض كل الطلبات'))),
       el('section', { class: 'pair' },

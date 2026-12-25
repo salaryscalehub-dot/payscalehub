@@ -1,25 +1,28 @@
-/* Admin frame. Colours come from shared/app.css. */
-body.admin{min-height:100vh}
+/* Admin frame, in the look of the previous (Google) admin panel. Its colours are defined once here and apply to the admin page only. */
+body.admin{min-height:100vh;--primary:#16223F;--primary-hover:#254D7A;--bg:#F7F4EE;--border:#E3E5EA;--muted:#5F677A;--gold:#C0995C;--side:#16223F;--side-text:#E4E8F0;--side-muted:#AEB8CC;--shadow:0 1px 3px rgba(22,34,63,.06)}
+.admin h1,.admin h2,.kpis b{color:var(--primary)}.admin h1{font-size:22px}.crumb{color:var(--muted);font-size:12px}
 .admin .side{position:fixed;inset-block:0;inset-inline-start:0;width:224px;background:var(--side);color:var(--side-text);padding:18px 12px;display:flex;flex-direction:column;overflow-y:auto}
 .side:not([hidden])~main{margin-inline-start:224px}
-.admin main{max-width:1240px;margin-inline-end:0;padding:20px 24px 32px}
+.admin main{max-width:none;margin-inline-end:0;padding:22px 26px 32px}
 .side a,.side button.link{color:var(--side-text);text-decoration:none}
-.side-brand{padding:0 10px 14px;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,.13)}
-.side-brand strong{display:block;text-align:right;font-size:15px}.side-brand small{color:var(--side-muted);font-size:12px}
+.side-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 24px;font-size:17px;font-weight:700}
+.mark{display:flex;align-items:flex-end;gap:3px;height:25px}.mark i{width:5px;background:var(--gold);border-radius:2px;height:11px}.mark i:nth-child(2){height:18px}.mark i:nth-child(3){height:25px}
 .side nav{display:grid;gap:4px}
 .side nav a{display:flex;align-items:center;gap:10px;min-height:42px;padding:6px 10px;border-radius:var(--radius-s);font-weight:600}
-.side nav a:hover{background:rgba(255,255,255,.07)}.side nav a[aria-current]{background:rgba(255,255,255,.15)}
+.side nav a:hover{background:rgba(255,255,255,.07)}.side nav a[aria-current]{background:var(--gold);color:var(--primary);font-weight:700}
 .side svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .side .count{margin-inline-start:auto;background:var(--warning-bg);color:var(--warning-text);border-radius:999px;font-size:12px;padding:0 9px}
 .side-foot{margin-top:auto;padding:14px 10px 0;border-top:1px solid rgba(255,255,255,.13);display:grid;justify-items:start;font-size:12px;color:var(--side-muted);overflow-wrap:anywhere}
 .side-foot a,.side-foot button.link{font-size:12px;height:32px;min-height:32px;padding:0;display:inline-flex;align-items:center}
 .side :focus-visible{outline-color:#fff}
-.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.kpis .card{padding:14px 16px}.kpis span{color:var(--muted);font-size:12px}.kpis b{display:block;font-size:22px;line-height:1.4}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.kpis .card{display:block;padding:14px 16px;text-decoration:none;color:var(--muted)}.kpis span{font-size:12px;font-weight:600}.kpis b{display:block;font-size:22px;line-height:1.4}
+.kpis a:hover{border-color:#C4CAD4}.kpis .info{color:var(--info-text)}.kpis .ok{color:var(--success-text)}.kpis .warn{color:var(--warning-text)}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 .admin section+section{margin-top:16px}
 .item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--border);font-size:13px}.item:first-of-type{border-top:0}
 .item b{font-weight:600;display:block}.item .hint,td .hint{font-size:12px;margin:0}
 .filters{display:flex;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-bottom:12px}.filters input{flex:1 1 240px;width:auto}.filters select{flex:0 1 180px;width:auto}
+td button.alt{border-color:#AEB5C0;color:var(--primary)}.admin .tag{border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 25%,transparent)}.admin tbody tr:hover{background:#FBF8F2}.admin th{background:#FAFAFA}
 td button{height:32px;min-height:32px;padding:0 12px;font-size:12px}
 .pager{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:13px}.pager div{display:flex;gap:6px}
 @media (max-width:900px){
