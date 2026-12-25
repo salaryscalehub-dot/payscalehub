@@ -7,8 +7,8 @@ window.SSPage = (function () {
     { id: 'study', title: 'معلومات الدراسة', file: './' },
     { id: 'stats', title: 'الإحصائيات', file: 'stats.html' },
     { id: 'review', title: 'مراجعة وتحديث بيانات الموظفين', file: 'review.html' },
-    { id: 'employees', title: 'بيانات الموظفين والتموضع السوقي', file: null },
-    { id: 'scale', title: 'التموضع المستهدف وتطوير سلم الرواتب', file: null }
+    { id: 'employees', title: 'بيانات الموظفين والتموضع السوقي', file: 'employees.html' },
+    { id: 'scale', title: 'التموضع المستهدف وتطوير سلم الرواتب', file: 'scale.html' }
   ];
   const HOME = '../', current = document.body.dataset.page, asked = new URLSearchParams(location.search).get('org');
   const link = (page, org) => page.file + (org ? '?org=' + encodeURIComponent(org) : '');
