@@ -92,6 +92,7 @@
   SSPage.start(async ({ sb, org, say: show }) => {
     say = show;
     const loaded = await SSData.load(sb, org.id), server = SSCore.server, values = loaded ? loaded.values : [server.HEADERS], benchmark = server.getBenchmarkData(values);
+    if (benchmark.data.length && !SSPage.hasMarket(benchmark.data)) say(SSPage.noMarket, 'info');
     badge.hidden = !(loaded && loaded.study.is_demo);
     session = core.createScaleSession(server.getSalaryScaleData(benchmark), benchmark.data);
     const kept = loaded ? loaded.study.scale_settings : {};

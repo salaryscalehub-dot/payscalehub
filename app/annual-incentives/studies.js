@@ -1,0 +1,55 @@
+// First page: the company's studies, and creating a new one.
+INCPage.start(async ({ sb, org, view, say }) => {
+  const { el, date, busy, message } = PSH, canEdit = org.role !== 'viewer';
+  const TYPES = { Bonus: 'بونص سنوي', Increment: 'زيادة سنوية' };
+  const money = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 }) + ' ريال';
+  const period = s => s.period_mode === 'year' ? 'سنة ' + s.period_start.slice(0, 4) : `من ${date(s.period_start)} إلى ${date(s.period_end)}`;
+
+  function row(s) {
+    return el('tr', {},
+      el('td', {}, s.study_name, s.is_demo && el('span', { class: 'tag info' }, 'بيانات تجريبية')),
+      el('td', { 'data-label': 'نوع الحافز' }, TYPES[s.study_type]),
+      el('td', { 'data-label': 'فترة الاستحقاق' }, period(s)),
+      el('td', { 'data-label': 'الإجمالي بعد الموازنة', class: 'num' }, s.budget ? money(s.budget.totalAfter) + (s.study_type === 'Increment' ? ' شهرياً' : '') : 'لم يُحسب بعد'),
+      el('td', { 'data-label': 'تاريخ الإنشاء' }, date(s.created_at)),
+      el('td', {}, el('button', { class: 'alt', disabled: true, title: 'قيد التجهيز' }, 'فتح الدراسة')));
+  }
+
+  async function draw() {
+    const list = await INCData.listStudies(sb, org.id), count = t => list.filter(s => s.study_type === t).length;
+    const create = () => canEdit && el('button', { onclick: openForm }, 'إنشاء دراسة جديدة');
+    const metric = (label, n) => el('div', { class: 'card metric' }, el('span', {}, label), el('strong', {}, String(n)));
+    view.replaceChildren(
+      el('div', { class: 'head' }, el('div', {}, el('h1', {}, 'الدراسات'), el('p', { class: 'lead' }, 'لكل دراسة نوع حافز واحد وفترة استحقاق وموظفون خاصون بها.')), list.length > 0 && create()),
+      el('div', { class: 'metrics' }, metric('كل الدراسات', list.length), metric('دراسات البونص', count('Bonus')), metric('دراسات الزيادة', count('Increment'))),
+      el('div', { class: 'card studies' }, list.length
+        ? el('table', {}, el('thead', {}, el('tr', {}, ['اسم الدراسة', 'نوع الحافز', 'فترة الاستحقاق', 'الإجمالي بعد الموازنة', 'تاريخ الإنشاء', 'الإجراء'].map(h => el('th', { scope: 'col' }, h)))), el('tbody', {}, list.map(row)))
+        : el('div', { class: 'empty' }, el('h2', {}, 'لا توجد دراسات'), el('p', {}, canEdit ? 'ابدأ بإنشاء دراسة بونص أو زيادة سنوية.' : 'لم تُنشئ شركتك أي دراسة بعد.'), create())));
+  }
+
+  function openForm() {
+    const radio = (name, value, label, checked) => el('label', {}, el('input', { type: 'radio', name, value, checked }), label);
+    const year = new Date().getFullYear(), error = el('div', { role: 'alert' });
+    const years = el('div', {}, el('label', { for: 'f_year' }, 'سنة الاستحقاق'), el('select', { id: 'f_year', name: 'entitlementYear' }, Array.from({ length: 7 }, (_, i) => year + 1 - i).map(y => el('option', { value: y, selected: y === year }, String(y)))));
+    const range = el('div', { class: 'pair', hidden: true }, el('div', {}, el('label', { for: 'f_start' }, 'بداية الفترة'), el('input', { id: 'f_start', name: 'periodStart', type: 'date' })), el('div', {}, el('label', { for: 'f_end' }, 'نهاية الفترة'), el('input', { id: 'f_end', name: 'periodEnd', type: 'date' })));
+    const form = el('form', { novalidate: true, onsubmit: save },
+      el('h2', { id: 'f_title' }, 'إنشاء دراسة جديدة'),
+      el('label', { for: 'f_name' }, 'اسم الدراسة'), el('input', { id: 'f_name', name: 'studyName', maxlength: 200, autocomplete: 'off' }),
+      el('fieldset', {}, el('legend', {}, 'نوع الحافز'), el('div', { class: 'choices' }, radio('studyType', 'Bonus', TYPES.Bonus), radio('studyType', 'Increment', TYPES.Increment))),
+      el('fieldset', { onchange: ev => { const whole = ev.target.value === 'year'; years.hidden = !whole; range.hidden = whole; } }, el('legend', {}, 'فترة الاستحقاق'), el('div', { class: 'choices' }, radio('periodMode', 'year', 'سنة كاملة', true), radio('periodMode', 'range', 'من تاريخ إلى تاريخ'))),
+      years, range, error,
+      el('div', { class: 'row' }, el('button', { type: 'submit' }, 'إنشاء الدراسة'), el('button', { type: 'button', class: 'alt', onclick: () => box.close() }, 'إلغاء')));
+    const box = el('dialog', { 'aria-labelledby': 'f_title', onclose: () => box.remove() }, form);
+    async function save(ev) {
+      ev.preventDefault(); error.replaceChildren();
+      try {
+        const payload = Object.fromEntries(new FormData(form));
+        await busy('جارٍ إنشاء الدراسة', async () => { await INCData.createStudy(sb, org.id, payload); await draw(); });
+        box.close(); say('أُنشئت الدراسة «' + payload.studyName.trim() + '».', 'ok');
+      } catch (e) { error.replaceChildren(el('p', { class: 'msg err' }, message(e))); }
+    }
+    say(''); document.body.append(box); box.showModal();
+  }
+
+  await draw();
+});

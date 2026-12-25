@@ -1,0 +1,91 @@
+// The survey a unit manager fills in: guidance tables and the form. Used by the builder and preview pages, and later by the public answer page.
+// Texts are those the respondent sees in SurveyPreview.html of the Google tool; the builder page there had slightly different wording.
+window.FTESurvey = (function () {
+  const { el } = PSH;
+  const TIME_RULES = [
+    ['يُحتسب فقط الوقت التشغيلي الفعلي المنفذ من قبل الموظف.', 'لا يتم احتساب أوقات الانتظار أو الموافقات أو النقل بين الإدارات ضمن زمن الإجراء.', 'توقيع المدير أو انتظار رد من جهة خارجية لا يُحتسب ضمن زمن المعاملة.'],
+    ['يُفترض أن موظفًا واحدًا فقط ينفذ الإجراء من بدايته حتى نهايته.', 'لتوحيد الحساب، يُفترض أن المهمة ينفذها شخص واحد، ما لم تكن عملية تتطلب اشتراك أكثر من موظف بشكل ثابت.', 'إعداد تقرير إعلامي يُفترض أنه من تنفيذ موظف واحد وليس فريقًا.'],
+    ['يُقدّر الوقت بناءً على أداء موظف مؤهل وذو كفاءة متوسطة.', 'لا يُحتسب على أساس الموظف الأسرع أو الأبطأ، بل المعدل الطبيعي لأداء موظف يمتلك الكفاءة المطلوبة.', 'إعداد عقد شراكة يُحتسب وفق أداء أخصائي قانوني متوسط الخبرة.'],
+    ['يُعتمد الوقت وفق ظروف عمل طبيعية وليست استثنائية.', 'لا تُدرج الظروف الطارئة أو الأعمال الموسمية غير الدورية ضمن التقدير.', 'لا يُحتسب تنظيم فعالية استثنائية خارج الخطة السنوية كحالة معيارية.'],
+    ['يُسجل الوقت الصافي فقط دون فترات التوقف أو الاجتماعات الجانبية.', 'تُستبعد أوقات الاجتماعات العامة أو التنسيق غير المباشر ما لم تكن جزءًا أساسيًا من الإجراء.', 'في إعداد تقرير لا تُحتسب اجتماعات عرض التقرير على المعنيين.'],
+    ['وقت الجهد الذي يُنفذ من خلال المستويات الإشرافية لا يُحتسب.', 'يُستثنى الوقت الذي ينفذه مدير الإدارة أو رئيس القسم بنفسه، إذ يركز التحليل على عبء العمل التشغيلي للموظفين التنفيذيين.', 'توقيع المدير، اعتماد الخطط، والمراجعة النهائية لا تُدرج ضمن الوقت الفعلي للإجراء.'],
+    ['الإجراءات أو الأعمال التي تُنفذ حصرًا من قبل المستويات الإشرافية لا تُحتسب ضمن عبء العمل.', 'إذا كانت المهمة من اختصاص مدير الإدارة أو رئيس القسم فقط دون مشاركة موظفين تنفيذيين، لا تُدرج ضمن حساب الاحتياج.', 'إعداد الخطة الاستراتيجية السنوية من قبل مدير الإدارة فقط لا يدخل ضمن التحليل.']];
+  const COUNT_RULES = [
+    ['يعتمد التكرار بناءً على معدل التنفيذ الفعلي خلال السنة السابقة أو متوسط آخر سنتين.', 'الهدف أن يكون الرقم مبنيًا على بيانات واقعية لا على انطباعات شخصية.', 'إذا نُفذ الإجراء 10 مرات في 2023 و14 مرة في 2024، يعتمد المتوسط 12 مرة سنويًا.'],
+    ['يُقدّر التكرار على مستوى الإجراء الكامل وليس الخطوات الداخلية.', 'يُحسب كم مرة تُنفذ العملية الأساسية وليس كل خطوة ضمنها.', 'إذا كان الإجراء يتكون من عدة خطوات، لا تُحسب كل خطوة كتكرار مستقل.'],
+    ['الإجراءات الموسمية أو غير المنتظمة يعتمد لها متوسط سنوي تقديري.', 'تُوزع الأنشطة الموسمية على مدار العام للحصول على متوسط تكرار منطقي.', 'إذا كانت هناك 4 فعاليات رئيسية في السنة ولكنها تمت في الربع الأخير من العام، يُسجل التكرار 4 سنويًا.']];
+
+  const head = titles => el('thead', {}, el('tr', {}, titles.map(t => el('th', { scope: 'col' }, t))));
+  function rulesCard(title, rules, note, ...more) {
+    const H = ['#', 'المحدد', 'الشرح', 'مثال تطبيقي'];
+    return el('div', { class: 'card part' }, el('div', { class: 'part-head' }, el('h2', {}, title), el('span', { class: 'tag' }, rules.length + ' محددات')), note && el('p', { class: 'lead' }, note),
+      el('div', { class: 'frame' }, el('table', { class: 'stack rules' }, head(H), el('tbody', {}, rules.map((r, i) => el('tr', {}, el('td', { 'data-label': H[1] }, String(i + 1)), r.map((t, j) => el('td', { 'data-label': H[j + 1] }, t))))))), more);
+  }
+  const timeRules = note => rulesCard('محددات حساب الوقت المستغرق', TIME_RULES, note);
+  const countRules = (note, ...more) => rulesCard('محددات حساب التكرار', COUNT_RULES, note, more);
+
+  // ---------- form ----------
+  const CURRENT = ['#', 'اسم الإجراء / المهمة', 'عدد مرات التكرار', 'دورية التكرار', 'الوقت المستغرق في المعاملة الواحدة', 'وحدة الوقت', 'الإجراء'];
+  const FUTURE = ['#', 'نوع الأثر المستقبلي', 'اسم العمل / المبادرة المستقبلية', 'العمل الحالي المرتبط', 'موعد البدء المتوقع', 'عدد مرات التكرار مستقبلًا', 'الدورية مستقبلًا', 'الوقت مستقبلًا', 'وحدة الوقت', 'الإجراء'];
+  const block = keys => ev => { if (keys.includes(ev.key)) ev.preventDefault(); };
+  const whole = attrs => el('input', { type: 'number', step: 1, dir: 'ltr', inputmode: 'numeric', onkeydown: block('eE+-.,'), oninput: ev => { ev.target.value = ev.target.value.replace(/[^0-9]/g, ''); }, ...attrs });   // ف26
+  const time = attrs => el('input', { type: 'number', min: 0.01, step: 0.01, placeholder: '0', dir: 'ltr', inputmode: 'decimal', onkeydown: block('eE+-,'), ...attrs });
+  const select = (options, attrs) => el('select', attrs, Object.entries(options).map(([v, t]) => el('option', { value: v }, t)));
+  const fill = (s, options) => s.replaceChildren(...options.map(([v, t]) => el('option', { value: v }, t)));
+
+  // explain: the extra explanations of the builder page. unitName: text of the unit box, filled in from the link when a respondent opens it.
+  function form({ explain, unitName }) {
+    const current = el('tbody'), future = el('tbody');
+    const row = (titles, fields, remove) => el('tr', {}, el('td', { class: 'no' }), fields.map((f, i) => { f.setAttribute('aria-label', titles[i + 1]); return el('td', { 'data-label': titles[i + 1] }, f); }),
+      el('td', {}, el('button', { type: 'button', class: 'remove', onclick: remove, 'aria-label': 'حذف الصف', title: 'حذف' }, '×')));
+    const number = body => [...body.rows].forEach((r, i) => { r.cells[0].textContent = i + 1; });
+
+    // Tasks named so far are the choices of every future row marked as a change on existing work. A renamed task loses its link.
+    function sync() {
+      const names = [...current.rows].map(r => r.name.value.trim()).filter(Boolean);
+      [...future.rows].forEach(r => {
+        if (r.linked.disabled) return;
+        const old = r.linked.value; fill(r.linked, [['', names.length ? 'اختر العمل الحالي' : 'أدخل الأعمال الحالية أولًا'], ...names.map(n => [n, n])]);
+        if (names.includes(old)) r.linked.value = old;
+      });
+    }
+    function setImpact(r) {
+      r.linked.disabled = r.impact.value !== 'existing';
+      if (r.linked.disabled) fill(r.linked, [['', 'غير مطلوب']]); else sync();
+    }
+    function addCurrent() {
+      const name = el('input', { maxlength: 250, placeholder: 'اسم الإجراء أو المهمة', oninput: sync });
+      const r = row(CURRENT, [name, whole({ min: 1, placeholder: '0' }), select(FTECore.FREQUENCY), time(), select(FTECore.TIME_UNIT)], () => {
+        // the last row is emptied, not removed
+        if (current.rows.length > 1) r.remove(); else { r.querySelectorAll('input').forEach(i => { i.value = ''; }); r.querySelectorAll('select').forEach(s => { s.selectedIndex = 0; }); }
+        number(current); sync();
+      });
+      r.name = name; current.append(r); number(current); return r;
+    }
+    function addFuture() {
+      const impact = select(FTECore.IMPACT, { onchange: () => setImpact(r) }), linked = el('select');
+      const r = row(FUTURE, [impact, el('input', { maxlength: 250, placeholder: 'اسم العمل أو المبادرة' }), linked, el('input', { maxlength: 100, placeholder: 'مثال: الربع الثالث 2027' }), whole({ min: 1, placeholder: '0' }), select(FTECore.FREQUENCY), time(), select(FTECore.TIME_UNIT)], () => {
+        if (future.rows.length > 1) r.remove(); else { r.querySelectorAll('input').forEach(i => { i.value = ''; }); impact.value = 'new'; setImpact(r); }
+        number(future);
+      });
+      r.impact = impact; r.linked = linked; future.append(r); number(future); setImpact(r); return r;
+    }
+    const table = (titles, body, cls) => el('div', { class: 'frame' }, el('table', { class: 'stack fields ' + cls }, head(titles), body));
+    const add = (text, make) => el('button', { type: 'button', class: 'alt add', onclick: () => make().querySelector('input').focus() }, text);
+    const part = (n, title, sub, method, ...body) => el('div', { class: 'card part' }, el('div', { class: 'part-head' }, el('h2', {}, n + '. ' + title), explain && el('span', { class: 'tag info' }, method)), explain && el('p', { class: 'lead' }, sub), body);
+    const node = el('div', { class: 'survey' },
+      el('div', { class: 'card part' }, el('h2', {}, 'بيانات الوحدة التنظيمية'), el('div', { class: 'cards2' },
+        el('div', {}, el('label', { for: 's_unit' }, 'الوحدة التنظيمية'), el('input', { id: 's_unit', value: unitName, disabled: true }), explain && el('p', { class: 'hint' }, 'لا يحتاج المجيب إلى اختيار الوحدة يدويًا.')),
+        el('div', {}, el('label', { for: 's_headcount' }, 'عدد الموظفين الحاليين التنفيذيين في الوحدة (باستثناء الموظفين الإشرافيين)'), whole({ id: 's_headcount', min: 0, placeholder: 'مثال: 12' }), explain && el('p', { class: 'hint' }, 'يتم إدخال العدد الفعلي الحالي للموظفين في الوحدة التنظيمية.')))),
+      part(1, 'الأعمال والإجراءات الحالية', 'حصر الأعمال الفعلية القائمة حاليًا داخل الوحدة.', 'المنهجية التصاعدية', table(CURRENT, current, 'current'), add('إضافة إجراء / مهمة', addCurrent), explain && el('p', { class: 'hint' }, 'عدد مرات التكرار يقبل أرقامًا صحيحة فقط.')),
+      part(2, 'المبادرات والأعمال المستقبلية', 'الأعمال الجديدة أو الزيادة المتوقعة في عبء الأعمال الحالية.', 'المنهجية التنازلية',
+        explain && el('div', { class: 'cards2' }, el('div', { class: 'note' }, el('strong', {}, FTECore.IMPACT.new), el('p', {}, 'يستخدم عندما تنشأ مبادرة أو خدمة أو مهمة لا توجد ضمن الأعمال الحالية. يُحتسب كامل عبئها ضمن الاحتياج المستقبلي الإضافي.')),
+          el('div', { class: 'note' }, el('strong', {}, FTECore.IMPACT.existing), el('p', {}, 'يستخدم عندما تؤدي المبادرة إلى زيادة التكرار أو الوقت المستغرق أو كليهما لمهمة قائمة حاليًا.'))),
+        table(FUTURE, future, 'future'), add('إضافة عمل / مبادرة مستقبلية', addFuture),
+        explain && [el('p', { class: 'hint' }, 'موعد البدء المتوقع يستخدم للتوثيق ولا يجزئ الاحتياج على أشهر السنة.'),
+          el('div', { class: 'note' }, el('strong', {}, 'قاعدة الاحتساب عند تغيير عمل حالي'), el('p', {}, 'لا يعيد النظام احتساب كامل المهمة كعمل جديد، وإنما يحتسب فقط الفرق بين العبء السنوي بعد المبادرة والعبء الحالي، لمنع ازدواجية الاحتساب.'), el('p', {}, el('strong', {}, 'العبء المستقبلي الإضافي = العبء بعد المبادرة − العبء الحالي.')))]));
+    addCurrent(); addFuture();
+    return { node };
+  }
+  return { timeRules, countRules, form };
+})();

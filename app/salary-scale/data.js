@@ -48,7 +48,7 @@ const needsNewPassword = async sb => must(await sb.rpc('uses_default_password'))
 
 // loaded: result of load(); payload: { rows } from the review page. Returns the new { study, values }.
 async function save(sb, loaded, payload) {
-  const { values } = core.prepareEmployeeSave(loaded.values, payload);
+  const { values } = core.prepareSave(loaded.values, payload);
   const version = must(await sb.rpc('ss_save_employees', { p_study: loaded.study.id, p_version: loaded.study.version, p_rows: toRows(values) }));
   return { study: Object.assign({}, loaded.study, { version }), values };
 }
@@ -58,8 +58,19 @@ const saveScaleSettings = async (sb, study, { spread, steps, positioning }) => {
   const value = Number(spread); must(await sb.rpc('ss_save_scale_settings', { p_study: study.id, p_spread: value > 0 && value <= 1000 ? value : null, p_steps: Number(steps), p_positioning: positioning }));
 };
 
+// { job title: level } as approved by the company; empty when nothing was approved yet.
+async function readLevels(sb, studyId) {
+  const all = {};
+  for (let from = 0; ; from += 1000) {
+    const page = must(await sb.from('ss_job_levels').select('job_title,level').eq('study_id', studyId).order('job_title').range(from, from + 999));
+    page.forEach(r => { all[r.job_title] = r.level; }); if (page.length < 1000) return all;
+  }
+}
+const saveLevels = async (sb, study, levels) => must(await sb.rpc('ss_save_job_levels', { p_study: study.id, p_levels: levels }));
+const saveInternalSpread = async (sb, study, spread) => must(await sb.rpc('ss_save_internal_spread', { p_study: study.id, p_spread: spread }));
+
 // values: result of importer.toValues. Replaces all employees; on a demo study it also clears the demo.
 const importEmployees = async (sb, study, values) => must(await sb.rpc('ss_import_employees', { p_study: study.id, p_version: study.version, p_rows: toRows(values) }));
 
-return { load, save, readStudy, readCompany, needsNewPassword, studyInfo, saveScaleSettings, importEmployees };
+return { readLevels, saveLevels, saveInternalSpread, load, save, readStudy, readCompany, needsNewPassword, studyInfo, saveScaleSettings, importEmployees };
 });

@@ -16,14 +16,14 @@
     el('div', { class: 'panel' }, el('div', { class: 'title-row' }, el('h1', {}, 'الإحصائيات'), badge), el('p', { class: 'subtitle' }, 'عرض المؤشرات الإحصائية الرئيسية للرواتب ومستويات التموضع السوقي للموظفين.'), print),
     el('div', { class: 'panel' }, el('div', { class: 'kpis' }, kpi('عدد الموظفين', 'totalEmployees', 'إجمالي الموظفين المشمولين بالدراسة', '👥'), kpi('متوسط الراتب الأساسي', 'averageSalary', 'متوسط الرواتب الحالية', '💼'),
       kpi('إجمالي الرواتب الشهرية', 'totalMonthlySalary', 'إجمالي التكلفة الشهرية الحالية', '🗓️'), kpi('إجمالي الرواتب السنوية', 'totalAnnualSalary', 'إجمالي التكلفة السنوية الحالية', '📈'))),
-    el('div', { class: 'panel' }, el('h2', {}, 'الملخص التنفيذي الذكي'), el('p', { class: 'section-sub' }, 'أبرز المؤشرات والاستنتاجات المستخرجة من بيانات الرواتب الحالية.'), el('div', { class: 'insights-grid' },
+    el('div', { class: 'panel market' }, el('h2', {}, 'الملخص التنفيذي الذكي'), el('p', { class: 'section-sub' }, 'أبرز المؤشرات والاستنتاجات المستخرجة من بيانات الرواتب الحالية.'), el('div', { class: 'insights-grid' },
       insight('الموظفون الأقل من Median السوق', value('insightBelowMedian', 'insight-value'), el('div', { class: 'kpi-sub' }, 'يمثل نسبة الموظفين الذين تقل رواتبهم الحالية عن قيمة P50 السوقية.')),
       insight('أعلى عائلة وظيفية خطرًا', value('highestRiskFamily', 'insight-value')),
       insight('الموظفون عند P10', value('p10Employees', 'insight-value'), el('div', { class: 'kpi-sub' }, 'يمثل عدد ونسبة الموظفين الأقرب في رواتبهم الحالية إلى مستوى P10 السوقي.')),
       insight('مستوى التنافسية السوقية', el('div', { class: 'risk-bar' }, fill), value('riskText', 'insight-value')))),
     el('div', { class: 'body-grid' }, el('div', { class: 'panel' }, el('h2', {}, 'فلتر العائلة الوظيفية'), el('p', { class: 'section-sub' }, 'اختر عائلة وظيفية للتصفية'), filters),
-      el('div', { class: 'panel chart-panel' }, el('div', { class: 'chart-head' }, el('span', { class: 'info', 'aria-hidden': 'true' }, 'i'), el('h2', {}, 'توزيع الموظفين حسب التموضع السوقي')), chart, el('p', { class: 'note' }, '* النسب محسوبة من إجمالي الموظفين بعد تطبيق الفلتر'))),
-    el('div', { class: 'panel' }, el('h2', {}, 'تحليل العائلات الوظيفية'), el('p', { class: 'section-sub' }, 'ملخص تنفيذي لمستوى الخطر والتموضع الغالب لكل عائلة وظيفية.'), cards));
+      el('div', { class: 'panel chart-panel market' }, el('div', { class: 'chart-head' }, el('span', { class: 'info', 'aria-hidden': 'true' }, 'i'), el('h2', {}, 'توزيع الموظفين حسب التموضع السوقي')), chart, el('p', { class: 'note' }, '* النسب محسوبة من إجمالي الموظفين بعد تطبيق الفلتر'))),
+    el('div', { class: 'panel market' }, el('h2', {}, 'تحليل العائلات الوظيفية'), el('p', { class: 'section-sub' }, 'ملخص تنفيذي لمستوى الخطر والتموضع الغالب لكل عائلة وظيفية.'), cards));
 
   // The ring of the original (centre text and slice labels included), drawn without a chart library.
   function svg(tag, attrs, text) { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v)); if (text != null) n.textContent = text; return n; }
@@ -55,6 +55,7 @@
   SSPage.start(async ({ sb, org, say }) => {
     const loaded = await SSData.load(sb, org.id), data = loaded ? SSCore.server.getBenchmarkData(loaded.values).data : [];
     if (!data.length) say('لا توجد بيانات موظفين لهذه الشركة بعد.', 'info');
+    else if (!SSPage.hasMarket(data)) { say(SSPage.noMarket, 'info'); SSPage.view.classList.add('no-market'); }
     badge.hidden = !(loaded && loaded.study.is_demo); print.disabled = !data.length;
     const analysis = core.getFamilyAnalysis(data);
     const button = (name, pic, rows) => el('button', { class: 'family-btn', 'aria-pressed': 'false', onclick: ev => {

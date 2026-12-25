@@ -7,6 +7,7 @@
   const salary = v => { const s = String(v || '').replace(/[,٬]/g, '').trim(), n = Number(s); return s === '' || isNaN(n) ? '' : n; };
   const show = v => { const n = salary(v); return n === '' ? '' : n.toLocaleString('en-US'); };
 
+  let optionalGrade = false;   // a study with employees without grades accepts an empty grade
   let state = { rows: [], jobFamilies: [], grades: [] }, loaded = null, shown = [], added = 0, saving = false;
 
   const upload = el('a', { class: 'btn alt upload', hidden: true }, 'رفع ملف الموظفين');
@@ -39,7 +40,7 @@
     return r._isNew || r._markedForDelete || ['jobTitle', 'jobFamily', 'nationality', 'grade'].some(k => String(r[k] || '') !== String(o[k] || '')) || salary(r.currentSalary) !== salary(o.currentSalary);
   }
   function accept(data) {
-    state = data;
+    state = data; optionalGrade = state.rows.some(r => !r.grade);
     state.rows.forEach(r => { r._original = Object.assign({}, r); r._isNew = r._markedForDelete = false; });
   }
   const matching = () => { const q = low(search.value); return state.rows.filter(r => !q || [r.employeeId, r.employeeName, r.jobTitle].map(low).join(' ').includes(q)); };
@@ -50,14 +51,14 @@
     const change = (k, v) => { r[k] = v; say(''); };
     const text = (k, label) => el('input', { type: 'text', 'data-field': k, 'aria-label': label, placeholder: label, value: r[k] || '', oninput: ev => change(k, ev.target.value) });
     const pick = (k, label, options) => {
-      const s = el('select', { 'data-field': k, 'aria-label': label, onchange: ev => change(k, ev.target.value) }, options.map(o => el('option', { value: o }, o)));
+      const s = el('select', { 'data-field': k, 'aria-label': label, onchange: ev => change(k, ev.target.value) }, options.map(o => el('option', { value: o }, o || 'بلا درجة')));
       if (!options.includes(r[k])) s.prepend(el('option', { value: r[k] || '' }, r[k] || 'اختر'));   // show the stored value, not the first option
       s.value = r[k] || ''; return s;
     };
     const pay = el('input', { type: 'text', inputmode: 'decimal', 'data-field': 'currentSalary', 'aria-label': 'الراتب الحالي', placeholder: '0', value: show(r.currentSalary),
       oninput: ev => change('currentSalary', ev.target.value.replace(/[,٬]/g, '')), onblur: ev => { r.currentSalary = salary(ev.target.value); ev.target.value = show(r.currentSalary); } });
     tr.append(...[r._isNew ? text('employeeId', 'كود الموظف') : el('div', { class: 'readonly' }, el('bdi', {}, r.employeeId)), r._isNew ? text('employeeName', 'اسم الموظف') : el('div', { class: 'readonly' }, r.employeeName), text('jobTitle', 'المسمى الوظيفي'),
-      pick('nationality', 'الجنسية', NATIONALITIES), pick('jobFamily', 'العائلة الوظيفية', state.jobFamilies), pick('grade', 'الدرجة الوظيفية', state.grades), pay,
+      pick('nationality', 'الجنسية', NATIONALITIES), pick('jobFamily', 'العائلة الوظيفية', state.jobFamilies), pick('grade', 'الدرجة الوظيفية', optionalGrade ? ['', ...state.grades] : state.grades), pay,
       el('button', { type: 'button', class: 'delete-btn' + (r._markedForDelete ? ' is-marked' : ''), 'data-action': 'toggleDelete', onclick: () => {
         r._markedForDelete = !r._markedForDelete; const fresh = drawRow(r); tr.replaceWith(fresh); fresh.querySelector('button').focus();
       } }, el('span', { 'aria-hidden': 'true' }, '🗑'), r._markedForDelete ? 'تراجع' : 'حذف')].map(c => el('td', {}, c)));
@@ -86,13 +87,13 @@
       if (!str(row.jobTitle)) return bad('يرجى إدخال المسمى الوظيفي في ' + name + '.', 'jobTitle');
       if (!str(row.jobFamily)) return bad('يرجى اختيار العائلة الوظيفية في ' + name + '.', 'jobFamily');
       if (!str(row.nationality)) return bad('يرجى اختيار الجنسية في ' + name + '.', 'nationality');
-      if (!str(row.grade)) return bad('يرجى اختيار الدرجة الوظيفية في ' + name + '.', 'grade');
+      if (!str(row.grade) && !optionalGrade) return bad('يرجى اختيار الدرجة الوظيفية في ' + name + '.', 'grade');
       const pay = salary(row.currentSalary);
       if (pay === '' || pay < 0) return bad('الراتب الحالي غير صحيح في ' + name + '.', 'currentSalary');
       if (seen.has(id)) return bad('يوجد تكرار في كود الموظف: ' + id + '.', 'employeeId');
       seen.add(id);
       if (!NATIONALITIES.includes(str(row.nationality))) return bad('الجنسية غير صحيحة في ' + name + '.', 'nationality');
-      if (!state.grades.includes(str(row.grade))) return bad('الدرجة الوظيفية غير معتمدة في ' + name + '.', 'grade');
+      if (str(row.grade) && !state.grades.includes(str(row.grade))) return bad('الدرجة الوظيفية غير معتمدة في ' + name + '.', 'grade');
       if (!state.jobFamilies.includes(str(row.jobFamily))) return bad('العائلة الوظيفية غير معتمدة في ' + name + '.', 'jobFamily');
     }
     return null;

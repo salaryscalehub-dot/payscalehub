@@ -7,18 +7,22 @@ window.SSPage = (function () {
     { id: 'study', title: 'معلومات الدراسة', file: './' },
     { id: 'stats', title: 'الإحصائيات', file: 'stats.html' },
     { id: 'review', title: 'مراجعة وتحديث بيانات الموظفين', file: 'review.html' },
+    { id: 'levels', title: 'المستويات الوظيفية', file: 'levels.html' },
+    { id: 'internal', title: 'المقارنة الداخلية', file: 'internal.html' },
     { id: 'employees', title: 'بيانات الموظفين والتموضع السوقي', file: 'employees.html' },
     { id: 'scale', title: 'التموضع المستهدف وتطوير سلم الرواتب', file: 'scale.html' }
   ];
   const HOME = '../', current = document.body.dataset.page, asked = new URLSearchParams(location.search).get('org');
   const link = (page, org) => page.file + (org ? '?org=' + encodeURIComponent(org) : '');
-  const orgName = el('span'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), steps = el('ol');
+  const orgName = el('span'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), steps = el('div');
+  const MARKET = 5;   // the pages from here on need market values and have their own heading
 
   function drawSteps(org) {
     const at = PAGES.findIndex(p => p.id === current);
-    steps.replaceChildren(...PAGES.map((p, i) => el('li', {}, el(p.file ? 'a' : 'span', {
+    const items = PAGES.map((p, i) => el('li', {}, el(p.file ? 'a' : 'span', {
       class: 'sidebar-item ' + (i < at ? 'is-complete' : i > at ? 'is-future' : 'is-active'), href: p.file && link(p, org), 'aria-current': p.id === current && 'page', title: p.file ? null : 'قيد التجهيز'
-    }, el('i', { 'aria-hidden': 'true' }, i < at ? '✓' : ''), el('b', {}, String(i + 1)), el('span', {}, p.title)))));
+    }, el('i', { 'aria-hidden': 'true' }, i < at ? '✓' : ''), el('b', {}, String(i + 1)), el('span', {}, p.title))));
+    steps.replaceChildren(el('ol', {}, items.slice(0, MARKET)), el('div', { class: 'sidebar-section-title market-title' }, 'المقارنة السوقية'), el('ol', { start: MARKET + 1 }, items.slice(MARKET)));
   }
   function say(text, kind) { msg.replaceChildren(text ? el('p', { class: 'msg ' + (kind || 'err') }, text) : ''); }
   function stop(title, text, ...actions) { say(''); view.replaceChildren(el('div', { class: 'card' }, el('h1', {}, title), el('p', {}, text), el('div', { class: 'row' }, actions))); }
@@ -47,5 +51,7 @@ window.SSPage = (function () {
       await render({ sb, org, view, say });
     } catch (e) { stop('تعذر تحميل البيانات', message(e), el('button', { onclick: () => location.reload() }, 'إعادة المحاولة')); }
   }
-  return { start, view };
+  // A company without market values sees its own figures only.
+  const hasMarket = rows => rows.some(r => Number(r.P50) > 0), noMarket = 'المقارنة السوقية غير متاحة لشركتك بعد، لأنها تحتاج قيم السوق. تجد نتائج شركتك في صفحة المقارنة الداخلية.';
+  return { start, view, hasMarket, noMarket };
 })();

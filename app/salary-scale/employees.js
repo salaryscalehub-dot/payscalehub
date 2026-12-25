@@ -37,10 +37,11 @@
     el('a', { href: url, download: 'Employees_Report.csv' }).click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
-  SSPage.start(async ({ sb, org }) => {
+  SSPage.start(async ({ sb, org, say }) => {
     const loaded = await SSData.load(sb, org.id); data = loaded ? SSCore.server.getBenchmarkData(loaded.values).data : [];
     badge.hidden = !(loaded && loaded.study.is_demo); save.disabled = !data.length;
     filters.forEach(f => { f.node.append(...[...new Set(data.map(r => r[f.column]).filter(Boolean))].sort().map(v => el('option', { value: v }, v))); f.node.disabled = !data.length; });
+    if (data.length && !SSPage.hasMarket(data)) say(SSPage.noMarket, 'info');
     draw();
   });
 })();

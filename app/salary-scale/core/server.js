@@ -738,5 +738,21 @@ function pushEditChangeLogEntries_(logEntries, oldObj, newObj, headers, indexes)
 
 }
 
-return { HEADERS, getBenchmarkData, getSalaryScaleData, getEmployeeEditorData, prepareEmployeeSave, calculateCurrentPositioning, cleanNumber, normalizeGradeEditor_, normalizeNumberEditor_ };
+// ===== NEW (SAL-021): grades are optional =====
+// prepareEmployeeSave refuses an employee without a grade. Such a row goes through it with a grade no file can contain,
+// then gets its empty grade back and keeps its own market values, if it has any.
+function prepareSave(values, payload) {
+  const NONE = 'G0', H = Object.fromEntries(HEADERS.map((h, i) => [h, i])), bare = new Set(payload.rows.filter(r => !r._markedForDelete && !String(r.grade || '').trim()).map(r => String(r.employeeId).trim()));
+  if (!bare.size) return prepareEmployeeSave(values, payload);
+  const saved = prepareEmployeeSave(values, Object.assign({}, payload, { rows: payload.rows.map(r => bare.has(String(r.employeeId).trim()) && !r._markedForDelete ? Object.assign({}, r, { grade: NONE }) : r) }));
+  const before = new Map(values.slice(1).map(r => [String(r[H['Employee ID']]).trim(), r]));
+  saved.values.slice(1).forEach(r => {
+    const id = String(r[H['Employee ID']]).trim(), old = before.get(id); if (!bare.has(id)) return;
+    r[H.Grade] = ''; if (old) ['P10', 'P25', 'P50', 'P75', 'P90'].forEach(p => { r[H[p]] = old[H[p]]; });
+    r[H['Current Positioning']] = calculateCurrentPositioning(Object.fromEntries(HEADERS.map((h, i) => [h, r[i]])));
+  });
+  return saved;
+}
+
+return { HEADERS, prepareSave, getBenchmarkData, getSalaryScaleData, getEmployeeEditorData, prepareEmployeeSave, calculateCurrentPositioning, cleanNumber, normalizeGradeEditor_, normalizeNumberEditor_ };
 });

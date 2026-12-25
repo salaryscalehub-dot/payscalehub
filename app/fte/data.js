@@ -15,6 +15,11 @@ window.FTEData = (function () {
     const [studies, units] = await Promise.all([readAll(sb, 'fte_studies', 'id,code,name,period_label,status,is_demo,created_at', { org_id: org }), readAll(sb, 'fte_units', 'id,study_id,response_status', { org_id: org })]);
     return { studies: studies.sort((a, b) => a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.code < b.code ? -1 : 1), units };
   }
+  // One study of the company, or null. A wrong number in the address is "not found", not an error.
+  const readStudy = async (sb, org, id) => /^[0-9a-f-]{36}$/i.test(id || '') ? must(await sb.from('fte_studies').select('*').eq('org_id', org).eq('id', id).maybeSingle()) : null;
+  // m has the column names of fte_studies. Returns the new version.
+  const saveMethodology = (study, m) => PSH.rpc('fte_save_methodology', { p_study: study.id, p_version: study.version, p_daily: m.daily_hours, p_weekly: m.weekly_days, p_leave: m.annual_leave_days,
+    p_departure: m.departure_minutes, p_holidays: m.public_holidays_days, p_rate: m.productivity_rate });
   const createStudy = (org, s) => PSH.rpc('fte_create_study', { p_org: org, p_name: s.name, p_period: s.period, p_contact_name: s.contactName, p_contact_email: s.contactEmail });
-  return { studiesPage, createStudy };
+  return { studiesPage, readStudy, saveMethodology, createStudy };
 })();

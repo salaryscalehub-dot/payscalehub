@@ -1,25 +1,35 @@
 // Frame of every workforce planning page: sidebar with the study stages, sign-in and access checks.
-// FTEPage.start(render) draws the frame at once, then calls render({ sb, org, view, say }) when the user may open the tool.
+// FTEPage.start(render) draws the frame at once, then calls render({ sb, org, view, say, study }) when the user may open the tool.
+// Every page but the list belongs to one study (?study=...): it is read here, shown in the sidebar and passed to render.
 window.FTEPage = (function () {
   const { sb, rpc, message, el } = PSH;
   // file: null = not built yet, shown but not clickable
-  const STAGES = [['create', 'إنشاء الدراسة'], ['methodology', 'المنهجية'], ['builder', 'إعداد الاستبانة'], ['preview', 'معاينة الاستبانة'], ['units', 'إعداد الرسالة والوحدات التنظيمية'],
-    ['send', 'إرسال الاستبانات'], ['followup', 'متابعة وتدقيق الردود'], ['report', 'التقرير النهائي']].map(([id, title]) => ({ id, title, file: null }));
-  const HOME = '../', current = document.body.dataset.page, asked = new URLSearchParams(location.search).get('org');
-  const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), list = el('a', { class: 'side-item', 'aria-current': current === 'studies' && 'page' }, 'الدراسات');
-  const link = org => './' + (org ? '?org=' + encodeURIComponent(org) : '');
+  const STAGES = [['create', 'إنشاء الدراسة'], ['methodology', 'المنهجية', 'methodology.html'], ['builder', 'إعداد الاستبانة', 'builder.html'], ['preview', 'معاينة الاستبانة', 'preview.html'], ['units', 'إعداد الرسالة والوحدات التنظيمية'],
+    ['send', 'إرسال الاستبانات'], ['followup', 'متابعة وتدقيق الردود'], ['report', 'التقرير النهائي']].map(([id, title, file]) => ({ id, title, file }));
+  const HOME = '../', current = document.body.dataset.page, query = new URLSearchParams(location.search), asked = query.get('org'), studyId = query.get('study'), TAG = { 'مكتملة': 'paid', 'قيد الجمع': 'trial' };
+  const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), stages = el('ol'), card = el('div', { class: 'side-study', hidden: true }), list = el('a', { class: 'side-item', 'aria-current': current === 'studies' && 'page' }, 'الدراسات');
+  const link = (org, file, study) => (file || './') + (org ? '?org=' + encodeURIComponent(org) : '') + (study ? '&study=' + encodeURIComponent(study) : '');
+  // A stage opens only when a study is chosen and its page is built.
+  function drawStages(org, study) {
+    const at = STAGES.findIndex(s => s.id === current);   // the tick means "before this page", not "data complete" (ف24)
+    stages.replaceChildren(...STAGES.map((s, i) => {
+      const inside = [el('b', {}, study && i < at ? '✓' : String(i + 1)), s.title], open = study && s.file;
+      return el('li', {}, open ? el('a', { class: 'side-item', href: link(org, s.file, study.id), 'aria-current': s.id === current && 'page' }, inside)
+        : el('span', { class: 'side-item is-off', title: !study ? 'اختر دراسة أولاً' : s.id === 'create' ? null : 'قيد التجهيز' }, inside));
+    }));
+  }
   const say = (text, kind) => msg.replaceChildren(text ? el('p', { class: 'msg ' + (kind || 'err') }, text) : '');
   function stop(title, text, ...actions) { say(''); view.replaceChildren(el('div', { class: 'card' }, el('h1', {}, title), el('p', {}, text), el('div', { class: 'row' }, actions))); }
   const home = text => el('a', { class: 'btn', href: HOME }, text);
 
   async function start(render) {
-    list.href = link(asked);
+    list.href = link(asked); drawStages();
     document.body.classList.add('fte');
     document.body.append(
       el('aside', { class: 'side' },
         el('a', { class: 'side-head', href: HOME }, el('strong', {}, 'PayScale Hub'), el('span', {}, 'تخطيط القوى العاملة')),
         el('nav', { 'aria-label': 'صفحات الأداة' }, list, el('div', { class: 'side-title' }, 'مراحل الدراسة'),
-          el('ol', {}, STAGES.map((s, i) => el('li', { class: 'side-item is-off', title: 'اختر دراسة أولاً' }, el('b', {}, String(i + 1)), s.title)))),
+          stages), card,
         el('div', { class: 'side-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
       el('main', {}, msg, view));
     try {
@@ -33,8 +43,15 @@ window.FTEPage = (function () {
       const tool = org.tools.find(t => t.code === 'FTE'), state = tool ? tool.state : 'none';
       if (state === 'expired') return stop('تخطيط القوى العاملة مقفل حالياً', 'انتهت المدة، وبياناتك محفوظة. اشترِ الأداة من لوحة الشركة لفتحها من جديد.', home('الانتقال إلى لوحة الشركة'));
       if (state !== 'trial' && state !== 'paid') return stop('الأداة غير مفعّلة', 'تخطيط القوى العاملة غير مفعّل لهذه الشركة.', home('العودة إلى لوحة الشركة'));
-      await render({ sb, org, view, say });
+      let study;
+      if (current !== 'studies') {
+        study = await FTEData.readStudy(sb, org.id, studyId);
+        if (!study) return stop('تعذر فتح الدراسة', 'لم يتم العثور على الدراسة المطلوبة.', el('a', { class: 'btn', href: link(org.id) }, 'العودة إلى الدراسات'));
+        drawStages(org.id, study); card.hidden = false;
+        card.replaceChildren(el('div', { class: 'side-title' }, 'الدراسة الحالية'), el('strong', {}, study.name), el('span', {}, study.period_label), el('bdi', {}, study.code), el('span', { class: 'tag ' + (TAG[study.status] || '') }, study.status));
+      }
+      await render({ sb, org, view, say, study });
     } catch (e) { stop('تعذر تحميل البيانات', message(e), el('button', { onclick: () => location.reload() }, 'إعادة المحاولة')); }
   }
-  return { start, view };
+  return { start, view, link };
 })();

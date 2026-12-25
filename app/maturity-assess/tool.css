@@ -1,0 +1,32 @@
+/* Maturity assessment only. Colours and base elements come from ../shared/app.css. */
+.mat-app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.mat-app main{max-width:none;margin:0;padding:24px 28px 40px}
+.mat-side{background:var(--side);color:var(--side-text);padding:20px 14px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh;overflow:auto}
+.mat-side a{color:inherit;text-decoration:none}
+.mat-brand{display:flex;flex-direction:column;padding:0 10px}.mat-brand strong{font-size:16px}.mat-brand span{font-size:12px;color:var(--side-muted)}
+.mat-side nav{flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:2px;color:inherit}
+.mat-side-label{margin:14px 10px 4px;font-size:12px;color:var(--side-muted)}
+.mat-step{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--radius-s);font-size:13px;color:var(--side-muted)}
+.mat-step b{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid currentColor;display:grid;place-items:center;font-size:11px;line-height:1}
+a.mat-step{color:var(--side-text)}a.mat-step:hover{background:rgb(255 255 255/.07)}
+.mat-step[aria-current]{background:rgb(255 255 255/.13);color:#fff;font-weight:700}
+.mat-foot{margin-top:auto;padding:12px 10px 0;border-top:1px solid rgb(255 255 255/.15);display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--side-muted);overflow-wrap:anywhere}
+.mat-foot strong{color:var(--side-text);font-size:13px}.mat-foot div{display:flex;gap:14px;align-items:center;margin-top:4px}
+.mat-foot a,.mat-foot button.link,.mat-foot button.link:hover{color:var(--side-text);font:600 12px/1.5 var(--font);padding:0;height:auto;min-height:32px;display:inline-flex;align-items:center}
+.mat-side :focus-visible{outline-color:#fff}
+.mat-head{display:flex;margin-bottom:16px;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.mat-kpis{display:grid;margin-bottom:20px;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.mat-kpi{display:flex;flex-direction:column;gap:2px;padding:14px 18px}.mat-kpi span{font-size:12px;color:var(--muted)}.mat-kpi strong{font-size:20px;line-height:1.5}
+.mat-head .lead{margin:0}
+.mat-kpi:last-child strong{font-size:14px;line-height:2.1}
+.mat-demo{display:inline-block;margin-inline-start:8px;font-size:11px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:0 8px;white-space:nowrap}
+.mat-nowrap{white-space:nowrap}.mat-empty{text-align:center;color:var(--muted);padding:32px 16px;margin:0}
+.mat-app td .btn,.mat-app td button{height:32px;padding:0 12px;font-size:12px}
+@media (max-width:900px){
+  .mat-app{display:block}.mat-app main{padding:16px}
+  .mat-side{position:static;height:auto;padding:12px 14px;gap:10px}
+  .mat-side nav{flex-direction:row;overflow-x:auto;padding-bottom:4px}.mat-side-label{display:none}.mat-step{white-space:nowrap}
+  .mat-foot{margin:0;padding-top:8px}.mat-foot span{display:none}.mat-foot div{margin:0}
+  .mat-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.mat-app td{min-width:max-content}.mat-app td:nth-child(-n+3){min-width:150px}
+}
+@media (pointer:coarse){.mat-app td .btn,.mat-app td button{height:44px}.mat-foot a,.mat-foot button.link{min-height:44px}}

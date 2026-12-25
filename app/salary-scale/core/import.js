@@ -16,7 +16,7 @@ const FIELDS = [
   ['salary', 'الراتب الحالي', ['Current Salary', 'Basic Salary', 'Salary', 'الراتب', 'الراتب الأساسي', 'الراتب الحالي']],
   ...MARKET.map(p => [p, p.toUpperCase(), [p]])
 ];
-const REQUIRED = FIELDS.slice(0, 7);
+const REQUIRED = FIELDS.slice(0, 7).filter(f => f[0] !== 'grade');   // most companies have no grades (SAL-021)
 const NATIONALITIES = { saudi: 'Saudi', 'سعودي': 'Saudi', 'سعوديه': 'Saudi', arab: 'Arab', 'عربي': 'Arab', 'عربيه': 'Arab', eastern: 'Eastern', 'شرقي': 'Eastern', 'شرقيه': 'Eastern', western: 'Western', 'غربي': 'Western', 'غربيه': 'Western' };
 
 const digits = s => s.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 1776);
@@ -89,7 +89,7 @@ function check(tables) {
     if (!e.title) why.push('المسمى الوظيفي فارغ');
     if (!e.family) why.push('العائلة الوظيفية فارغة');
     if (!text(get('nationality'))) why.push('الجنسية فارغة'); else if (!e.nationality) why.push('الجنسية غير معروفة: ' + text(get('nationality')));
-    if (!text(get('grade'))) why.push('الدرجة فارغة'); else if (!e.grade) why.push('الدرجة غير مفهومة: ' + text(get('grade')));
+    if (!text(get('grade'))) e.grade = ''; else if (!e.grade) why.push('الدرجة غير مفهومة: ' + text(get('grade')) + '. اكتبها رقماً مثل 7، أو اتركها فارغة');
     if (e.salary === '') why.push('الراتب فارغ'); else if (e.salary === null) why.push('الراتب ليس رقماً واضحاً: ' + text(get('salary'))); else if (e.salary <= 0 || e.salary >= MAX_AMOUNT) why.push('الراتب خارج المدى المقبول: ' + text(get('salary')));
     let last = 0;
     for (const p of MARKET) {
@@ -107,6 +107,8 @@ function review(rows, hasMarket) {
   const notes = [], count = f => { const m = new Map(); rows.forEach(r => m.set(r[f], (m.get(r[f]) || 0) + 1)); return [...m]; };
   const nameless = rows.filter(r => !r.name); nameless.forEach(r => { r.name = r.code; });
   if (nameless.length) notes.push(`اسم الموظف فارغ لدى ${nameless.length} من السجلات المقبولة، وسيظهر كود الموظف مكانه.`);
+  const bare = rows.filter(r => !r.grade).length;
+  if (bare) notes.push((bare === rows.length ? 'الملف بلا درجات وظيفية.' : `الدرجة فارغة لدى ${bare} من السجلات المقبولة.`) + ' لا يؤثر ذلك في المقارنة الداخلية، فهي تعتمد على المستويات الوظيفية. أما المقارنة السوقية فتحتاج الدرجة.');
   const sorted = rows.map(r => r.salary).sort((a, b) => a - b), median = sorted.length ? sorted[sorted.length >> 1] : 0, odd = rows.filter(r => r.salary > median * 10 || r.salary < median / 10);
   if (odd.length) notes.push(`رواتب بعيدة جداً عن بقية الموظفين، تحقق منها: ${odd.slice(0, 5).map(r => `${r.code} (${r.salary.toLocaleString('en-US')})`).join('، ')}${odd.length > 5 ? '، وغيرها' : ''}.`);
   if (hasMarket) {
@@ -115,14 +117,14 @@ function review(rows, hasMarket) {
     if (mixed) notes.push('توجد قيم سوق مختلفة لموظفين لهم الدرجة والجنسية نفسها. عند الحفظ من صفحة المراجعة تُعتمد قيم أول موظف منهم للجميع.');
   }
   const byNumber = (a, b) => Number(a[0].slice(1)) - Number(b[0].slice(1));
-  return { notes, families: count('family').sort((a, b) => b[1] - a[1]), nationalities: count('nationality').sort((a, b) => b[1] - a[1]), grades: count('grade').sort(byNumber) };
+  return { notes, families: count('family').sort((a, b) => b[1] - a[1]), nationalities: count('nationality').sort((a, b) => b[1] - a[1]), grades: count('grade').filter(g => g[0]).sort(byNumber) };
 }
 
 // The rows to store, in the shape of the Google sheet. Market values come from the file; when the file has none they are kept from the
 // study by grade and nationality, exactly as a save on the review page does. Demo values are never kept.
 function toValues(result, current, isDemo) {
   const rows = result.accepted;
-  if (!result.hasMarket && !isDemo) return server.prepareEmployeeSave(current, { rows: rows.map(r => ({ employeeId: r.code, employeeName: r.name, jobTitle: r.title, jobFamily: r.family, nationality: r.nationality, grade: r.grade, currentSalary: r.salary })) }).values;
+  if (!result.hasMarket && !isDemo) return server.prepareSave(current, { rows: rows.map(r => ({ employeeId: r.code, employeeName: r.name, jobTitle: r.title, jobFamily: r.family, nationality: r.nationality, grade: r.grade, currentSalary: r.salary })) }).values;
   return [server.HEADERS.slice()].concat(rows.map(r => {
     const v = [r.code, r.name, r.title, r.nationality, r.family, r.grade, r.salary, r.p10, r.p25, r.p50, r.p75, r.p90], cells = { 'Employee ID': v[0], 'Employee Name': v[1], 'Job Title': v[2], Nationality: v[3], 'Job Family': v[4], Grade: v[5], 'Current Salary': v[6], P10: v[7], P25: v[8], P50: v[9], P75: v[10], P90: v[11] };
     cells['Current Positioning'] = server.calculateCurrentPositioning(cells); return server.HEADERS.map(h => cells[h]);

@@ -39,8 +39,14 @@ const TABLES = {
   results: ['per_results', 'النتائج النهائية', each(r => ({ 'معرّف الدراسة': r.study_id, 'الرقم الوظيفي للموظف': r.employee_number, 'اسم الموظف': r.employee_name, 'الإدارة': r.department, 'نتيجة الأهداف': blank(r.goals), 'نتيجة السلوكية': blank(r.behavioral), 'نتيجة القيادية': blank(r.leadership), 'نتيجة الفنية': blank(r.technical),
     'النتيجة النهائية': blank(r.final_score), 'المستوى الوصفي': '', 'حالة اكتمال التقييم': r.completion, 'ملاحظة النتيجة': r.note, 'وقت إصدار التقرير': time(r.issued_at) }))],
   responses: ['per_responses', 'متابعة التقييم', each(r => ({ 'معرّف الدراسة': r.study_id, 'الرقم الوظيفي للموظف': r.employee_number, 'اسم الموظف': r.employee_name, 'الإدارة': r.department, 'حالة رد الموظف': r.response, 'سبب الاعتراض': r.reason, 'وقت الرد': time(r.responded_at), 'حالة معالجة الاعتراض': r.objection_status,
-    'شرح المعالجة الداخلي': r.internal_note, 'الرسالة المرسلة للموظف': r.employee_message, 'تاريخ آخر تحديث للمعالجة': time(r.handled_at), 'حالة إرسال النتيجة': r.message_status, 'تاريخ إرسال النتيجة': time(r.message_sent_at) }))]
+    'شرح المعالجة الداخلي': r.internal_note, 'الرسالة المرسلة للموظف': r.employee_message, 'تاريخ آخر تحديث للمعالجة': time(r.handled_at), 'حالة إرسال النتيجة': r.message_status, 'تاريخ إرسال النتيجة': time(r.message_sent_at), seen: r.handled_at }))]
 };
+
+// Suggested competencies: one list per company, shared by its studies.
+function proposalRows(rows) {
+  const of = kind => rows.filter(r => r.kind === kind).map(r => ({ 'معرّف الجدارة': r.id, 'الترتيب': r.sort_order, 'اسم الجدارة': r.name, 'وصف الجدارة': r.description, 'فعال': true }));
+  return { 'مقترحات الجدارات السلوكية': of('سلوكية'), 'مقترحات الجدارات القيادية': of('قيادية') };
+}
 
 const studies = async (sb, orgId) => must(await sb.from('per_studies').select('*').eq('org_id', orgId).order('created_at').order('id').limit(1000));
 
@@ -58,9 +64,12 @@ async function readAll(sb, table, studyId) {
 // study: a row from studies(); parts: names from TABLES, only what the screen needs. Returns the db for core/server.js.
 async function load(sb, study, parts) {
   const db = { 'الدراسات': [studyRow(study)], 'إعدادات الدراسات': [settingsRow(study)] };
-  await Promise.all(parts.map(async part => { const [table, sheet, map] = TABLES[part]; db[sheet] = map(await readAll(sb, table, study.id)); }));
+  await Promise.all(parts.map(async part => {
+    if (part === 'proposals') return Object.assign(db, proposalRows(must(await sb.from('per_proposals').select('*').eq('org_id', study.org_id).order('kind').order('sort_order').limit(1000))));
+    const [table, sheet, map] = TABLES[part]; db[sheet] = map(await readAll(sb, table, study.id));
+  }));
   return db;
 }
 
-return { studies, load, PARTS: Object.keys(TABLES) };
+return { studies, load, employeeRows, PARTS: Object.keys(TABLES).concat('proposals') };
 });
