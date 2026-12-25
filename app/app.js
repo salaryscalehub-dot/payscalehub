@@ -1,0 +1,121 @@
+(function () {
+  const { sb, rpc, message, el, date, money } = PSH;
+  const $ = id => document.getElementById(id);
+  const TOOL_URL = {};                       // filled when a tool goes live, e.g. SALARY_SCALE: 'salary-scale/'
+  const here = location.origin + location.pathname;
+  let recovering = /type=recovery/.test(location.hash);
+  const linkError = new URLSearchParams(location.hash.slice(1)).get('error_description');
+
+  function say(text, ok) { $('msg').replaceChildren(text ? el('p', { class: 'msg ' + (ok ? 'ok' : 'err') }, text) : ''); }
+  function show(narrow, ...nodes) { $('loading').hidden = true; $('main').className = narrow ? 'narrow' : ''; $('view').replaceChildren(...nodes); }
+  function field(label, attrs, hint) {
+    const id = 'f_' + attrs.name;
+    return [el('label', { for: id }, label), el('input', { id, required: true, ...attrs }), hint && el('p', { class: 'hint' }, hint)];
+  }
+  // One submit path for every form: disables the button, shows errors, never submits twice.
+  function form(title, lead, fields, button, onSubmit, ...after) {
+    const btn = el('button', { class: 'full', type: 'submit' }, button);
+    const f = el('form', { class: 'card', onsubmit: async ev => {
+      ev.preventDefault(); say(''); btn.disabled = true;
+      try { await onSubmit(Object.fromEntries(new FormData(f))); } catch (e) { say(message(e)); } finally { btn.disabled = false; }
+    } }, el('h1', {}, title), lead && el('p', { class: 'lead' }, lead), fields, btn, after);
+    return f;
+  }
+  const swap = (text, fn) => el('button', { type: 'button', class: 'link', onclick: () => { say(''); fn(); } }, text);
+  const must = ({ data, error }) => { if (error) throw error; return data; };
+  const PW = { name: 'password', type: 'password', autocomplete: 'new-password', minlength: 10 };
+
+  function login() {
+    show(true, form('تسجيل الدخول', null, [
+      field('البريد الإلكتروني', { name: 'email', type: 'email', autocomplete: 'email' }),
+      field('كلمة المرور', { name: 'password', type: 'password', autocomplete: 'current-password' })
+    ], 'دخول', async v => { must(await sb.auth.signInWithPassword(v)); await route(); },
+    el('div', { class: 'row' }, swap('إنشاء حساب جديد', signup), swap('نسيت كلمة المرور', forgot))));
+  }
+  function signup() {
+    show(true, form('ابدأ تجربتك المجانية', '14 يوماً، دون دفع مسبق.', [
+      field('البريد الإلكتروني للعمل', { name: 'email', type: 'email', autocomplete: 'email' }),
+      field('كلمة المرور', PW, '10 أحرف على الأقل، وفيها حروف وأرقام.')
+    ], 'إنشاء الحساب', async v => {
+      const d = must(await sb.auth.signUp({ ...v, options: { emailRedirectTo: here } }));
+      if (d.session) return route();
+      show(true, el('div', { class: 'card' }, el('h1', {}, 'تحقق من بريدك'),
+        el('p', {}, 'أرسلنا رابط التأكيد إلى ', el('bdi', {}, v.email), '. افتح الرابط لإكمال التسجيل.'),
+        el('p', { class: 'hint' }, 'إن كان لديك حساب بهذا البريد، فلن تصلك رسالة جديدة. سجّل الدخول مباشرة.'),
+        el('div', { class: 'row' }, swap('العودة إلى تسجيل الدخول', login))));
+    }, el('div', { class: 'row' }, swap('لدي حساب بالفعل', login))));
+  }
+  function forgot() {
+    show(true, form('استعادة كلمة المرور', 'أدخل بريدك وسنرسل لك رابطاً لاختيار كلمة مرور جديدة.', [
+      field('البريد الإلكتروني', { name: 'email', type: 'email', autocomplete: 'email' })
+    ], 'إرسال الرابط', async v => {
+      must(await sb.auth.resetPasswordForEmail(v.email, { redirectTo: here }));
+      login(); say('إن كان البريد مسجلاً لدينا، فسيصلك رابط الاستعادة خلال دقائق.', true);
+    }, el('div', { class: 'row' }, swap('العودة إلى تسجيل الدخول', login))));
+  }
+  function newPassword() {
+    show(true, form('كلمة مرور جديدة', null, [field('كلمة المرور الجديدة', PW, '10 أحرف على الأقل، وفيها حروف وأرقام.')], 'حفظ',
+      async v => { must(await sb.auth.updateUser(v)); recovering = false; await route(); say('تم تغيير كلمة المرور.', true); }));
+  }
+  function company() {
+    show(true, form('بيانات الشركة', 'خطوة أخيرة، ثم تبدأ تجربتك لمدة 14 يوماً.', [
+      field('اسم الشركة', { name: 'name', minlength: 2, maxlength: 120, autocomplete: 'organization' }),
+      field('القطاع (اختياري)', { name: 'sector', maxlength: 80, required: false })
+    ], 'ابدأ التجربة', async v => { await rpc('create_org_with_trial', { p_name: v.name, p_sector: v.sector || null }); await route(); }));
+  }
+
+  const STATE = {
+    trial: t => ['trial', 'تجربة مجانية: ' + (t.days_left === 1 ? 'اليوم الأخير' : t.days_left === 2 ? 'باقي يومان' : t.days_left <= 10 ? 'باقي ' + t.days_left + ' أيام' : 'باقي ' + t.days_left + ' يوماً')],
+    paid: t => ['paid', t.ends_at ? 'مشترك حتى ' + date(t.ends_at) : 'مشترك'],
+    expired: () => ['expired', 'انتهت المدة'],
+    none: t => ['', t.available ? 'غير مفعّلة' : 'قريباً']
+  };
+  function toolCard(org, t) {
+    const [cls, text] = STATE[t.state](t), open = t.state === 'trial' || t.state === 'paid';
+    return el('article', { class: 'card tool', 'data-tool': t.code },
+      el('span', { class: 'tag ' + cls }, text), el('h2', {}, t.name), t.description && el('p', {}, t.description),
+      t.state === 'expired' && el('p', {}, 'الأداة مقفلة حالياً، وبياناتك محفوظة. اشترِ الأداة لفتحها من جديد.'),
+      el('div', { class: 'foot' },
+        open && (TOOL_URL[t.code] ? el('a', { class: 'btn', href: TOOL_URL[t.code] + '?org=' + org.id }, 'فتح الأداة') : el('span', { class: 'hint' }, 'الأداة قيد التجهيز وستُفتح هنا.')),
+        t.available && t.state !== 'paid' && (t.pending_request ? el('span', { class: 'hint' }, 'طلب الشراء قيد المراجعة.')
+          : org.role === 'owner' && el('button', { class: open ? 'alt' : '', onclick: () => buy(org, t) }, 'شراء: ' + money(t.price)))));
+  }
+  function dashboard(ws) {
+    show(false, ...ws.orgs.map(o => el('section', {}, el('h1', {}, o.name), el('p', { class: 'lead' }, 'أدوات شركتك وحالة اشتراكها.'),
+      el('div', { class: 'grid' }, o.tools.map(t => toolCard(o, t))))));
+  }
+  function buy(org, t) {
+    const err = el('div', { role: 'alert' }), btn = el('button', { type: 'submit' }, 'إرسال الطلب');
+    const f = el('form', { onsubmit: async ev => {
+      ev.preventDefault(); btn.disabled = true; err.replaceChildren();
+      const v = Object.fromEntries(new FormData(f));
+      try {
+        await rpc('request_purchase', { p_org: org.id, p_tool: t.code, p_reference: v.reference || null, p_note: v.note || null });
+        $('buy').close(); await route(); say('وصل طلبك. نراجعه ونفعّل الأداة بعد تأكيد الحوالة.', true);
+      } catch (e) { err.replaceChildren(el('p', { class: 'msg err' }, message(e))); btn.disabled = false; }
+    } }, el('h2', { id: 'buyTitle' }, 'شراء ' + t.name), el('p', {}, 'المبلغ: ' + money(t.price) + ' بحوالة بنكية. تُفعّل الأداة بعد تأكيد الحوالة.'), err,
+      field('رقم مرجع الحوالة (اختياري)', { name: 'reference', maxlength: 100, required: false }),
+      field('ملاحظة (اختياري)', { name: 'note', maxlength: 500, required: false }),
+      el('div', { class: 'row' }, btn, el('button', { type: 'button', class: 'alt', onclick: () => $('buy').close() }, 'إلغاء')));
+    $('buy').replaceChildren(f); $('buy').showModal();
+  }
+
+  async function route() {
+    const { data: { session } } = await sb.auth.getSession();
+    $('nav').hidden = !session;
+    if (!session) return login();
+    $('who').textContent = session.user.email;
+    if (recovering) return newPassword();
+    try {
+      const ws = await rpc('my_workspace');
+      $('adminLink').hidden = !ws.is_admin;
+      if (ws.orgs.length) dashboard(ws);
+      else if (ws.is_admin) location.replace('admin.html');
+      else if (ws.trial_used) show(true, el('div', { class: 'card' }, el('h1', {}, 'لا توجد شركة مرتبطة بحسابك'), el('p', {}, 'تواصل معنا لإعادة ربط الحساب.')));
+      else company();
+    } catch (e) { show(true, el('div', { class: 'card' }, el('p', {}, message(e)), el('button', { onclick: route }, 'إعادة المحاولة'))); }
+  }
+  $('logout').addEventListener('click', async () => { await sb.auth.signOut(); say(''); route(); });
+  sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY' && !recovering) { recovering = true; setTimeout(route, 0); } });
+  route().then(() => { if (linkError) say(message(linkError)); });
+})();
