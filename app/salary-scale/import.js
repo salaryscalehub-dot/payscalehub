@@ -1,6 +1,8 @@
 // Upload of the employee file, opened from step 3. The file is read and checked in the browser; nothing is stored before the user approves the result.
 (function () {
   const { el, busy, message } = PSH, core = SSCore.importer, MB = 10;
+  // "5 موظفين" but "15 موظفاً" and "100 موظف"
+  const people = n => { const r = n % 100; return n === 1 ? 'موظف واحد' : n === 2 ? 'موظفين اثنين' : num(n) + (r > 2 && r < 11 ? ' موظفين' : r > 10 ? ' موظفاً' : ' موظف'); };
   const num = v => Number(v).toLocaleString('en-US'), panel = (title, ...rest) => el('div', { class: 'panel' }, el('h2', {}, title), rest);
   let sb, org, loaded = null, reading = false;
 
@@ -33,8 +35,8 @@
     if (reading) return; reading = true; say(''); result.replaceChildren();
     try {
       const checked = await busy('جارٍ قراءة الملف وفحصه', async () => core.check(await tablesOf(file)));
-      if (checked.problem) say(checked.problem, 'err', checked.missing.length ? el('ul', { class: 'columns' }, checked.missing.map(t => el('li', {}, t))) : ''); else draw(file.name, checked);
-    } catch (e) { say(message(e)); } finally { reading = false; }
+      if (checked.problem) say(checked.problem, 'err', el('span', { class: 'file-name' }, ' الملف: ', el('bdi', {}, file.name)), checked.missing.length ? el('ul', { class: 'columns' }, checked.missing.map(t => el('li', {}, t))) : ''); else draw(file.name, checked);
+    } catch (e) { say(message(e), 'err', el('span', { class: 'file-name' }, ' الملف: ', el('bdi', {}, file.name))); } finally { reading = false; }
     (feedback.firstChild && feedback.textContent ? feedback : result).scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
@@ -47,16 +49,16 @@
     const group = (title, list) => [el('dt', {}, title), el('dd', {}, list.slice(0, 30).flatMap(([k, n], i) => [i ? '، ' : '', el('bdi', {}, k), ` (${num(n)})`]), list.length > 30 ? '، وغيرها' : '')];
 
     result.replaceChildren(panel('نتيجة فحص الملف', el('p', { class: 'import-text' }, 'الملف: ', el('bdi', {}, name)),
-      el('div', { class: 'counts' }, count('سجل في الملف', r.total), count('سجل مقبول', ok, 'ok'), count('سجل مرفوض', bad, bad ? 'bad' : ''), count(demo ? 'موظف تجريبي سيُحذف' : 'موظف محفوظ حالياً', now)),
+      el('div', { class: 'counts' }, count('السجلات في الملف', r.total), count('السجلات المقبولة', ok, 'ok'), count('السجلات المرفوضة', bad, bad ? 'bad' : ''), count(demo ? 'الموظفون التجريبيون، وسيُحذفون' : 'الموظفون المحفوظون حالياً', now)),
       notes.length ? el('ul', { class: 'import-notes' }, notes.map(t => el('li', {}, t))) : null,
       ok ? el('dl', { class: 'groups' }, group('العائلات الوظيفية', r.families), group('الجنسيات', r.nationalities), r.grades.length ? group('الدرجات', r.grades) : null) : null));
     if (bad) result.append(panel('السجلات المرفوضة', el('p', { class: 'import-text' }, 'صحّح هذه الصفوف في ملفك ثم ارفعه من جديد.' + (bad > 200 ? ` نعرض أول 200 من ${num(bad)}.` : '')), el('div', { class: 'rejected-wrap' }, el('table', { class: 'rejected-table' }, el('thead', {}, el('tr', {}, ['رقم الصف', 'كود الموظف', 'اسم الموظف', 'سبب الرفض'].map(t => el('th', { scope: 'col' }, t)))),
       el('tbody', {}, r.rejected.slice(0, 200).map(x => el('tr', {}, el('td', {}, String(x.line)), el('td', {}, el('bdi', {}, x.code || '-')), el('td', {}, el('bdi', {}, x.name || '-')), el('td', {}, x.why.join('، ')))))))));
     if (!ok) return say('لا يوجد في الملف أي سجل مقبول، فلا يمكن اعتماده.');
 
-    const effect = demo ? `ستُحذف البيانات التجريبية (${num(now)} موظفاً والقطاعات المرجعية وإعدادات السلم)، ويحل محلها ${num(ok)} موظفاً من الملف.`
+    const effect = demo ? `ستُحذف البيانات التجريبية (${people(now)} والقطاعات المرجعية وإعدادات السلم)، وتحل محلها بيانات ${people(ok)} من الملف.`
       : `سيحل الملف محل بيانات الموظفين الحالية: إضافة ${num(diff.added)}، وتغيير ${num(diff.changed)}، وحذف ${num(diff.removed)} غير موجودين بين السجلات المقبولة. ويُسجل ذلك في سجل التغييرات.`;
-    const agree = el('input', { type: 'checkbox', id: 'agree', onchange: () => { approve.disabled = !agree.checked; } }), approve = el('button', { type: 'button', id: 'approve', disabled: true, onclick: () => store(values, approve) }, `اعتماد ${num(ok)} موظفاً`);
+    const agree = el('input', { type: 'checkbox', id: 'agree', onchange: () => { approve.disabled = !agree.checked; } }), approve = el('button', { type: 'button', id: 'approve', disabled: true, onclick: () => store(values, approve) }, `اعتماد ${people(ok)}`);
     result.append(el('div', { class: 'panel approve' }, el('h2', {}, 'اعتماد الملف'), el('p', { class: 'import-text' }, effect), el('label', {}, agree, el('span', {}, (bad ? `أوافق على اعتماد السجلات المقبولة فقط وترك ${num(bad)} مرفوضة، ` : 'أوافق على اعتماد الملف، ') + 'وأعلم أن البيانات المستبدلة لا يمكن استرجاعها من هذه الصفحة.')), approve));
   }
   async function store(values, button) {
@@ -64,7 +66,7 @@
     try {
       await busy('جارٍ حفظ بيانات الموظفين', () => SSData.importEmployees(sb, loaded.study, values));
       result.replaceChildren(); drop.closest('.panel').hidden = true; const q = '?org=' + encodeURIComponent(org.id);
-      say(`تم حفظ ${num(values.length - 1)} موظفاً بنجاح.`, 'ok'); feedback.append(el('div', { class: 'import-actions' }, el('a', { class: 'btn', href: 'levels.html' + q }, 'تحديد المستويات الوظيفية'), el('a', { class: 'btn alt', href: 'review.html' + q }, 'مراجعة البيانات')));
+      say(`تم حفظ بيانات ${people(values.length - 1)} بنجاح.`, 'ok'); feedback.append(el('div', { class: 'import-actions' }, el('a', { class: 'btn', href: 'levels.html' + q }, 'تحديد المستويات الوظيفية'), el('a', { class: 'btn alt', href: 'review.html' + q }, 'مراجعة البيانات')));
       back.hidden = true;
     } catch (e) { say('تعذر حفظ الملف: ' + message(e)); button.disabled = false; }
     feedback.scrollIntoView({ block: 'start', behavior: 'smooth' });
