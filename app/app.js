@@ -124,7 +124,8 @@
     try { await navigator.clipboard.writeText(text); b.textContent = 'تم النسخ'; } catch { b.textContent = 'تعذر النسخ'; } setTimeout(() => { b.textContent = 'نسخ'; }, 1500); } }, 'نسخ'); return b; };
   const bankBox = b => b ? el('div', { class: 'bank' }, el('h3', {}, 'حوّل المبلغ إلى هذا الحساب'), [['اسم المستفيد', b.beneficiary], ['البنك', b.bank], ['رقم الآيبان', b.iban, true], ['رقم الحساب', b.account_number, true]].filter(x => x[1])
     .map(([k, v, ltr]) => el('div', { class: 'line' }, el('div', {}, el('span', {}, k), el('b', {}, ltr ? el('bdi', {}, k === 'رقم الآيبان' ? v.replace(/(.{4})(?=.)/g, '$1 ') : v) : v)), copyButton(v, k)))) : el('p', { class: 'msg info' }, 'سنتواصل معك ببيانات التحويل.');
-  const count = n => n === 1 ? 'أداة واحدة' : n === 2 ? 'أداتين' : n + (n <= 10 ? ' أدوات' : ' أداة');
+  const FEW = ['', 'واحدة', 'اثنتين', 'ثلاث', 'أربع', 'خمس', 'ست', 'سبع', 'ثماني', 'تسع', 'عشر'];
+  const offerText = ({ buy, free }) => { const n = buy + free; return 'العرض: اختر ' + (n === 2 ? 'أداتين' : n <= 10 ? FEW[n] + ' أدوات' : n + ' أداة') + ' وادفع ثمن ' + FEW[buy] + '. المجانية هي الأقل سعراً.'; };
   const closeBuy = text => el('button', { type: 'button', class: 'alt', onclick: () => $('buy').close() }, text);
   const openBuy = async (org, draw) => { say(''); try { const info = await busy('جارٍ التحميل', () => rpc('web_purchase_info', { p_org: org.id })); $('buy').replaceChildren(draw(info)); $('buy').showModal(); } catch (e) { say(message(e)); } };
   // Requests already sent: the customer may come back for the bank details.
@@ -152,7 +153,7 @@
         $('buy').close(); await route(); say(info.bank ? 'وصل طلبك. نراجعه ونفعّل الأدوات بعد تأكيد الحوالة.' : 'وصل طلبك. سنتواصل معك ببيانات التحويل.', true);
       } catch (e) { const text = message(e); lock(false); await price(); err.replaceChildren(el('p', { class: 'msg err' }, text)); }
     } }, el('h2', { id: 'buyTitle' }, 'طلب شراء'), el('p', { class: 'lead' }, 'اختر الأدوات التي تريدها في طلب واحد. الاشتراك لسنة واحدة، بحوالة بنكية.'),
-      info.offer && el('p', { class: 'msg ok' }, 'العرض: عند شراء ' + count(info.offer.buy) + ' تحصل على ' + count(info.offer.free) + ' مجاناً، وهي الأقل سعراً.'), err,
+      info.offer && el('p', { class: 'msg ok' }, offerText(info.offer)), err,
       el('div', { class: 'pick', role: 'group', 'aria-label': 'الأدوات' }, info.tools.map((x, i) => el('label', {}, boxes[i], el('span', {}, el('b', {}, x.name), x.until && el('span', { class: 'hint' }, 'تجديد: تبدأ السنة الجديدة في ' + date(x.until))), el('span', {}, money(x.price))))),
       sum, bankBox(info.bank), field('رقم مرجع الحوالة (اختياري)', { name: 'reference', maxlength: 100, required: false }), field('ملاحظة (اختياري)', { name: 'note', maxlength: 500, required: false }), el('div', { class: 'row' }, btn, closeBuy('إلغاء')));
     price(); return f;
