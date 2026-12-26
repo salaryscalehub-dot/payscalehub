@@ -8,7 +8,7 @@ MATPage.startStudy(async ({ view, study, answers, library, to }) => {
     const r = calc.axisResult(axis.key, answers), list = calc.axisRecommendations(axis.key, answers, library.recommendations);
     body.replaceChildren(
       el('div', { class: 'mat-axis' },
-        el('div', { class: 'card mat-overall' }, el('h2', {}, 'النتيجة العامة لمحور ' + axis.name), el('p', { class: 'mat-score' }, el('strong', {}, r.score.toFixed(2)), ' من 5'), level(r.score), bar(r.score, r.percent), el('p', { class: 'hint' }, 'معدل المحور ' + r.percent + '%')),
+        el('div', { class: 'card mat-overall' }, el('h2', {}, 'النتيجة العامة لمحور ' + axis.name), el('p', { class: 'mat-score' }, el('strong', {}, r.score.toFixed(2)), ' من 5'), level(r.score), bar(r.score, r.percent), el('p', { class: 'hint' }, 'معدل المحور ', el('bdi', {}, r.percent + '%'))),
         el('div', { class: 'card' }, el('h2', {}, 'أداء المعايير'), el('div', { class: 'mat-rows' }, calc.criteriaLevels(axis.key, answers).map(c => el('div', { class: 'mat-row wide' }, el('span', {}, el('b', {}, c.criterionId), ' ' + c.criterionName), bar(c.level), el('strong', {}, c.level.toFixed(2)), level(c.level)))))),
       el('section', {}, el('h2', {}, 'التوصيات المقترحة لتحسين الأداء'), el('div', { class: 'card scroll' }, list.length ? el('table', { class: 'mat-recs' },
         el('thead', {}, el('tr', {}, ['رقم المعيار', 'المعيار', 'المستوى', 'التوصية'].map(t => el('th', { scope: 'col' }, t)))),

@@ -24,7 +24,11 @@ window.MATPage = (function () {
     return el(href ? 'a' : 'span', { class: 'mat-step' + (done.has(id) ? ' is-done' : ''), href: href || null, 'aria-current': id === current && 'page' }, el('b', { 'aria-hidden': 'true' }, done.has(id) ? '✓' : mark), title, done.has(id) && el('span', { class: 'mat-sr' }, '(مكتملة)'));
   };
   function drawSteps(org) {
-    steps.replaceChildren(step('studies', 'لوحة الدراسات', '▦', org), el('p', { class: 'mat-side-label' }, 'خطوات الدراسة'), ...PAGES.map((p, i) => step(p.id, p.title, String(i + 1), org)));
+    steps.replaceChildren(step('studies', 'لوحة الدراسات', '▦', org), el('p', { class: 'mat-side-label' }, 'خطوات الدراسة'), ...PAGES.map((p, i) => step(p.id, p.title, String(i + 1), org)),
+      study ? '' : el('p', { class: 'mat-side-label is-hint' }, current === 'setup' ? 'تُفتح المراحل بعد حفظ الإعدادات.' : 'افتح دراسة لتظهر مراحلها.'));
+    // on a phone the steps are one scrolling line: bring the current one into view
+    const now = steps.querySelector('[aria-current]');
+    if (now && steps.scrollWidth > steps.clientWidth) { const a = now.getBoundingClientRect(), b = steps.getBoundingClientRect(); steps.scrollLeft += (a.left + a.right - b.left - b.right) / 2; }
   }
   function say(text, kind) { msg.replaceChildren(text ? el('p', { class: 'msg ' + (kind || 'err') }, text) : ''); }
   function stop(title, text, ...actions) { say(''); view.replaceChildren(el('div', { class: 'card' }, el('h1', {}, title), el('p', {}, text), el('div', { class: 'row' }, actions))); }
@@ -82,8 +86,16 @@ window.MATPage = (function () {
       await render({ ...ctx, ...loaded, library, canEdit: ctx.canEdit && !locked, lockBar: locked && lockBar(ctx), to: (id, more) => url(id, org.id, study, more) });
     });
   }
+  // Question in a dialog. choices: [[answer, text], ...], the first is the main one. Escape gives ''.
+  const ask = (title, text, choices) => new Promise(done => {
+    const end = answer => { box.close(); box.remove(); done(answer); };
+    const box = el('dialog', { 'aria-label': title }, el('h2', {}, title), el('p', {}, text), el('div', { class: 'row' }, choices.map(([answer, t], i) => el('button', { type: 'button', class: i ? 'alt' : null, onclick: () => end(answer) }, t))));
+    box.addEventListener('cancel', ev => { ev.preventDefault(); end(''); });
+    document.body.append(box); box.showModal();
+  });
   function lockBar({ sb, canEdit }) {
     const note = el('div', { role: 'alert' }), button = canEdit && el('button', { class: 'alt', onclick: async () => {
+      if (!await ask('إعادة فتح الدراسة', 'تعود الدراسة إلى حالة "قيد التقييم" وتبقى إجاباتها. أنهِ التقييم من جديد بعد التعديل.', [['open', 'إعادة الفتح'], ['', 'إلغاء']])) return;
       button.disabled = true;
       try { await PSH.busy('جارٍ إعادة فتح الدراسة', () => MATData.reopenStudy(sb, study)); location.reload(); }
       catch (e) { button.disabled = false; note.replaceChildren(el('p', { class: 'msg err' }, 'تعذرت إعادة فتح الدراسة. ' + message(e))); }
@@ -94,5 +106,5 @@ window.MATPage = (function () {
   const head = (title, text, study, ...side) => el('div', { class: 'mat-head' }, el('div', {}, el('h1', {}, title), el('p', { class: 'lead' }, text), el('p', { class: 'mat-study' }, study.study_name + ' · ' + scope(study))), side);
   // Previous and next buttons at the end of a page.
   const pager = (...buttons) => el('div', { class: 'mat-pager' }, buttons);
-  return Object.assign(page, { start, startStudy, url, view, scope, markSteps, head, pager, studyId: study });
+  return Object.assign(page, { start, startStudy, url, view, scope, markSteps, head, pager, ask, studyId: study });
 })();

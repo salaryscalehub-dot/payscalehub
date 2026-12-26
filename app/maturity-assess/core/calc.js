@@ -156,7 +156,7 @@ function buildInitiatives(answers, recommendations, initiatives) {
   return Object.values(grouped).map(g => ({ ...g, priority: getPriorityFromLevel(g.minLevel) }));
 }
 
-const flatten = list => list.flatMap(i => i.recommendations.map(r => ({ initiativeId: i.initiativeId, axis: i.axis, initiativeName: i.initiativeName, ...r })));
+const flatten = list => list.flatMap(i => i.recommendations.map(r => ({ axis: i.axis, initiativeName: i.initiativeName, ...r })));
 
 // 3 linked recommendations or more make a main initiative; fewer become supporting recommendations.
 function split(all) {
@@ -174,18 +174,22 @@ function initiativesView(all, axis, sort) {
   return { mainInitiatives, supportingRecommendations, totals: { total: mainInitiatives.length, high: count('عالية'), medium: count('متوسطة'), low: count('منخفضة') } };
 }
 
+// Number of a main initiative by its place in the list: the same on the initiatives page, in the report and in the export.
+const number = i => String(i + 1).padStart(2, '0');
+
 // Rows of the two export sheets, in the order given: the result of split() or initiativesView().
+// Supporting recommendations have no number, because their initiative is not in the list.
 function exportRows({ mainInitiatives, supportingRecommendations }) {
   const initiatives = [['رقم المبادرة', 'المحور', 'اسم المبادرة', 'الأولوية', 'عدد التوصيات'],
-    ...mainInitiatives.map(i => [i.initiativeId, i.axis, i.initiativeName, i.priority.text, i.recommendations.length])];
+    ...mainInitiatives.map((i, n) => [number(n), i.axis, i.initiativeName, i.priority.text, i.recommendations.length])];
   if (initiatives.length === 1) initiatives.push(['', '', 'لا توجد مبادرات رئيسية بناءً على نتائج التقييم الحالية.', '', '']);
   const recommendations = [['نوع التوصية', 'رقم المبادرة', 'اسم المبادرة', 'المحور', 'رقم المحور الفرعي', 'المحور الفرعي', 'المستوى', 'التوصية'],
-    ...mainInitiatives.flatMap(i => i.recommendations.map(r => ['ضمن مبادرة رئيسية', i.initiativeId, i.initiativeName, i.axis, r.criterionId, r.criterionName, r.level, r.recommendation])),
-    ...supportingRecommendations.map(r => ['توصية داعمة للتحسين المستمر', r.initiativeId, r.initiativeName, r.axis, r.criterionId, r.criterionName, r.level, r.recommendation])];
+    ...mainInitiatives.flatMap((i, n) => i.recommendations.map(r => ['ضمن مبادرة رئيسية', number(n), i.initiativeName, i.axis, r.criterionId, r.criterionName, r.level, r.recommendation])),
+    ...supportingRecommendations.map(r => ['توصية داعمة للتحسين المستمر', '', r.initiativeName, r.axis, r.criterionId, r.criterionName, r.level, r.recommendation])];
   if (recommendations.length === 1) recommendations.push(['', '', '', '', '', '', '', 'لا توجد توصيات ناتجة بناءً على نتائج التقييم الحالية.']);
   return { initiatives, recommendations };
 }
 
 return { average, getMaturityLevel, normalizeCriterionId, getMaturityColorClass, getPriorityFromLevel, getOverallDescription,
-  criteriaLevels, missingCriteria, axisResult, results, axisRecommendations, buildInitiatives, split, initiativesView, exportRows };
+  criteriaLevels, missingCriteria, axisResult, results, axisRecommendations, buildInitiatives, split, initiativesView, number, exportRows };
 });

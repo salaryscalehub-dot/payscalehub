@@ -21,8 +21,9 @@ window.MATCharts = (function () {
       items.map((x, i) => { const [a, b] = at(i, x.score); return svg('circle', { cx: a, cy: b, r: 4, class: 'dot' }); }),
       items.map((x, i) => { const [a, b] = at(i, 5), side = Math.abs(a - C[0]) > 10; const t = svg('text', { x: side ? a + Math.sign(a - C[0]) * 42 : a, y: side ? b + 4 : b + (b < C[1] ? -12 : 22), 'text-anchor': 'middle' }); t.textContent = x.name; return t; }));
   }
+  // Fills from the right, like the bars.
   function gauge(percent) {
-    const d = 'M25 105 A85 85 0 0 1 195 105';
+    const d = 'M195 105 A85 85 0 0 0 25 105';
     return svg('svg', { viewBox: '0 0 220 115', class: 'mat-gauge', 'aria-hidden': 'true' }, svg('path', { d, class: 'back' }), svg('path', { d, class: 'value', pathLength: 100, 'stroke-dasharray': `${percent} 200` }));
   }
   return { level, bar, priority, radar, gauge };

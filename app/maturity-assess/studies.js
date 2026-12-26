@@ -17,7 +17,7 @@
     const studies = await MATData.listStudies(sb, org.id), count = status => String(studies.filter(s => s.status === status).length);
     summary.replaceChildren(kpi('إجمالي الدراسات', String(studies.length)), kpi('قيد التقييم', count('قيد التقييم')), kpi('مكتملة', count(DONE)), kpi('آخر دراسة', studies.length ? studies[0].study_name : '—'));
     if (!studies.length) return body.replaceChildren(el('p', { class: 'mat-empty' }, 'لا توجد دراسات حتى الآن.'));
-    body.replaceChildren(el('table', {},
+    body.replaceChildren(el('table', { class: 'mat-studies' },
       el('thead', {}, el('tr', {}, ['اسم الدراسة', 'المنظمة', 'نطاق التقييم', 'تاريخ التقييم', 'الحالة', 'إجراء'].map(t => el('th', { scope: 'col' }, t)))),
       el('tbody', {}, studies.map(s => el('tr', {},
         el('td', {}, el('strong', {}, s.study_name), s.is_demo && el('span', { class: 'mat-demo' }, 'بيانات تجريبية')),

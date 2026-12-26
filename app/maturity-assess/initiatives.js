@@ -9,7 +9,7 @@ MATPage.startStudy(async ({ view, study, answers, library, to }) => {
   function draw() {
     const v = calc.initiativesView(all, axis.value, sort.value), t = v.totals;
     totals.replaceChildren(kpi('إجمالي المبادرات', t.total), kpi('عالية الأولوية', t.high), kpi('متوسطة الأولوية', t.medium), kpi('منخفضة الأولوية', t.low));
-    list.replaceChildren(...v.mainInitiatives.map((x, i) => el('article', { class: 'card mat-initiative' }, el('b', { class: 'mat-number' }, String(i + 1).padStart(2, '0')), el('div', {}, el('h2', {}, x.initiativeName),
+    list.replaceChildren(...v.mainInitiatives.map((x, i) => el('article', { class: 'card mat-initiative' }, el('b', { class: 'mat-number' }, calc.number(i)), el('div', {}, el('h2', {}, x.initiativeName),
       el('div', { class: 'mat-tags' }, el('span', { class: 'mat-axis-name' }, 'المحور: ' + x.axis), priority(x.priority)),
       el('details', {}, el('summary', {}, `التوصيات المرتبطة (${x.recommendations.length})`), el('ul', {}, x.recommendations.map(r => el('li', {}, r.recommendation))))))));
     if (!v.mainInitiatives.length) list.append(el('p', { class: 'card mat-empty' }, 'لا توجد مبادرات رئيسية بناءً على نتائج التقييم والاختيار الحالي.'));

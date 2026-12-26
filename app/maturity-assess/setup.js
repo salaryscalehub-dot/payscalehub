@@ -15,7 +15,7 @@
     const form = el('form', { class: 'card mat-form', novalidate: true },
       text('study_name', 'اسم الدراسة', 'مثال: تقييم النضج التشغيلي 2026'),
       el('div', { class: 'mat-field' }, el('span', { class: 'mat-label' }, 'اسم المنظمة'), el('p', { class: 'mat-fixed' }, org.name, el('span', {}, 'من معلومات الشركة'))),
-      choice('organization_type', 'نوع المنظمة', TYPES), choice('assessment_target', 'جهة التقييم', TARGETS), department,
+      choice('organization_type', 'نوع المنظمة', TYPES), choice('assessment_target', 'نطاق التقييم', TARGETS), department,
       el('div', { class: 'mat-three' }, text('assessor_name', 'اسم المقيّم', 'اسم المقيّم'), text('assessor_title', 'المسمى الوظيفي', 'المسمى الوظيفي'),
         text('assessment_date', 'تاريخ التقييم', '', { type: 'date', min: '2000-01-01', max: '2100-12-31' })),
       note, MATPage.pager(el('a', { class: 'btn alt', href: MATPage.url('studies', org.id) }, 'العودة إلى لوحة الدراسات'),
@@ -36,6 +36,9 @@
         missing.forEach(k => form.elements[k][0] ? form.elements[k][0].closest('.mat-field').classList.add('is-missing') : form.elements[k].closest('.mat-field').classList.add('is-missing'));
         note.replaceChildren(el('p', { class: 'msg err' }, 'يرجى تعبئة الحقول المحددة بالأحمر.')); (form.elements[missing[0]][0] || form.elements[missing[0]]).focus(); return null;
       }
+      if (!form.elements.assessment_date.validity.valid) {
+        form.elements.assessment_date.closest('.mat-field').classList.add('is-missing'); note.replaceChildren(el('p', { class: 'msg err' }, 'تاريخ التقييم غير صحيح. اختر تاريخاً بين سنتي 2000 و2100.')); form.elements.assessment_date.focus(); return null;
+      }
       try { id = await busy('جارٍ حفظ إعدادات الدراسة', () => MATData.saveStudy(sb, org.id, id, v)); kept = JSON.stringify(values()); return id; }
       catch (e) { note.replaceChildren(el('p', { class: 'msg err' }, 'تعذر حفظ الدراسة. ' + message(e))); return null; }
     }
@@ -46,14 +49,13 @@
     });
 
     addEventListener('beforeunload', ev => { if (dirty()) ev.preventDefault(); });
-    MATPage.beforeLeave = () => !dirty() || new Promise(done => {
-      const end = go => { box.close(); box.remove(); done(go); };
-      const box = el('dialog', { 'aria-label': 'تعديلات غير محفوظة' }, el('h2', {}, 'تعديلات غير محفوظة'), el('p', {}, 'لديك تعديلات غير محفوظة في إعدادات الدراسة.'),
-        el('div', { class: 'row' }, el('button', { onclick: async () => { const ok = await (box.close(), store()); end(!!ok); } }, 'حفظ التغييرات والمتابعة'),
-          el('button', { class: 'alt', onclick: () => { kept = JSON.stringify(values()); end(true); } }, 'المتابعة بدون حفظ')));
-      box.addEventListener('cancel', ev => { ev.preventDefault(); end(false); });
-      document.body.append(box); box.showModal();
-    });
+    MATPage.beforeLeave = async () => {
+      if (!dirty()) return true;
+      const answer = await MATPage.ask('تعديلات غير محفوظة', 'لديك تعديلات غير محفوظة في إعدادات الدراسة.', [['save', 'حفظ التغييرات والمتابعة'], ['leave', 'المتابعة بدون حفظ'], ['', 'البقاء في الصفحة']]);
+      if (answer === 'save') return !!await store();
+      if (answer === 'leave') kept = JSON.stringify(values());
+      return !!answer;
+    };
 
     view.replaceChildren(
       study ? MATPage.head('إعدادات التقييم', 'البيانات الأساسية للدراسة.', study)
