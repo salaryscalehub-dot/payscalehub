@@ -18,7 +18,7 @@
     total.set(units.length); sentCount.set(units.length - unsent); left.set(unsent); all.disabled = locked || !unsent;
     all.textContent = !units.length ? 'لا توجد وحدات تنظيمية' : unsent ? 'إنشاء روابط جميع الوحدات غير المرسلة' : 'أُرسلت الاستبانة لجميع الوحدات';
     const cell = (i, ...x) => el('td', { 'data-label': HEAD[i] }, x);
-    body.replaceChildren(...(units.length ? units.map((u, i) => { const sent = state.units[i].sent; return el('tr', {}, cell(0, String(i + 1)), cell(1, el('strong', {}, u.name)), cell(2, u.manager_name), cell(3, el('span', { class: 'tag ' + (sent ? 'paid' : 'trial') }, sent ? 'أُرسل' : 'لم يُرسل')), cell(4, date(u.sent_at) || '—'),
+    body.replaceChildren(...(units.length ? units.map((u, i) => { const sent = state.units[i].sent; return el('tr', {}, cell(0, String(i + 1)), cell(1, el('strong', {}, u.name)), cell(2, u.manager_name), cell(3, el('span', { class: 'tag ' + (sent ? 'paid' : 'trial') }, sent ? 'أُرسل' : 'لم يُرسل')), cell(4, u.sent_at ? date(u.sent_at) + ' - ' + FTEExport.dateTime(u.sent_at).slice(-5) : '—'),
       cell(5, el('button', { class: 'alt small', disabled: sent || locked, title: sent ? 'لإنشاء رابط جديد افتح صفحة متابعة الردود' : locked ? 'صلاحيتك مشاهدة فقط' : null, onclick: () => send([u]) }, sent ? 'تم الإرسال' : 'إنشاء الرابط'))); })
       : [el('tr', {}, el('td', { colspan: 6, class: 'empty' }, 'لا توجد وحدات تنظيمية محفوظة لهذه الدراسة.'))]));
   }

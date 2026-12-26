@@ -1,5 +1,6 @@
 // Content of the Excel files, moved from tools/fte (Code.js): same sheets, titles, columns and values. excel.js turns them into files.
-// A sheet is { name, rows, head, formats }: rows are all rows from the top, head is the index of the heading row, formats are number formats by column.
+// A sheet is { name, rows, head, formats, title }: rows are all rows from the top, head is the index of the heading row, formats are number formats by column,
+// title: the first row is a coloured title.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.FTEExport = factory();
@@ -17,17 +18,17 @@ function dateTime(v) {
 function tasksSheet(study, units) {
   const rows = [], add = (u, kind, t) => rows.push([rows.length + 1, u.unitName, kind, t.taskName, ...(kind === 'حالي' ? ['', '', ''] : [t.impactTypeLabel, t.linkedTaskName, t.expectedStart]), t.frequencyCount, t.frequencyType, t.timePerOccurrence, t.timeUnitLabel, t.annualHours]);
   units.forEach(u => { u.currentTasks.forEach(t => add(u, 'حالي', t)); u.futureTasks.forEach(t => add(u, 'مستقبلي', t)); });
-  return { name: 'الأعمال والمهام', head: 2, formats: { 0: '0', 7: '0', 9: '0.00', 11: '0.00' }, rows: [['الأعمال والمهام — ' + study.org], [],
+  return { name: 'الأعمال والمهام', title: true, head: 2, formats: { 0: '0', 7: '0', 9: '0.00', 11: '0.00' }, rows: [['الأعمال والمهام — ' + study.org], [],
     ['#', 'الوحدة التنظيمية', 'نوع العمل', 'اسم الإجراء / المهمة', 'نوع الأثر المستقبلي', 'العمل الحالي المرتبط', 'موعد البدء المتوقع', 'عدد مرات التكرار', 'دورية التكرار', 'الوقت لكل معاملة', 'وحدة الوقت', 'الساعات السنوية'],
     ...(rows.length ? rows : [['لا توجد أعمال أو مهام مسجلة.']])] };
 }
 function unit(study, u) {
-  return { fileName: fileName('تقرير الأعمال التفصيلي - ' + u.unitName), sheets: [{ name: 'ملخص الوحدة', head: 2, formats: {}, rows: [['تقرير الأعمال التفصيلي — ' + u.unitName], [], ['البيان', 'القيمة'],
+  return { fileName: fileName('تقرير الأعمال التفصيلي - ' + u.unitName), sheets: [{ name: 'ملخص الوحدة', title: true, head: 2, formats: {}, rows: [['تقرير الأعمال التفصيلي — ' + u.unitName], [], ['البيان', 'القيمة'],
     ['الجهة', study.org], ['فترة الدراسة', study.period_label], ['الوحدة التنظيمية', u.unitName], ['مسؤول الوحدة', u.managerName], ['حالة الرد', u.responseStatus], ['تاريخ الرد', dateTime(u.responseAt)],
     ['عدد الموظفين الحاليين', u.currentHeadcount], ['عدد الأعمال الحالية', u.currentTaskCount], ['عدد الأعمال المستقبلية', u.futureTaskCount], ['إجمالي الساعات السنوية الحالية', u.totalCurrentAnnualHours]] }, tasksSheet(study, [u])] };
 }
 function all(study, units) {
-  return { fileName: fileName('تقرير الأعمال التفصيلي - جميع الإدارات - ' + study.code), sheets: [{ name: 'ملخص الإدارات', head: 2, formats: { 6: '0', 7: '0.00' }, rows: [['ملخص الإدارات — ' + study.org], [],
+  return { fileName: fileName('تقرير الأعمال التفصيلي - جميع الإدارات - ' + study.code), sheets: [{ name: 'ملخص الإدارات', title: true, head: 2, formats: { 6: '0', 7: '0.00' }, rows: [['ملخص الإدارات — ' + study.org], [],
     ['#', 'الوحدة التنظيمية', 'مسؤول الوحدة', 'الحالة', 'تاريخ الإرسال', 'تاريخ الرد', 'عدد الموظفين الحاليين', 'إجمالي الساعات السنوية الحالية'],
     ...units.map((u, i) => [i + 1, u.unitName, u.managerName, u.responseStatus || 'لم يُرسل', dateTime(u.sentAt), dateTime(u.responseAt), u.currentHeadcount, u.totalCurrentAnnualHours])] }, tasksSheet(study, units)] };
 }

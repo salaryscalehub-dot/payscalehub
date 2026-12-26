@@ -96,7 +96,8 @@ window.FTESurvey = (function () {
     const used = body => rows(body).filter(started), linkedRow = r => rows(current).find(c => c.key === r.f.linked.value);
     // Marks every wrong field and returns the first one, or null when the answer can be sent. Rows left empty are ignored, as in the original.
     function validate() {
-      const wrong = [], check = (x, message) => { mark(x, message); if (message) wrong.push(x); };
+      rows(current).concat(rows(future)).forEach(r => Object.values(r.f).forEach(x => mark(x, '')));   // a row emptied since the last attempt is ignored, so its old marks go too
+      const check = mark;
       const amount = (x, isWhole) => !text(x.value) ? 'مطلوب.' : fraction(x) ? WHOLE : Number(x.value) > 0 ? '' : isWhole ? 'رقم صحيح أكبر من صفر.' : 'رقم أكبر من صفر.';
       check(headcount, !text(headcount.value) ? 'يرجى إدخال عدد الموظفين.' : fraction(headcount) ? WHOLE : '');
       const task = r => { check(r.f.name, text(r.f.name.value) ? '' : 'مطلوب.'); check(r.f.count, amount(r.f.count, true)); check(r.f.time, amount(r.f.time)); };
