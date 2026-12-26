@@ -18,12 +18,34 @@
     return el('tr', {},
       cell(0, el('strong', {}, s.name), el('div', { class: 'code' }, el('bdi', {}, s.code), s.is_demo && el('span', { class: 'tag info' }, 'بيانات تجريبية'))),
       cell(1, s.period_label), cell(2, String(unitCount)), cell(3, responseRate), cell(4, el('span', { class: 'tag ' + (TAG[s.status] || '') }, s.status)),
-      cell(5, el('div', { class: 'foot' }, go('فتح الدراسة', 'methodology.html', s), s.status !== 'مسودة' && go('متابعة الردود', 'followup.html', s), s.status === 'مكتملة' && go('التقرير النهائي', 'report.html', s))));
+      cell(5, el('div', { class: 'foot' }, go('فتح الدراسة', 'methodology.html', s), s.status !== 'مسودة' && go('متابعة الردود', 'followup.html', s), s.status === 'مكتملة' && go('التقرير النهائي', 'report.html', s),
+        ctx.org.role === 'owner' && el('button', { type: 'button', class: 'link danger', 'aria-label': `حذف الدراسة «${s.name}»`, onclick: () => remove(s, unitCount) }, 'حذف'))));
   }
   async function draw() {
     const data = await FTEData.studiesPage(ctx.sb, ctx.org.id), d = FTECore.dashboard(data.studies, data.units);
     count.set(d.summary.studyCount); units.set(d.summary.totalUnits); rate.set(d.summary.responseRate);
     rows.replaceChildren(...(d.studies.length ? d.studies.map(row) : [el('tr', {}, el('td', { colspan: 6, class: 'empty' }, ctx.org.role === 'viewer' ? 'لا توجد دراسات بعد.' : 'لا توجد دراسات بعد. اضغط "إنشاء دراسة جديدة" للبدء.'))]));
+  }
+
+  // Resolves to true only when the button that deletes is pressed. The other button has the focus, so Enter keeps the study.
+  function sure(s, unitCount) {
+    let yes = false;
+    const box = el('dialog', { 'aria-labelledby': 'deleteTitle' }, el('h2', { id: 'deleteTitle' }, 'حذف الدراسة نهائياً'),
+      el('p', {}, `ستُحذف الدراسة «${s.name}» مع كل ما فيها: الوحدات التنظيمية (${unitCount}) ومهامها وردودها ومراجعاتها.`),
+      el('p', {}, 'وتتوقف روابطها المرسلة، فلا يستطيع أحد الإجابة أو التدقيق من خلالها. ولا يمكن استرجاع الدراسة بعد الحذف.'),
+      el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => { yes = true; box.close(); } }, 'حذف الدراسة نهائياً'), el('button', { type: 'button', class: 'alt', autofocus: true, onclick: () => box.close() }, 'إبقاء الدراسة')));
+    document.body.append(box); box.showModal();
+    return new Promise(done => box.addEventListener('close', () => { box.remove(); done(yes); }));
+  }
+  async function remove(s, unitCount) {
+    if (!await sure(s, unitCount)) return;
+    const tell = (text, kind) => { ctx.say(text, kind); scrollTo(0, 0); }; ctx.say('');
+    try { await busy('جارٍ حذف الدراسة', () => FTEData.deleteStudy(s)); } catch (e) {
+      await draw().catch(() => 0);
+      return tell(e.code === 'PT409' ? `لم تُحذف الدراسة «${s.name}»، لأنها عُدّلت بعد أن فتحت القائمة. حدّثنا القائمة الآن. راجع الدراسة، ثم احذفها إن أردت.` : message(e));
+    }
+    tell(`حُذفت الدراسة «${s.name}».`, 'ok');
+    await draw().catch(() => location.reload());
   }
 
   function open() {

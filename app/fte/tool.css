@@ -37,6 +37,7 @@ dialog{overflow-wrap:break-word}dialog h2{overflow-wrap:anywhere;min-width:0}dia
 .kpis{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px}.kpi{padding:14px 18px}.kpi-label{color:var(--muted);font-size:13px}.kpi-value{font-size:22px;font-weight:700;line-height:1.5}
 .fte .kpi .skeleton,.fte td .skeleton{min-height:32px}
 .studies td{white-space:nowrap}.studies td:first-child{white-space:normal;min-width:240px}.studies .code{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12px}.studies button,.studies .btn{height:34px;min-height:34px;padding:0 12px;font-size:12px}
+.studies button.danger,.studies button.danger:hover{color:var(--danger-text);background:none;padding:0 6px}
 .studies .empty{text-align:center;color:var(--muted);padding:24px;white-space:normal}
 .field-error{color:var(--danger-text);font-size:12px;margin:4px 0 0}[aria-invalid]{border-color:var(--danger)}form>div>.msg{margin:12px 0 0}
 @media (max-width:1150px){.kpis.four,.kpis.five{grid-template-columns:1fr 1fr}.lower{grid-template-columns:1fr}.steps{grid-template-columns:1fr 1fr}.result{grid-column:1/-1}}

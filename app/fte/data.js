@@ -12,7 +12,7 @@ window.FTEData = (function () {
   }
   // Studies page: studies in creation order, and the status of every unit.
   async function studiesPage(sb, org) {
-    const [studies, units] = await Promise.all([readAll(sb, 'fte_studies', 'id,code,name,period_label,status,is_demo,created_at', { org_id: org }), readAll(sb, 'fte_units', 'id,study_id,response_status', { org_id: org })]);
+    const [studies, units] = await Promise.all([readAll(sb, 'fte_studies', 'id,code,name,period_label,status,is_demo,created_at,version', { org_id: org }), readAll(sb, 'fte_units', 'id,study_id,response_status', { org_id: org })]);
     return { studies: studies.sort((a, b) => a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.code < b.code ? -1 : 1), units };
   }
   // One study of the company, or null. A wrong number in the address is "not found", not an error.
@@ -21,6 +21,8 @@ window.FTEData = (function () {
   const saveMethodology = (study, m) => PSH.rpc('fte_save_methodology', { p_study: study.id, p_version: study.version, p_daily: m.daily_hours, p_weekly: m.weekly_days, p_leave: m.annual_leave_days,
     p_departure: m.departure_minutes, p_holidays: m.public_holidays_days, p_rate: m.productivity_rate });
   const createStudy = (org, s) => PSH.rpc('fte_create_study', { p_org: org, p_name: s.name, p_period: s.period, p_contact_name: s.contactName, p_contact_email: s.contactEmail });
+  // For good, with its units, tasks, reviews and links. study: a row of studiesPage.
+  const deleteStudy = study => PSH.rpc('fte_delete_study', { p_study: study.id, p_version: study.version });
   const byPosition = (a, b) => a.position - b.position || (a.id < b.id ? -1 : 1);
   const readUnits = async (sb, study) => (await readAll(sb, 'fte_units', '*', { study_id: study.id })).sort(byPosition);
   // Units with their tasks, as core/fte.js returns them.
@@ -50,5 +52,5 @@ window.FTEData = (function () {
   // Ids of units that wait for someone whose link stopped or expired.
   const stoppedLinks = async study => new Set(await PSH.rpc('fte_stopped_links', { p_study: study.id }));
   const approveReport = study => PSH.rpc('fte_approve_report', { p_study: study.id });
-  return { studiesPage, readStudy, saveMethodology, createStudy, readUnits, detailedUnits, saveUnits, sendSurveys, sendAnswer, readReviews, mailStatus, stoppedLinks, approveReport };
+  return { studiesPage, readStudy, saveMethodology, createStudy, deleteStudy, readUnits, detailedUnits, saveUnits, sendSurveys, sendAnswer, readReviews, mailStatus, stoppedLinks, approveReport };
 })();
