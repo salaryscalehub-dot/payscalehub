@@ -93,6 +93,9 @@ a.mat-step{color:var(--side-text)}a.mat-step:hover{background:rgb(255 255 255/.0
   .mat-three,.mat-two,.mat-criterion>div{grid-template-columns:minmax(0,1fr)}.mat-app .mat-recs td{min-width:0}.mat-app .mat-recs td:nth-child(2){min-width:110px}.mat-app .mat-recs td:last-child{min-width:240px}
   .mat-row,.mat-row.wide{grid-template-columns:minmax(0,1fr) 44px 76px}.mat-row.with-percent{grid-template-columns:minmax(0,1fr) 40px 44px 76px}.mat-row .mat-bar{grid-column:1/-1;order:9}.mat-pager>*,.mat-pager span>*{flex:1 1 150px}.mat-pager button,.mat-pager .btn{white-space:normal}
 }
+/* names typed by the user: a very long word breaks instead of leaving its box */
+.mat-study,.mat-facts strong,.mat-fixed,.mat-kpi strong,.mat-foot strong,[data-page=studies] td{overflow-wrap:anywhere}.mat-head>div{min-width:0}
+[data-page=studies] td:nth-child(-n+3){min-width:150px}
 /* phones: each recommendation becomes a card, so its text needs no sideways scrolling */
 @media screen and (max-width:640px){
   .mat-app .mat-recs thead{display:none}.mat-app .mat-recs,.mat-app .mat-recs tbody{display:block;min-width:0}
