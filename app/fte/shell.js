@@ -6,7 +6,9 @@ window.FTEPage = (function () {
   const STAGES = [['create', 'إنشاء الدراسة'], ['methodology', 'المنهجية', 'methodology.html'], ['builder', 'إعداد الاستبانة', 'builder.html'], ['preview', 'معاينة الاستبانة', 'preview.html'], ['units', 'إعداد الرسالة والوحدات التنظيمية', 'units.html'],
     ['send', 'إرسال الاستبانات', 'send.html'], ['followup', 'متابعة وتدقيق الردود', 'followup.html'], ['report', 'التقرير النهائي', 'report.html']].map(([id, title, file]) => ({ id, title, file }));
   const HOME = '../', current = document.body.dataset.page, query = new URLSearchParams(location.search), asked = query.get('org'), studyId = query.get('study'), TAG = { 'مكتملة': 'paid', 'قيد الجمع': 'trial' };
-  const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), stages = el('ol'), card = el('div', { class: 'side-study', hidden: true }), list = el('a', { class: 'side-item', 'aria-current': current === 'studies' && 'page' }, 'الدراسات');
+  const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), stages = el('ol'), card = el('div', { class: 'side-study', hidden: true }),
+    jump = el('select', { class: 'side-jump', hidden: true, 'aria-label': 'مراحل الدراسة', onchange: () => location.assign(jump.value) }),   // in place of the list on small screens
+    list = el('a', { class: 'side-item', 'aria-current': current === 'studies' && 'page' }, 'الدراسات');
   const link = (org, file, study) => (file || './') + (org ? '?org=' + encodeURIComponent(org) : '') + (study ? '&study=' + encodeURIComponent(study) : '');
   // A stage opens when a study is chosen. Creating one is a dialog on the studies page.
   function drawStages(org, study) {
@@ -16,6 +18,9 @@ window.FTEPage = (function () {
       return el('li', {}, open ? el('a', { class: 'side-item', href: link(org, s.file, study.id), 'aria-current': s.id === current && 'page' }, inside)
         : el('span', { class: 'side-item is-off', title: study ? null : 'اختر دراسة أولاً' }, inside));
     }));
+  }
+  function drawJump(org, study) {
+    jump.hidden = false; jump.replaceChildren(...STAGES.filter(s => s.file).map(s => el('option', { value: link(org, s.file, study.id), selected: s.id === current }, (STAGES.indexOf(s) + 1) + '. ' + s.title)));
   }
   const say = (text, kind) => msg.replaceChildren(text ? el('p', { class: 'msg ' + (kind || 'err') }, text) : '');
   function stop(title, text, ...actions) { say(''); view.replaceChildren(el('div', { class: 'card' }, el('h1', {}, title), el('p', {}, text), el('div', { class: 'row' }, actions))); }
@@ -33,7 +38,7 @@ window.FTEPage = (function () {
       el('aside', { class: 'side' },
         el('a', { class: 'side-head', href: HOME }, el('strong', {}, 'PayScale Hub'), el('span', {}, 'تخطيط القوى العاملة')),
         el('nav', { 'aria-label': 'صفحات الأداة' }, list, el('div', { class: 'side-title' }, 'مراحل الدراسة'),
-          stages), card,
+          stages, jump), card,
         el('div', { class: 'side-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
       el('main', {}, msg, view));
     try {
@@ -51,7 +56,7 @@ window.FTEPage = (function () {
       if (current !== 'studies') {
         study = await FTEData.readStudy(sb, org.id, studyId);
         if (!study) return stop('تعذر فتح الدراسة', 'لم يتم العثور على الدراسة المطلوبة.', el('a', { class: 'btn', href: link(org.id) }, 'العودة إلى الدراسات'));
-        drawStages(org.id, study); drawCard(study);
+        drawStages(org.id, study); drawJump(org.id, study); drawCard(study);
       }
       await render({ sb, org, view, say, study });
     } catch (e) { stop('تعذر تحميل البيانات', message(e), el('button', { onclick: () => location.reload() }, 'إعادة المحاولة')); }

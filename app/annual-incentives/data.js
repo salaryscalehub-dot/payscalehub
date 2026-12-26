@@ -6,7 +6,6 @@
 'use strict';
 const must = ({ data, error }) => { if (error) throw error; return data; };
 const riyadh = at => new Date(new Date(at).getTime() + 3 * 3600e3).toISOString();   // Riyadh has no daylight saving
-const today = () => riyadh(Date.now()).slice(0, 10);
 
 const listStudies = async (sb, orgId) => must(await sb.from('inc_studies').select('id,study_name,study_type,period_mode,period_start,period_end,budget,is_demo,created_at')
   .eq('org_id', orgId).order('created_at', { ascending: false }).order('study_type').order('id').limit(1000));
@@ -74,7 +73,7 @@ async function saveEntitlement(sb, study, payload) {
 }
 
 async function saveEmployees(sb, study, incoming) {
-  const rows = study.studyType === 'Bonus' ? bonus.prepareEmployees(study, incoming, today()) : increment.prepareEmployees(study, incoming);
+  const rows = study.studyType === 'Bonus' ? bonus.prepareEmployees(study, incoming) : increment.prepareEmployees(study, incoming);
   return must(await sb.rpc('inc_save_employees', { p_study: study.studyId, p_version: study.version, p_rows: rows.map(e => ({ employee_id: e.employeeId, employee_name: e.employeeName,
     group_code: e.groupCode, basic_salary: e.basicSalary, joining_date: e.joiningDate, performance: e.individualPerformanceId || e.performanceLevel })) }));
 }

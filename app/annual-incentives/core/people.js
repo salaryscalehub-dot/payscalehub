@@ -104,7 +104,7 @@ function fileDates(values) {
 const shown = v => v instanceof Date ? (isNaN(v) ? '' : v.toISOString().slice(0, 10)) : text(v);
 
 // tables: one or more sheets, each a 2D array. Returns { problem, missing } or { rows, list: [{ line, row, why }], ignored, notes }.
-function fromFile(study, tables, today) {
+function fromFile(study, tables) {
   let table = null, best = { at: -1, found: 0 };   // the column names may be below a title: the first 10 rows are searched
   for (const t of tables) t.slice(0, 10).forEach((r, at) => { const found = new Set((r || []).map(c => COLUMN.get(squash(shown(c)))).filter(Boolean)).size; if (found > best.found) { best = { at, found }; table = t; } });
   if (best.found < 2) return { problem: 'لم نجد أسماء الأعمدة في الملف. الأعمدة المطلوبة:', missing: NAMES.map(k => FIELDS[k][0]) };
@@ -120,12 +120,13 @@ function fromFile(study, tables, today) {
   const raw = lines.map(([, r]) => Object.fromEntries(NAMES.map(k => [k, shown(r[at[k]])]))), read = readers(study, raw.map(r => r.groupCode)), joined = fileDates(lines.map(([, r]) => r[at.joiningDate]));
   const rows = raw.map((r, i) => ({ employeeId: digits(r.employeeId), employeeName: r.employeeName.replace(/^'(?=[=+\-@])/, ''), groupCode: read.group(r.groupCode), basicSalary: amount(r.basicSalary) || '', joiningDate: joined[i].iso, [key]: read.level(r.performance) }));
   // the same checks as the table and the save
-  const list = checks.employees(study, checks.reference(study), rows, today).map((x, i) => ({ line: lines[i][0], row: rows[i], why: Object.entries(x.errors).map(([k, m]) => {
+  const list = checks.employees(study, checks.reference(study), rows).map((x, i) => ({ line: lines[i][0], row: rows[i], why: Object.entries(x.errors).map(([k, m]) => {
     const field = k === key ? 'performance' : k, value = raw[i][field]; if (!value) return `${FIELDS[field][0]}: الخانة فارغة`;
     if (field === 'joiningDate' && joined[i].unclear) return 'ترتيب اليوم والشهر غير واضح في تاريخ الالتحاق: ' + value + '. اكتبه سنة ثم شهراً ثم يوماً، مثل 2020-03-25';
     return m.replace(/\.$/, '') + ': ' + value; }) }));
   const good = list.filter(x => !x.why.length), pay = good.map(x => Number(x.row.basicSalary)).sort((a, b) => a - b), median = pay[pay.length >> 1], odd = good.filter(x => x.row.basicSalary > median * 10 || x.row.basicSalary < median / 10), notes = [];
   if (odd.length) notes.push(`رواتب بعيدة جداً عن بقية الموظفين، تحقق منها: ${odd.slice(0, 5).map(x => `${x.row.employeeId} (${Number(x.row.basicSalary).toLocaleString('en-US')})`).join('، ')}${odd.length > 5 ? '، وغيرها' : ''}.`);
+  const late = good.filter(x => x.row.joiningDate > study.periodEnd).length; if (late) notes.push(`موظفون التحاقهم بعد نهاية فترة الدراسة: ${late.toLocaleString('en-US')}. يُحفظون معها، ومبلغهم صفر.`);
   if (ignored.length) notes.push('أعمدة لن تُستورد: ' + ignored.slice(0, 10).join('، ') + (ignored.length > 10 ? '، وغيرها' : '') + '.');
   return { list, notes };
 }

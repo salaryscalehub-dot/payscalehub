@@ -75,8 +75,8 @@ function reference(study) {
     service: { enabled: l.serviceEnabled, minimumValue: l.serviceValue, minimumUnit: String(l.serviceUnit).toUpperCase() } };
 }
 
-// For every row: { errors: { field: message }, rate, factor, eligible, fraction }. today = 'YYYY-MM-DD' in Riyadh.
-function employees(study, ref, rows, today) {
+// For every row: { errors: { field: message }, rate, factor, eligible, fraction }. Any joining date is accepted; after the period the share is 0.
+function employees(study, ref, rows) {
   const isBonus = study.studyType === 'Bonus', key = performanceKey(study), count = new Map(), groups = new Set(ref.groups.map(g => g.code)), levels = new Set(ref.levels.map(p => p.code));
   for (const r of rows) count.set(text(r.employeeId), (count.get(text(r.employeeId)) || 0) + 1);
   return rows.map(r => {
@@ -86,8 +86,6 @@ function employees(study, ref, rows, today) {
     if (!groups.has(r.groupCode)) errors.groupCode = 'الدرجة أو الفئة غير معتمدة.';
     if (!(isBonus ? Number.isFinite(Number(salary)) : /^\d+(?:\.\d+)?$/.test(salary)) || !(Number(salary) > 0)) errors.basicSalary = 'أدخل راتباً أساسياً موجباً.';
     if (!validDate(r.joiningDate)) errors.joiningDate = 'أدخل تاريخ التحاق صحيحاً.';
-    else if (isBonus && r.joiningDate > today) errors.joiningDate = 'تاريخ الالتحاق لا يمكن أن يكون مستقبلياً.';
-    else if (!isBonus && r.joiningDate > study.periodEnd) errors.joiningDate = 'تاريخ الالتحاق بعد نهاية فترة الاستحقاق.';
     if (!levels.has(r[key])) errors[key] = 'اختر مستوى أداء معتمداً.';
     const out = { errors, rate: ref.rate(r.groupCode, r[key]), factor: isBonus ? ref.factor(r[key]) : undefined, eligible: null, fraction: null };
     if (!errors.joiningDate) try {   // the share the calculation itself uses

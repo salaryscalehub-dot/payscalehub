@@ -1,4 +1,4 @@
-// Texts sent to unit managers and reviewers, moved from tools/fte (OrgUnits.html, Code.js) without changing a word.
+// Texts sent to unit managers and reviewers, moved from tools/fte (OrgUnits.html, Code.js) without changing a word (one space before a comma removed).
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.FTEMessages = factory();
@@ -8,7 +8,7 @@ const ORG = '[اسم الجهة]', MANAGER = '[اسم المسؤول]', UNIT = '
 const SUBJECT = 'استبانة تحليل عبء العمل – [اسم الوحدة] – [اسم الجهة]', SUBJECT_TOKENS = [UNIT, ORG], BODY_TOKENS = [MANAGER, ORG, UNIT, LINK];
 const BODY = `السلام عليكم ورحمة الله وبركاته،
 
-الزميل/الزميلة [اسم المسؤول] ،
+الزميل/الزميلة [اسم المسؤول]،
 
 ضمن أعمال دراسة تحليل عبء العمل وتحديد الاحتياج من القوى العاملة في [اسم الجهة]، نأمل التكرم بتعبئة استبانة عبء العمل الخاصة بـ [اسم الوحدة].
 

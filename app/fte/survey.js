@@ -25,8 +25,8 @@ window.FTESurvey = (function () {
   const countRules = (note, ...more) => rulesCard('محددات حساب التكرار', COUNT_RULES, note, more);
 
   // ---------- form ----------
-  const CURRENT = ['#', 'اسم الإجراء / المهمة', 'عدد مرات التكرار', 'دورية التكرار', 'الوقت المستغرق في المعاملة الواحدة', 'وحدة الوقت', 'الإجراء'];
-  const FUTURE = ['#', 'نوع الأثر المستقبلي', 'اسم العمل / المبادرة المستقبلية', 'العمل الحالي المرتبط', 'موعد البدء المتوقع', 'عدد مرات التكرار مستقبلًا', 'الدورية مستقبلًا', 'الوقت مستقبلًا', 'وحدة الوقت', 'الإجراء'];
+  const CURRENT = ['#', 'اسم الإجراء / المهمة', 'عدد مرات التكرار', 'دورية التكرار', 'الوقت المستغرق في المعاملة الواحدة', 'وحدة الوقت', 'حذف'];
+  const FUTURE = ['#', 'نوع الأثر المستقبلي', 'اسم العمل / المبادرة المستقبلية', 'العمل الحالي المرتبط', 'موعد البدء المتوقع', 'عدد مرات التكرار مستقبلًا', 'الدورية مستقبلًا', 'الوقت مستقبلًا', 'وحدة الوقت', 'حذف'];
   const text = v => String(v ?? '').trim(), key = v => text(v).replace(/\s+/g, ' '), WHOLE = 'رقم صحيح دون كسور.';
   // Message under one field; '' removes it.
   function mark(input, message) {
@@ -60,6 +60,7 @@ window.FTESurvey = (function () {
         const old = f.linked.value; fill(f.linked, [['', named.length ? 'اختر العمل الحالي' : 'أدخل الأعمال الحالية أولًا'], ...named]);
         if (named.some(([k]) => k === old)) f.linked.value = old;
       });
+      rows(future).filter(r => r.f.linked.hasAttribute('aria-invalid') && !linkProblem(r)).forEach(r => mark(r.f.linked, ''));   // corrected from the first table
     }
     function setImpact(r) {
       r.f.linked.disabled = r.f.impact.value !== 'existing'; mark(r.f.linked, '');
@@ -94,6 +95,11 @@ window.FTESurvey = (function () {
 
     const started = r => r.f.impact ? r.f.impact.value === 'existing' || ['name', 'start', 'count', 'time'].some(k => text(r.f[k].value)) : ['name', 'count', 'time'].some(k => text(r.f[k].value));
     const used = body => rows(body).filter(started), linkedRow = r => rows(current).find(c => c.key === r.f.linked.value);
+    // What is wrong with the task a future row is linked to.
+    function linkProblem(r) {
+      const to = linkedRow(r); if (!to) return 'اختر العمل الحالي.';
+      return used(current).filter(c => key(c.f.name.value) === key(to.f.name.value)).length > 1 ? 'اسم هذا العمل مكرر في الجدول الأول. ميّز بين الاسمين.' : '';
+    }
     // Marks every wrong field and returns the first one, or null when the answer can be sent. Rows left empty are ignored, as in the original.
     function validate() {
       rows(current).concat(rows(future)).forEach(r => Object.values(r.f).forEach(x => mark(x, '')));   // a row emptied since the last attempt is ignored, so its old marks go too
@@ -102,9 +108,8 @@ window.FTESurvey = (function () {
       check(headcount, !text(headcount.value) ? 'يرجى إدخال عدد الموظفين.' : fraction(headcount) ? WHOLE : '');
       const task = r => { check(r.f.name, text(r.f.name.value) ? '' : 'مطلوب.'); check(r.f.count, amount(r.f.count, true)); check(r.f.time, amount(r.f.time)); };
       (used(current).length ? used(current) : rows(current).slice(0, 1)).forEach(task);
-      const names = used(current).map(r => key(r.f.name.value));
       used(future).forEach(r => {
-        if (r.f.impact.value === 'existing') { const to = linkedRow(r); check(r.f.linked, !to ? 'اختر العمل الحالي.' : names.filter(n => n === key(to.f.name.value)).length > 1 ? 'اسم هذا العمل مكرر في الجدول الأول. ميّز بين الاسمين.' : ''); }
+        if (r.f.impact.value === 'existing') check(r.f.linked, linkProblem(r));
         check(r.f.start, text(r.f.start.value) ? '' : 'مطلوب.'); task(r);
       });
       return node.querySelector('[aria-invalid]');
@@ -117,7 +122,7 @@ window.FTESurvey = (function () {
     // Puts a state back. note: shown beside a task (correction of an earlier answer).
     function load(s) {
       current.replaceChildren(); future.replaceChildren(); headcount.value = s.headcount;
-      const put = (r, v) => { for (const k in r.f) if (k !== 'linked' && v[k] != null) r.f[k].value = v[k]; if (v.note) r.f.name.parentNode.append(el('p', { class: 'task-note' }, 'ملاحظة المراجع: ' + v.note)); };
+      const put = (r, v) => { for (const k in r.f) if (k !== 'linked' && v[k] != null) r.f[k].value = v[k]; if (v.note) r.f.name.parentNode.append(el('p', { class: 'task-note' }, 'ملاحظة المدقق: ' + v.note)); };
       (s.current.length ? s.current : [{}]).forEach(v => put(addCurrent(), v)); sync();
       (s.future.length ? s.future : [{}]).forEach(v => { const r = addFuture(); put(r, v); setImpact(r); const to = current.rows[v.linked]; if (to && r.f.impact.value === 'existing') r.f.linked.value = to.key; });
     }

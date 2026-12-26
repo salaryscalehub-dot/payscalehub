@@ -1,6 +1,6 @@
 // "Upload your employees' file" on the employees page. The file is read and checked in the browser, and nothing is stored before the page is saved.
-// ctx: { sb, study, rows(): the rows in the table now, today(), accept(rows, name), close() }
-INCUI.upload = function ({ sb, study, rows, today, accept, close }) {
+// ctx: { sb, study, rows(): the rows in the table now, accept(rows, name), close() }
+INCUI.upload = function ({ sb, study, rows, accept, close }) {
   const { el, busy, message } = PSH, { num, script } = INCUI, people = INCCore.people, checks = INCCore.checks, isBonus = study.studyType === 'Bonus', ref = checks.reference(study), key = checks.performanceKey(study), MB = 10;
   const titles = Object.values(people.FIELDS).map(f => f[0]), feedback = el('div', { class: 'feedback', role: 'alert' }), result = el('div', { class: 'file-result' }); let reading = false;
   const say = (text, kind, ...more) => feedback.replaceChildren(text ? el('div', { class: 'msg ' + (kind || 'err') }, text, more) : '');
@@ -22,7 +22,7 @@ INCUI.upload = function ({ sb, study, rows, today, accept, close }) {
     if (reading) return; reading = true; say(''); result.replaceChildren();
     try {
       if (await INCData.needsNewPassword(sb)) return say('لحماية بيانات موظفيك، غيّر كلمة المرور الأولى مرة واحدة قبل رفع الملف، ثم عد إلى هذه الصفحة. ', 'info', el('a', { href: '../#password' }, 'تغيير كلمة المرور'));
-      const r = await busy('جارٍ قراءة الملف وفحصه', async () => people.fromFile(study, await tablesOf(file), today()));
+      const r = await busy('جارٍ قراءة الملف وفحصه', async () => people.fromFile(study, await tablesOf(file)));
       if (r.problem) say(r.problem, 'err', r.missing.length > 0 && el('ul', { class: 'columns' }, r.missing.map(t => el('li', {}, t)))); else draw(file.name, r);
     } catch (e) { say(message(e)); } finally { reading = false; (feedback.textContent ? feedback : result).scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   }

@@ -1,7 +1,6 @@
 // Employees, budget and final report pages.
 (function () {
   const { el, date, busy, message } = PSH, { num, percent, digits, tag, table, metric, choice, paged, ask, period, TYPES } = INCUI, checks = INCCore.checks;
-  const today = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);   // Riyadh
   const finder = (placeholder, onsearch) => el('input', { type: 'search', placeholder, 'aria-label': placeholder, 'data-view': true, autocomplete: 'off', oninput: onsearch });
   const matches = q => { const s = digits(q).trim().toLowerCase(); return e => !s || String(e.employeeId).toLowerCase().includes(s) || String(e.employeeName).toLowerCase().includes(s); };
   const words = study => study.studyType === 'Bonus' ? { many: 'الحوافز', one: 'البونص', before: 'bonusBefore', after: 'bonusAfter', unit: ' ريال' } : { many: 'الزيادات', one: 'الزيادة', before: 'incrementBefore', after: 'incrementAfter', unit: ' ريال شهرياً' };
@@ -33,7 +32,7 @@
     }
     const grid = paged(head, row, 'لا يوجد موظفون مطابقون.');
     function check() {
-      const result = checks.employees(study, ref, rows, today()); rows.forEach((r, i) => info.set(r, result[i]));
+      const result = checks.employees(study, ref, rows); rows.forEach((r, i) => info.set(r, result[i]));
       const wrong = result.filter(x => Object.keys(x.errors).length).length;
       counts.replaceChildren(...[['إجمالي الموظفين', rows.length], ['سجلات سليمة', rows.length - wrong], ['سجلات تحتاج تصحيحاً', wrong]].map(([t, n]) => el('span', {}, t + ': ', el('strong', {}, num(n))))); wrongNow = wrong; explain();
       bad.textContent = onlyBad ? 'عرض كل السجلات' : 'عرض السجلات المخالفة فقط'; bad.setAttribute('aria-pressed', String(onlyBad)); bad.hidden = !wrong && !onlyBad;
@@ -52,7 +51,7 @@
     const slot = el('div'), closeUpload = () => { slot.replaceChildren(); opener.hidden = false; }, opener = el('button', { type: 'button', onclick: () => { openUpload(); slot.scrollIntoView({ block: 'nearest' }); } }, 'رفع ملف موظفين');
     function openUpload() {
       opener.hidden = true;
-      slot.replaceChildren(INCUI.upload({ sb, study, rows: () => rows, today, close: closeUpload, accept(list, name) {
+      slot.replaceChildren(INCUI.upload({ sb, study, rows: () => rows, close: closeUpload, accept(list, name) {
         rows.splice(0, rows.length, ...list); search.value = ''; onlyBad = false; closeUpload(); touch(); const wrong = check(); onlyBad = wrong > 0; show(); scrollTo(0, 0);
         say([`انتقل إلى الجدول ${num(list.length)} موظفاً من الملف «${name}».`, wrong && `يحتاج ${num(wrong)} منهم إلى تصحيح، ويظهرون الآن وحدهم.`, 'لم تُحفظ الصفحة بعد: اضغط زر الحفظ في أسفلها.'].filter(Boolean).join(' '), 'info');
       } }));

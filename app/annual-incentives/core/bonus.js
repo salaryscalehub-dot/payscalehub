@@ -400,8 +400,8 @@ function getEmployeesPageData(study) {
   };
 }
 
-// Checks before saving. today = 'YYYY-MM-DD' in Riyadh. Returns the rows to store.
-function prepareEmployees(study, incoming, today) {
+// Checks before saving. Returns the rows to store.
+function prepareEmployees(study, incoming) {
   if (!Array.isArray(incoming) || !incoming.length) {
     throw new Error('لا توجد بيانات موظفين للحفظ.');
   }
@@ -501,11 +501,7 @@ function prepareEmployees(study, incoming, today) {
       );
     }
 
-    if (joiningDate > today) {
-      throw new Error(
-        'تاريخ الالتحاق مستقبلي للموظف: ' + employeeId
-      );
-    }
+    // Any joining date is accepted: the calculation decides the amount, and it is 0 after the period.
 
     if (!validPerformances.has(performanceId)) {
       throw new Error(

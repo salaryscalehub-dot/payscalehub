@@ -28,7 +28,7 @@
     const guide = () => [FTESurvey.timeRules(), FTESurvey.countRules()];
     const rulesButton = el('button', { class: 'alt', onclick: () => { const box = el('dialog', { class: 'wide', 'aria-labelledby': 'rulesTitle' }, el('div', { class: 'part-head' }, el('h2', { id: 'rulesTitle' }, 'محددات تعبئة الاستبانة'), el('button', { class: 'alt small', onclick: () => box.close() }, 'إغلاق')), guide()); box.addEventListener('close', () => box.remove()); document.body.append(box); box.showModal(); } }, 'عرض المحددات والإرشادات');
     const rules = el('div', {}, guide(), el('div', { class: 'card part confirm' }, el('p', {}, 'بالضغط على الزر أدناه أقر بأنني قرأت محددات احتساب الوقت والتكرار وفهمتها.'), el('button', { onclick: () => show(true) }, 'قرأت المحددات وأرغب في بدء تعبئة الاستبانة')));
-    const page = el('div', {}, edit && el('p', { class: 'msg info' }, 'أُعيدت هذه الاستبانة للتعديل. البيانات السابقة ظاهرة كما أُرسلت، وستجد ملاحظة المراجع بجانب الصفوف التي تحتاج إلى مراجعة.'), !edit && draft && el('p', { class: 'msg info' }, 'استعدنا ما كتبته سابقًا في هذا المتصفح ولم ترسله.'),
+    const page = el('div', {}, edit && el('p', { class: 'msg info' }, 'أُعيدت هذه الاستبانة للتعديل. البيانات السابقة ظاهرة كما أُرسلت، وستجد ملاحظة المدقق بجانب الصفوف التي تحتاج إلى مراجعة.'), !edit && draft && el('p', { class: 'msg info' }, 'استعدنا ما كتبته سابقًا في هذا المتصفح ولم ترسله.'),
       form.node, msg, el('div', { class: 'actions' }, el('button', { onclick: submit }, edit ? 'إرسال التعديلات' : 'إرسال الاستبانة')));
     function show(started, first) { rules.hidden = started; page.hidden = rulesButton.hidden = !started; lead.textContent = started ? 'يرجى إدخال الأعمال والمهام الحالية والمبادرات أو الأعمال المستقبلية الخاصة بالوحدة التنظيمية.' : 'يرجى قراءة محددات احتساب الوقت والتكرار بعناية قبل البدء بتعبئة الاستبانة.'; rulesButton.hidden = !started; if (!first) { scrollTo(0, 0); title.focus({ preventScroll: true }); } }
     async function submit() {
@@ -43,12 +43,14 @@
   }
 
   // ---------- review ----------
+  const plural = new Intl.PluralRules('ar'), WORDS = { minute: { one: 'دقيقة واحدة', two: 'دقيقتان', few: 'دقائق' }, hour: { one: 'ساعة واحدة', two: 'ساعتان', few: 'ساعات' } };
+  const duration = (v, unit) => { const c = Number.isInteger(v) ? plural.select(v) : '', w = WORDS[unit][c]; return c === 'one' || c === 'two' ? w : num(v) + ' ' + (w || FTECore.TIME_UNIT[unit]); };
   function review(d) {
     const HEAD = ['#', 'نوع العمل', 'العمل / المهمة', 'التكرار', 'الدورية', 'الوقت', 'الساعات السنوية', 'ملاحظة المدقق'], notes = [], msg = el('div', { role: 'alert' });
     const rows = d.tasks.map((t, i) => {
       const note = el('textarea', { rows: 2, maxlength: 2000, placeholder: 'اتركها فارغة إذا كان الصف صحيحًا', 'aria-label': 'ملاحظة على ' + t.name, oninput: () => msg.replaceChildren() }); note.value = t.review_note; notes.push([t.id, note]);
       const more = t.kind === 'حالي' ? '' : [FTECore.IMPACT[t.impact_type], t.linked_task_name && 'مرتبط بـ: ' + t.linked_task_name, t.expected_start && 'البدء: ' + t.expected_start].filter(Boolean).join(' | ');
-      return el('tr', {}, [String(i + 1), t.kind, [el('strong', {}, t.name), more && el('div', { class: 'hint' }, more)], num(t.frequency_count), t.frequency_type, num(t.time_per_occurrence) + ' ' + FTECore.TIME_UNIT[t.time_unit], num(t.annual_hours), note].map((x, j) => el('td', { 'data-label': HEAD[j] }, x)));
+      return el('tr', {}, [String(i + 1), t.kind, [el('strong', {}, t.name), more && el('div', { class: 'hint' }, more)], num(t.frequency_count), t.frequency_type, duration(t.time_per_occurrence, t.time_unit), num(t.annual_hours), note].map((x, j) => el('td', { 'data-label': HEAD[j] }, x)));
     });
     async function decide(decision) {
       const list = notes.map(([task_id, n]) => ({ task_id, note: n.value.trim() })), say = t => msg.replaceChildren(el('p', { class: 'msg err' }, t)); msg.replaceChildren();

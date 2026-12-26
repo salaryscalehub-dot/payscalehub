@@ -6,8 +6,8 @@
     ['departure_minutes', 'المغادرة المسموحة شهرياً', 'دقيقة', 0, 10000, 1], ['public_holidays_days', 'أيام الإجازات الرسمية', 'يوم', 0, 365, 1], ['productivity_rate', 'نسبة الإنتاجية الفعلية اليومية', '%', 1, 100, 1]];
   const OUTPUTS = [['netDailyHours', 'ساعات العمل الفعلية يومياً'], ['monthlyDays', 'أيام العمل الشهرية', 0], ['annualScheduledHours', 'ساعات الدوام السنوية'], ['annualLeaveHours', 'ساعات الإجازة السنوية'],
     ['annualDepartureHours', 'ساعات المغادرة السنوية'], ['publicHolidayHours', 'ساعات الإجازات الرسمية'], ['actualAnnualHours', 'ساعات الدوام الفعلية السنوية']];
-  const input = {}, note = {}, out = {}, slot = (id, attrs) => out[id] = el('dd', { ...attrs, 'data-out': id }, '—');
-  const big = (id, cls) => out[id] = el('strong', { class: cls, 'data-out': id }, '—');
+  const input = {}, note = {}, out = {}, slot = (id, attrs) => out[id] = el('dd', { ...attrs, dir: 'ltr', 'data-out': id }, '—');
+  const big = (id, cls) => out[id] = el('strong', { class: cls, dir: 'ltr', 'data-out': id }, '—');
   const step = (n, title, ...body) => el('section', { class: 'step' }, el('small', {}, 'الخطوة ' + n), el('h3', {}, title), body);
   const save = el('button', { disabled: true, onclick: approve }, 'اعتماد المنهجية والمتابعة'), feedback = el('div', { role: 'alert' });
   const fields = el('fieldset', { disabled: true, 'aria-label': 'ثوابت الدوام' }, INPUTS.map(([id, label, unit, min, max, by]) => el('div', { class: 'field-row' }, el('label', { for: 'f_' + id }, label),
@@ -32,16 +32,18 @@
 
   const values = () => Object.fromEntries(INPUTS.map(([id]) => [id, Number(input[id].value)]));   // an empty box counts as 0, as in the original
   const mark = (id, wrong) => { note[id].hidden = !wrong; input[id].toggleAttribute('aria-invalid', wrong); };
+  const outside = v => INPUTS.filter(([id, , , min, max]) => !Number.isFinite(v[id]) || v[id] < min || v[id] > max || input[id].validity.badInput);
+  // No results while a value is outside its limits; the original showed numbers that could never be saved.
   function calculate() {
-    const m = FTECore.methodology(values());
-    Object.keys(out).forEach(id => { out[id].textContent = m[id].toLocaleString('en-US', { maximumFractionDigits: id === 'monthlyDays' ? 0 : 2 }); });
+    const v = values(), m = FTECore.methodology(v), off = outside(v).length;
+    Object.keys(out).forEach(id => { out[id].textContent = off ? '—' : m[id].toLocaleString('en-US', { maximumFractionDigits: id === 'monthlyDays' ? 0 : 2 }); });
     return m;
   }
   const tell = (text, kind) => { feedback.replaceChildren(el('p', { class: 'msg ' + kind }, text)); feedback.scrollIntoView({ block: 'nearest' }); };
 
   async function approve() {
     feedback.replaceChildren();
-    const v = values(), wrong = INPUTS.filter(([id, , , min, max]) => !Number.isFinite(v[id]) || v[id] < min || v[id] > max || input[id].validity.badInput);
+    const v = values(), wrong = outside(v);
     INPUTS.forEach(f => mark(f[0], wrong.includes(f)));
     if (wrong.length) { input[wrong[0][0]].focus(); return tell('يرجى مراجعة القيم المحددة بالأحمر.', 'err'); }
     if (calculate().productiveAnnualHours <= 0) return tell('ساعات العمل الفعلية الناتجة يجب أن تكون أكبر من صفر. راجع أيام الإجازات والمغادرة.', 'err');

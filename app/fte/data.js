@@ -47,6 +47,8 @@ window.FTEData = (function () {
     const last = new Map(); for (const m of await PSH.rpc('fte_mail_status', { p_study: study.id })) { const old = last.get(m.unit_id); if (!old || old.at < m.at) last.set(m.unit_id, m); }
     return last;
   }
+  // Ids of units that wait for someone whose link stopped or expired.
+  const stoppedLinks = async study => new Set(await PSH.rpc('fte_stopped_links', { p_study: study.id }));
   const approveReport = study => PSH.rpc('fte_approve_report', { p_study: study.id });
-  return { studiesPage, readStudy, saveMethodology, createStudy, readUnits, detailedUnits, saveUnits, sendSurveys, sendAnswer, readReviews, mailStatus, approveReport };
+  return { studiesPage, readStudy, saveMethodology, createStudy, readUnits, detailedUnits, saveUnits, sendSurveys, sendAnswer, readReviews, mailStatus, stoppedLinks, approveReport };
 })();

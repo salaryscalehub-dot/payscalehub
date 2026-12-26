@@ -179,7 +179,7 @@ function incEmpValidateRow_(row, index, groupIds, period) {
     );
   }
 
-  if (!joiningDate || joiningDate > period.endDate) {
+  if (!joiningDate) {
     throw new Error(
       'تاريخ الالتحاق غير صالح في الصف ' + index
     );

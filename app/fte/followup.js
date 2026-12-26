@@ -5,7 +5,7 @@
   const REVIEW = { 'قيد التدقيق': 'info', 'معتمد': 'paid', 'يحتاج تعديل': 'trial', 'أُرسل للتعديل': 'trial', 'تم التعديل': 'trial' };
   const fact = label => { const v = el('div', { class: 'kpi-value' }, '—'); return { node: el('div', { class: 'card kpi' }, el('div', { class: 'kpi-label' }, label), v), set: x => { v.textContent = x; } }; };
   const facts = ['إجمالي الوحدات التنظيمية', 'الوحدات المرسل لها', 'الوحدات التي ردت', 'الوحدات التي لم ترد بعد'].map(fact), company = el('strong', {}, '—'), period = el('strong', {}, '—'), status = el('strong', {}, '—');
-  const exportAll = el('button', { class: 'alt', disabled: true, onclick: () => excel(() => FTEExport.all(info(), data.detailed)) }, 'تصدير ملف إكسل لجميع الإدارات');
+  const exportAll = el('button', { class: 'alt', disabled: true, onclick: () => excel(() => FTEExport.all(info(), data.detailed)) }, 'تصدير ملف إكسل لجميع الوحدات');
   const next = el('a', { class: 'btn' }, 'الانتقال إلى التقرير النهائي'), back = el('a', { class: 'btn alt' }, 'العودة إلى إرسال الاستبانات'), item = (label, v) => el('div', {}, el('span', {}, label), v);
   const waiting = el('p', { class: 'hint', hidden: true });
   let ctx, data = { units: [], detailed: [] };
@@ -14,11 +14,11 @@
     el('div', { class: 'card factors strip' }, item('الجهة', company), item('فترة الدراسة', period), item('حالة الدراسة', status)), el('div', { class: 'kpis four' }, facts.map(f => f.node)), feedback,
     el('div', { class: 'card part' }, el('div', { class: 'part-head' }, el('div', {}, el('h2', {}, 'حالة الردود والتدقيق'), waiting), exportAll), el('div', { class: 'frame' }, el('table', { class: 'stack lines' }, el('thead', {}, el('tr', {}, HEAD.map(t => el('th', { scope: 'col' }, t)))), body))),
     el('div', { class: 'actions' }, next, back));
-  const say = (t, kind) => feedback.replaceChildren(el('p', { class: 'msg ' + kind }, t)), info = () => ({ org: ctx.org.name, code: ctx.study.code, period_label: ctx.study.period_label });
+  const say = (t, kind) => { feedback.replaceChildren(el('p', { class: 'msg ' + kind }, t)); feedback.scrollIntoView({ block: 'nearest' }); }, info = () => ({ org: ctx.org.name, code: ctx.study.code, period_label: ctx.study.period_label });
   async function excel(make) { feedback.replaceChildren(); try { await FTEExcel.save(make()); say('تم إنشاء ملف الإكسل.', 'ok'); } catch (e) { say(message(e), 'err'); } }
 
   async function draw() {
-    let mails; [data, mails] = await Promise.all([FTEData.detailedUnits(ctx.sb, ctx.study), FTEData.mailStatus(ctx.study)]);
+    let mails, stopped; [data, mails, stopped] = await Promise.all([FTEData.detailedUnits(ctx.sb, ctx.study), FTEData.mailStatus(ctx.study), FTEData.stoppedLinks(ctx.study)]);
     const wait = [...mails.values()].filter(m => m.status === 'waiting').length; waiting.hidden = !wait; waiting.textContent = 'رسائل بريد تنتظر الإرسال: ' + wait;
     const f = FTECore.followup(data.units), locked = ctx.org.role === 'viewer', off = locked ? 'صلاحيتك مشاهدة فقط' : null;
     [f.totalUnits, f.sentUnits, f.respondedUnits, f.pendingUnits].forEach((n, i) => facts[i].set(n)); exportAll.disabled = !data.units.length;
@@ -27,7 +27,7 @@
       // the email of a finished step says nothing more: an answer arrived, or the reviewer decided
       const x = f.units[i], d = data.detailed[i], m = mails.get(u.id), open = m && (m.purpose === 'survey' ? !x.responded : x.reviewStatus === { review: 'قيد التدقيق', edit: 'أُرسل للتعديل' }[m.purpose]);
       return el('tr', {}, cell(0, String(i + 1)), cell(1, el('strong', {}, u.name), el('div', { class: 'hint' }, u.manager_name)),
-        cell(2, el('div', { class: 'tags' }, el('span', { class: 'tag ' + (x.responded ? 'paid' : x.sent ? 'trial' : '') }, x.responded ? 'رد' : x.sent ? 'بانتظار الرد' : 'لم يُرسل'), x.responded && el('span', { class: 'tag ' + (REVIEW[x.reviewStatus] || '') }, x.reviewStatus)), open && FTELinks.state(m)),
+        cell(2, el('div', { class: 'tags' }, el('span', { class: 'tag ' + (x.responded ? 'paid' : x.sent ? 'trial' : '') }, x.responded ? 'رد' : x.sent ? 'بانتظار الرد' : 'لم يُرسل'), x.responded && el('span', { class: 'tag ' + (REVIEW[x.reviewStatus] || '') }, x.reviewStatus)), stopped.has(u.id) ? FTELinks.stopped() : open && FTELinks.state(m)),
         cell(3, date(u.sent_at) || '—'), cell(4, date(u.response_at) || '—'),
         cell(5, x.responded ? el('div', { class: 'foot' }, small('عرض', () => details(u, d, 'view')), small('إكسل', () => excel(() => FTEExport.unit(info(), d)))) : '—'),
         cell(6, x.responded ? el('div', { class: 'foot' }, small('إرسال للتدقيق', () => details(u, d, 'review'), locked, off), small('إعادة للتعديل', () => details(u, d, 'edit'), locked, off))

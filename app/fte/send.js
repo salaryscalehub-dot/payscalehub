@@ -12,15 +12,15 @@
     el('div', { class: 'card part' }, el('div', { class: 'part-head' }, el('div', {}, el('h2', {}, 'الوحدات التنظيمية'), el('p', { class: 'lead' }, 'كل رابط خاص بوحدة واحدة، ويعمل 90 يوماً، ويُستعمل مرة واحدة.'), waiting), all),
       el('div', { class: 'frame' }, el('table', { class: 'stack lines' }, el('thead', {}, el('tr', {}, HEAD.map(t => el('th', { scope: 'col' }, t)))), body))),
     el('div', { class: 'actions' }, next, back));
-  const say = (t, kind) => feedback.replaceChildren(el('p', { class: 'msg ' + kind }, t));
+  const say = (t, kind) => { feedback.replaceChildren(el('p', { class: 'msg ' + kind }, t)); feedback.scrollIntoView({ block: 'nearest' }); };
 
   async function draw() {
-    let mails; [units, mails] = await Promise.all([FTEData.readUnits(ctx.sb, ctx.study), FTEData.mailStatus(ctx.study)]); const state = FTECore.followup(units), unsent = state.units.filter(u => !u.sent).length, locked = ctx.org.role === 'viewer';
+    let mails, stopped; [units, mails, stopped] = await Promise.all([FTEData.readUnits(ctx.sb, ctx.study), FTEData.mailStatus(ctx.study), FTEData.stoppedLinks(ctx.study)]); const state = FTECore.followup(units), unsent = state.units.filter(u => !u.sent).length, locked = ctx.org.role === 'viewer';
     total.set(units.length); sentCount.set(units.length - unsent); left.set(unsent); all.disabled = locked || !unsent;
     all.textContent = !units.length ? 'لا توجد وحدات تنظيمية' : unsent ? 'إرسال لجميع الوحدات غير المرسلة' : 'أُرسلت الاستبانة لجميع الوحدات';
     const wait = [...mails.values()].filter(m => m.status === 'waiting').length; waiting.hidden = !wait; waiting.textContent = 'رسائل بريد تنتظر الإرسال: ' + wait;
     const cell = (i, ...x) => el('td', { 'data-label': HEAD[i] }, x);
-    body.replaceChildren(...(units.length ? units.map((u, i) => { const sent = state.units[i].sent; return el('tr', {}, cell(0, String(i + 1)), cell(1, el('strong', {}, u.name)), cell(2, u.manager_name), cell(3, el('span', { class: 'tag ' + (sent ? 'paid' : 'trial') }, sent ? 'أُرسل' : 'لم يُرسل'), state.units[i].responded ? null : FTELinks.state(mails.get(u.id))), cell(4, u.sent_at ? date(u.sent_at) + ' - ' + FTEExport.dateTime(u.sent_at).slice(-5) : '—'),
+    body.replaceChildren(...(units.length ? units.map((u, i) => { const sent = state.units[i].sent; return el('tr', {}, cell(0, String(i + 1)), cell(1, el('strong', {}, u.name)), cell(2, u.manager_name), cell(3, el('span', { class: 'tag ' + (sent ? 'paid' : 'trial') }, sent ? 'أُرسل' : 'لم يُرسل'), state.units[i].responded ? null : stopped.has(u.id) ? FTELinks.stopped() : FTELinks.state(mails.get(u.id))), cell(4, u.sent_at ? date(u.sent_at) + ' - ' + FTEExport.dateTime(u.sent_at).slice(-5) : '—'),
       cell(5, el('button', { class: 'alt small', disabled: sent || locked, title: sent ? 'لإعادة الإرسال افتح صفحة متابعة الردود' : locked ? 'صلاحيتك مشاهدة فقط' : null, onclick: () => ask([u]) }, sent ? 'تم الإرسال' : 'إرسال'))); })
       : [el('tr', {}, el('td', { colspan: 6, class: 'empty' }, 'لا توجد وحدات تنظيمية محفوظة لهذه الدراسة.'))]));
   }
