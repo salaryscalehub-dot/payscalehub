@@ -17,7 +17,10 @@ INCPage.start(async ({ sb, org, view, say }) => {
   async function remove(s) {
     if (!await INCUI.ask('حذف الدراسة نهائياً', `ستُحذف الدراسة «${s.study_name}» مع موظفيها ونتائجها، ولا يمكن استرجاعها بعد الحذف.`, 'حذف الدراسة نهائياً', 'إبقاء الدراسة')) return;
     say('');
-    try { await busy('جارٍ حذف الدراسة', async () => { await INCData.deleteStudy(sb, s); await draw(); }); say(`حُذفت الدراسة «${s.study_name}».`, 'ok'); } catch (e) { say(message(e)); }
+    try { await busy('جارٍ حذف الدراسة', async () => { await INCData.deleteStudy(sb, s); await draw(); }); say(`حُذفت الدراسة «${s.study_name}».`, 'ok'); } catch (e) {
+      if (e.code !== 'PT409') return say(message(e));
+      await draw().catch(() => 0); say(`لم تُحذف الدراسة «${s.study_name}»، لأنها عُدّلت بعد أن فتحت القائمة. حدّثنا القائمة الآن. راجع الدراسة، ثم احذفها إن أردت.`);
+    }
   }
 
   async function draw() {

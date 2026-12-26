@@ -42,7 +42,10 @@
       return wrong;
     }
     function show(keep) { if (!check() && onlyBad) { onlyBad = false; check(); } shown.length = 0; const found = matches(search.value); grid.set(rows.filter(r => found(r) && (!onlyBad || Object.keys(info.get(r).errors).length)), keep); }
-    async function remove(r) { if (await ask('حذف موظف', `سيُحذف «${r.employeeName || r.employeeId || 'سجل جديد'}» من هذه الدراسة عند حفظ الصفحة.`, 'حذف الموظف')) { rows.splice(rows.indexOf(r), 1); touch(); show(true); } }
+    async function remove(r) {
+      const id = String(r.employeeId || '').trim(), name = String(r.employeeName || '').trim(), twin = id && rows.some(x => x !== r && String(x.employeeId || '').trim() === id);
+      const who = name ? `الموظف «${name}»${id && ` (رقمه ${id})`}` : id ? `السجل الذي رقمه «${id}» ولا اسم فيه` : 'السجل الجديد الذي لا رقم فيه ولا اسم';
+      if (await ask('حذف موظف', `سيُحذف ${who} من هذه الدراسة عند حفظ الصفحة.${twin ? ' ويبقى السجل الآخر الذي يحمل الرقم نفسه.' : ''}`, 'حذف الموظف', 'إبقاء الموظف')) { rows.splice(rows.indexOf(r), 1); touch(); show(true); } }
     function add() { rows.unshift({ employeeId: '', employeeName: '', groupCode: '', basicSalary: '', joiningDate: '', [key]: '' }); search.value = ''; onlyBad = false; touch(); show(); shown[0][1].querySelector('input').focus(); }
 
     // new rows from a pasted table or a file; saved only with the page

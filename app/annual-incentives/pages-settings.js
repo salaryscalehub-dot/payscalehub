@@ -5,17 +5,22 @@
   const label = (title, input) => [el('label', { for: input.id }, title), input];
   const number = (id, value, disabled) => el('input', { id, value, disabled, inputmode: 'decimal', autocomplete: 'off', class: 'num' });
 
+  // A text field of one line that grows with its text, so a long text is read whole on a phone too
+  const fit = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + 'px'; };
+  const grower = new ResizeObserver(seen => seen.forEach(({ target: t }) => { if (t.offsetWidth && t.offsetWidth !== t.fitted) { t.fitted = t.offsetWidth; fit(t); } }));
+  const longText = attrs => { const t = el('textarea', { rows: 1, ...attrs, oninput: ev => { if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/[\r\n]+/g, ' '); fit(t); attrs.oninput(ev); }, onkeydown: ev => { if (ev.key === 'Enter') ev.preventDefault(); } }); t.value = attrs.value; grower.observe(t); return t; };
+
   // Editable rows. columns = [{ key, title, num, wide }]; code(row) is the code of a row.
   function editor(rows, columns, { code, add, blank, changed }) {
     const body = el('tbody');
     const edit = () => { changed(); draw(); body.dispatchEvent(new Event('change', { bubbles: true })); };
     function draw() {
       body.replaceChildren(...rows.map((r, i) => el('tr', {}, code && el('td', { 'data-label': 'الرمز', class: 'code' }, code(r)),
-        columns.map(c => el('td', { 'data-label': c.title, class: c.wide ? 'wide' : c.num ? 'narrow' : null }, el('input', { value: r[c.key] == null ? '' : r[c.key], 'aria-label': `${c.title}، الصف ${i + 1}`, inputmode: c.num && 'decimal', class: c.num && 'num', autocomplete: 'off', oninput: ev => { r[c.key] = c.num ? digits(ev.target.value) : ev.target.value; changed(); } }))),
+        columns.map(c => el('td', { 'data-label': c.title, class: c.wide ? 'wide' : c.num ? 'narrow' : null }, (c.wide ? longText : a => el('input', a))({ value: r[c.key] == null ? '' : r[c.key], 'aria-label': `${c.title}، الصف ${i + 1}`, inputmode: c.num && 'decimal', class: c.num && 'num', autocomplete: 'off', oninput: ev => { r[c.key] = c.num ? digits(ev.target.value) : ev.target.value; changed(); } }))),
         el('td', {}, el('button', { type: 'button', class: 'link danger', disabled: rows.length < 2, 'aria-label': 'حذف الصف ' + (i + 1), onclick: () => { rows.splice(i, 1); edit(); } }, 'حذف')))));
     }
     draw();
-    return el('div', {}, el('div', { class: 'editor' }, table([code && 'الرمز', ...columns.map(c => c.title), 'الإجراء'].filter(Boolean), body)), el('button', { type: 'button', class: 'alt add', onclick: () => { rows.push(blank()); edit(); const last = body.lastChild.querySelector('input'); last.focus(); } }, add));
+    return el('div', {}, el('div', { class: 'editor' }, table([code && 'الرمز', ...columns.map(c => c.title), 'الإجراء'].filter(Boolean), body)), el('button', { type: 'button', class: 'alt add', onclick: () => { rows.push(blank()); edit(); const last = body.lastChild.querySelector('input,textarea'); last.focus(); } }, add));
   }
 
   // ---------- entitlement ----------
@@ -30,7 +35,7 @@
     const key = isBonus ? 'code' : 'categoryId', next = m => checks.nextCode(isBonus, m, [...(study.issuedIds || []), ...study.employees.map(e => e.groupCode), ...sets[m].map(r => r[key])]);
     if (isBonus && saved) sets[mode].forEach((r, i) => { r.code = r.code || checks.firstCode(true, mode, i); });
     for (const m of ['grade', 'category']) sets[m].forEach(r => { r[key] = r[key] || next(m); });
-    const box = el('div'), summary = el('p', { class: 'hint', role: 'status' }), moved = el('p', { class: 'msg warn', role: 'status', hidden: true });
+    const box = el('div'), summary = el('p', { class: 'hint', role: 'status' }), moved = el('p', { class: 'msg warn after', role: 'status', hidden: true });
     function describe() {
       const rows = sets[mode], values = rows.flatMap(r => isBonus ? [r.rate] : LEVELS.map(p => r[p.key])).filter(v => String(v).trim() !== '' && Number.isFinite(Number(v))).map(Number);
       summary.textContent = `عدد ${mode === 'grade' ? 'المجموعات' : 'الفئات'}: ${rows.length}` + (values.length ? `، والنسب من ${percent(Math.min(...values))} إلى ${percent(Math.max(...values))}.` : '.');
