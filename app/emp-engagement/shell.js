@@ -27,7 +27,7 @@ window.EngPage = (function () {
   const home = text => el('a', { class: 'btn', href: HOME }, text);
 
   async function start(render) {
-    drawStages();
+    drawStages(); if (!view.hasChildNodes()) view.append(el('div', { class: 'skeleton', role: 'status', 'aria-label': 'جارٍ تحميل الصفحة' }));   // replaced by the page's first drawing
     document.body.classList.add('eng');
     document.body.append(
       el('aside', { class: 'side' },

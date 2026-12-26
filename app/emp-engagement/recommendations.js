@@ -19,7 +19,12 @@ EngPage.start(async ({ sb, org, view, say, study, canEdit, go }) => {
       x.gaps.length ? el('ol', { class: 'gaps' }, x.gaps.map(q => el('li', {}, el('div', {}, el('strong', {}, statement(q)), el('p', { class: 'hint' }, 'السؤال: ' + q.questionText), P.size(q.gapPercent)), el('div', {}, q.recommendation ? P.bullets(q.recommendation) : el('p', { class: 'hint' }, 'لم تتم إضافة توصية معتمدة لهذا السؤال بعد.')))) ) : el('p', { class: 'hint' }, count ? '' : 'لم تظهر فجوات تستدعي المعالجة ضمن هذا المحور.'),
       x.custom.length > 0 && el('p', { class: 'hint' }, `منها في الأسئلة المخصصة: ${x.custom.length}. تفاصيلها في قسم فجوات الأسئلة المخصصة أدناه.`)); }));
     if (!list.length) body.replaceChildren(el('p', { class: 'empty' }, 'لا توجد نتائج مطابقة. غيّر المحور أو المستوى أو عبارة البحث.'));
-    found.textContent = 'عدد الفجوات الظاهرة: ' + n;
+    found.textContent = 'عدد الفجوات الظاهرة: ' + n; filterCustom(list);
+  }
+  // hidden, not drawn again, so a recommendation being written is not lost
+  function filterCustom(list) {
+    const shown = new Set(list.flatMap(x => x.custom)), items = custom.querySelectorAll('.alone');
+    a.gaps.customQuestions.forEach((q, i) => { if (items[i]) items[i].hidden = !shown.has(q); }); custom.hidden = !shown.size;
   }
   function drawCustom() {
     custom.replaceChildren(el('h2', {}, 'فجوات الأسئلة المخصصة'), el('p', { class: 'hint' }, 'هذه الأسئلة أضافتها الشركة، فتوصياتها يكتبها مسؤول الدراسة.'), ...a.gaps.customQuestions.map((q, i) => {
@@ -48,9 +53,9 @@ EngPage.start(async ({ sb, org, view, say, study, canEdit, go }) => {
       }); figures(); draw();
     } catch (e) { say(message(e)); scrollTo(0, 0); }
   }
-  view.replaceChildren(head(el('button', { class: 'alt', id: 'excel', onclick: excel }, 'تصدير إكسل'), el('button', { id: 'print', onclick: () => { drawCustom(); all(true); print(); } }, 'طباعة التقرير أو حفظه')), el('section', { class: 'card' }, el('h2', {}, 'معلومات الدراسة والمشاركة'), P.studyFacts(org, study, a)), summary,
+  view.replaceChildren(head(el('button', { class: 'alt', id: 'excel', onclick: excel }, 'تصدير إكسل'), el('button', { id: 'print', onclick: () => { drawCustom(); draw(); all(true); print(); } }, 'طباعة التقرير أو حفظه')), el('section', { class: 'card' }, el('h2', {}, 'معلومات الدراسة والمشاركة'), P.studyFacts(org, study, a)), summary,
     el('section', { class: 'card' }, el('h2', {}, 'الفجوات والتوصيات حسب المحاور'), el('p', { class: 'hint' }, 'الفجوة = غير موافق + غير موافق بشدة. تظهر من 25% فأكثر، ولا تدخل فيها الإجابات المحايدة.'),
       el('div', { class: 'filters no-print' }, axis, size, search, el('button', { type: 'button', class: 'alt', onclick: () => all(true) }, 'توسيع الكل'), el('button', { type: 'button', class: 'alt', onclick: () => all(false) }, 'طي الكل')), found, body), custom,
     el('div', { class: 'next' }, el('a', { class: 'btn', href: go('initiatives') }, 'الانتقال إلى المبادرات')));
-  figures(); draw(); drawCustom();
+  figures(); drawCustom(); draw();
 });
