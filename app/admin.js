@@ -200,7 +200,7 @@
   const log = d => listing(logList, { rows: d.log, total: d.total, search: 'ابحث باسم الشركة أو بريد المنفّذ', none: 'لا توجد عمليات مسجلة.', heads: ['العملية', 'الشركة', 'المنفّذ', 'التفاصيل', 'الوقت'],
     words: x => [x.org_name, x.actor],
     row: x => el('tr', {}, td(ACTION[x.action] || 'عملية أخرى'), td(x.org_id && x.org_name ? el('a', { href: '#org/' + x.org_id }, x.org_name) : ''), td(x.actor ? el('bdi', {}, x.actor) : 'المنصة'),
-      td([x.tool_name, x.days && 'الأيام: ' + x.days, x.reason && 'السبب: ' + x.reason, x.note && 'ملاحظة: ' + x.note].filter(Boolean).join('، ')), td(time(x.at))),
+      td([x.tool_name, x.study && 'الدراسة: ' + x.study, x.days && 'الأيام: ' + x.days, x.reason && 'السبب: ' + x.reason, x.note && 'ملاحظة: ' + x.note].filter(Boolean).join('، ')), td(time(x.at))),
     filters: [{ key: 'action', label: 'العملية', options: [['', 'كل العمليات'], ...distinct(d.log, x => ACTION[x.action] && x.action, x => ACTION[x.action])], test: (x, v) => x.action === v }] });
 
   // What the customer sees on their own page, read only. No studies, employees or salaries are loaded here.
