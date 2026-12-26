@@ -172,10 +172,10 @@
           el('button', { class: 'full alt', type: 'button', onclick: () => suspend(o, !o.suspended_at) }, o.suspended_at ? 'إعادة تفعيل الحساب' : 'إيقاف الحساب'))))];
   }
 
-  const editTool = t => ask({ title: 'تعديل ' + t.name, lead: 'السعر الجديد للطلبات القادمة فقط، ولا يغيّر الطلبات المرسلة.', ok: 'حفظ التعديل', wait: 'جارٍ حفظ التعديل', done: 'تم حفظ التعديل.',
-    fields: [input('السعر بالريال', 'price', { type: 'number', min: 1, max: 1000000, step: 1, value: t.price }), input('الوصف الذي يراه العميل', 'description', { maxlength: 160, value: t.description })],
+  const editTool = t => ask({ title: 'تعديل ' + t.name, lead: 'يظهر السعر الجديد للعملاء فوراً، ولا يغيّر الطلبات المرسلة.', ok: 'حفظ التعديل', wait: 'جارٍ حفظ التعديل', done: 'تم حفظ التعديل.',
+    fields: [input('السعر السنوي بالريال', 'price', { type: 'number', min: 1, max: 1000000, step: 1, value: t.price }), input('الوصف الذي يراه العميل', 'description', { maxlength: 160, value: t.description })],
     work: v => rpc('web_admin_save_tool', { p_code: t.code, p_price: Number(v.price), p_description: v.description }) });
-  const tools = d => [table(['الأداة', 'السعر', 'شركات في التجربة', 'شركات مشتركة', 'الحالة', 'الإجراء'], d.tools.map(t => el('tr', {}, td(t.name, hint(t.description || 'لا يوجد وصف')), td(money(t.price)), td(String(t.trial || 0)), td(String(t.paid || 0)),
+  const tools = d => [table(['الأداة', 'السعر السنوي', 'شركات في التجربة', 'شركات مشتركة', 'الحالة', 'الإجراء'], d.tools.map(t => el('tr', {}, td(t.name, hint(t.description || 'لا يوجد وصف')), td(money(t.price)), td(String(t.trial || 0)), td(String(t.paid || 0)),
     td(tag(t.available ? ['paid', 'متاحة للعملاء'] : ['', 'قريباً'])), td(el('button', { class: 'alt', onclick: () => editTool(t) }, 'تعديل السعر والوصف')))), 'لا توجد أدوات.')];
 
   const logList = {};

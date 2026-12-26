@@ -110,7 +110,7 @@
       el('div', { class: 'foot' },
         open && (t.available && TOOL_URL[t.code] ? el('a', { class: 'btn', href: TOOL_URL[t.code] + '?org=' + org.id }, 'فتح الأداة') : el('span', { class: 'hint' }, 'الأداة قيد التجهيز وستُفتح هنا.')),
         t.available && t.state !== 'paid' && (t.pending_request ? el('span', { class: 'hint' }, 'طلب الشراء قيد المراجعة.')
-          : org.role === 'owner' && el('button', { class: open ? 'alt' : '', onclick: () => buy(org, t) }, 'شراء: ' + money(t.price)))));
+          : org.role === 'owner' && el('button', { class: open ? 'alt' : '', onclick: () => buy(org, t) }, 'شراء: ' + money(t.price) + ' سنوياً'))));
   }
   function dashboard(ws, info) {
     const openInfo = o => async () => { say(''); try { await busy('جارٍ التحميل', () => profile(o)); } catch (e) { say(message(e)); } };
@@ -129,7 +129,7 @@
         await busy('جارٍ إرسال طلب الشراء', () => rpc('request_purchase', { p_org: org.id, p_tool: t.code, p_reference: v.reference || null, p_note: v.note || null }));
         $('buy').close(); await route(); say('وصل طلبك. نراجعه ونفعّل الأداة بعد تأكيد الحوالة.', true);
       } catch (e) { err.replaceChildren(el('p', { class: 'msg err' }, message(e))); btn.disabled = false; }
-    } }, el('h2', { id: 'buyTitle' }, 'شراء ' + t.name), el('p', {}, 'المبلغ: ' + money(t.price) + ' بحوالة بنكية. تُفعّل الأداة بعد تأكيد الحوالة.'), err,
+    } }, el('h2', { id: 'buyTitle' }, 'شراء ' + t.name), el('p', {}, 'المبلغ: ' + money(t.price) + ' لاشتراك سنة واحدة، بحوالة بنكية. تُفعّل الأداة بعد تأكيد الحوالة.'), err,
       field('رقم مرجع الحوالة (اختياري)', { name: 'reference', maxlength: 100, required: false }),
       field('ملاحظة (اختياري)', { name: 'note', maxlength: 500, required: false }),
       el('div', { class: 'row' }, btn, el('button', { type: 'button', class: 'alt', onclick: () => $('buy').close() }, 'إلغاء')));

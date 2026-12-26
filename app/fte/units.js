@@ -31,6 +31,7 @@
   function mark(input, wrong) { const td = input.parentNode; td.querySelector('.field-error')?.remove(); input.toggleAttribute('aria-invalid', !!wrong); if (wrong) td.append(el('p', { class: 'field-error' }, wrong)); }
   const name = r => r.f.name.value.trim(), byKey = k => rows().find(r => r.key === k);
   function refresh() { rows().forEach((r, i) => { r.cells[0].textContent = i + 1; }); total.textContent = rows().filter(name).length; }
+  const key = r => name(r).replace(/\s+/g, ' ').toLowerCase();
   const under = (r, top) => { for (let p = r, n = 0; p && n < 1001; p = byKey(p.parent), n++) if (p === top) return true; return false; };
   // Choices are filled when the list opens: a thousand units would need a million of them. A unit cannot go under itself or its own branch.
   function choices(r) {
@@ -43,11 +44,14 @@
     const f = { name: el('input', { maxlength: 200, placeholder: 'اسم الوحدة', oninput: () => { refresh(); rows().filter(x => x.parent === r.key).forEach(showParent); } }),
       parent: el('select', { onfocus: () => choices(r), onmousedown: ev => { if (document.activeElement !== ev.target) choices(r); }, onchange: ev => { r.parent = ev.target.value; } }, el('option', { value: '' }, MAIN)),
       manager: el('input', { maxlength: 150, placeholder: 'اسم المسؤول' }), email: el('input', { type: 'email', maxlength: 200, placeholder: 'name@example.com' }) };
+    // an open link stops when the email changes, so the page says so before saving
+    const waiting = u.id && (['أُرسل', 'لم يرد'].includes(u.response_status) || u.review_status === 'أُرسل للتعديل'), warn = el('p', { class: 'hint', hidden: true }, 'عند الحفظ يتوقف الرابط المرسل سابقًا. أنشئ رابطًا جديدًا من صفحة متابعة الردود.');
+    if (waiting) f.email.addEventListener('input', () => { warn.hidden = f.email.value.trim().toLowerCase() === u.manager_email.toLowerCase(); });
     const sent = u.id && u.response_status !== 'لم يُرسل';
     const r = el('tr', {}, el('td', { class: 'no' }), Object.values(f).map((x, i) => { x.setAttribute('aria-label', HEAD[i + 1]); return el('td', { 'data-label': HEAD[i + 1] }, x); }),
       el('td', {}, el('button', { type: 'button', class: 'remove', disabled: !!sent, 'aria-label': 'حذف الوحدة', title: sent ? 'لا يمكن حذف وحدة تم إرسال الاستبانة لها.' : 'حذف', onclick: () => remove(r) }, '×')));
     Object.assign(r, { f, id: u.id || '', key: u.id || 'new-' + ++keys, parent: u.parent_id || '' });
-    f.name.value = u.name || ''; f.manager.value = u.manager_name || ''; f.email.value = u.manager_email || ''; body.append(r); return r;
+    f.email.after(warn); f.name.value = u.name || ''; f.manager.value = u.manager_name || ''; f.email.value = u.manager_email || ''; body.append(r); return r;
   }
   function remove(r) {
     const branch = rows().filter(x => x.parent === r.key); r.remove(); branch.forEach(x => { x.parent = ''; showParent(x); });
@@ -60,8 +64,9 @@
     const used = rows().filter(r => name(r) || r.f.manager.value.trim() || r.f.email.value.trim());
     rows().forEach(r => ['name', 'manager', 'email'].forEach(k => mark(r.f[k], '')));
     if (!used.length) { say('يرجى إضافة وحدة تنظيمية واحدة على الأقل.'); return rows()[0].f.name.focus(); }
-    used.forEach(r => { mark(r.f.name, !name(r) && 'مطلوب.'); mark(r.f.manager, !r.f.manager.value.trim() && 'مطلوب.'); mark(r.f.email, !FTECore.isEmail(r.f.email.value) && 'بريد غير صحيح.'); });
-    const first = body.querySelector('[aria-invalid]'); if (first) { say('يرجى استكمال الحقول المحددة والتأكد من صحة البريد الإلكتروني.'); return first.focus(); }
+    const names = used.map(key);
+    used.forEach((r, i) => { mark(r.f.name, !name(r) ? 'مطلوب.' : names.indexOf(names[i]) !== i && 'اسم الوحدة مكرر.'); mark(r.f.manager, !r.f.manager.value.trim() && 'مطلوب.'); mark(r.f.email, !FTECore.isEmail(r.f.email.value) && 'بريد غير صحيح.'); });
+    const first = body.querySelector('[aria-invalid]'); if (first) { say('يرجى استكمال الحقول المحددة، والتأكد من صحة البريد وعدم تكرار أسماء الوحدات.'); return first.focus(); }
     save.disabled = true;
     try { await busy('جارٍ حفظ الوحدات التنظيمية', () => FTEData.saveUnits(ctx.study, subject.value.trim(), text.value.trim(), used.map(r => ({ id: r.id, key: r.key, parent_key: r.parent, name: name(r), manager_name: r.f.manager.value.trim(), manager_email: r.f.email.value.trim() })))); }
     catch (e) { save.disabled = false; return say(message(e)); }

@@ -39,6 +39,8 @@ window.FTEData = (function () {
     const link = FTELinks.address(await PSH.rpc('fte_send_answer', { p_unit: unit.id, p_purpose: purpose, p_email: email, p_notes: notes })), v = { org: org.name, unit: unit.name, link };
     return { unit: unit.name, to: purpose === 'edit' ? unit.manager_name : 'المدقق', email: purpose === 'edit' ? unit.manager_email : email, link, ...FTEMessages[purpose](v) };
   }
+  // Decisions of reviewers on one unit, newest first.
+  const readReviews = async (sb, unit) => (await readAll(sb, 'fte_reviews', '*', { unit_id: unit.id })).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
   const approveReport = study => PSH.rpc('fte_approve_report', { p_study: study.id });
-  return { studiesPage, readStudy, saveMethodology, createStudy, readUnits, detailedUnits, saveUnits, sendSurveys, sendAnswer, approveReport };
+  return { studiesPage, readStudy, saveMethodology, createStudy, readUnits, detailedUnits, saveUnits, sendSurveys, sendAnswer, readReviews, approveReport };
 })();

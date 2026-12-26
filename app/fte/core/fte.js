@@ -1,4 +1,4 @@
-// Workload calculations of the FTE tool, moved from tools/fte (Code.js, Methodology.html). Only the rounding of an exact .30 differs (ف3).
+// Workload calculations of the FTE tool, moved from tools/fte (Code.js, Methodology.html). Two results differ: the rounding of an exact .30 (ف3) and several changes on one task (ف4).
 // Input rows have the column names of the fte_ tables; results have the field names of the original functions, so both can be compared.
 // Behaviours ف1 to ف25 in docs/tools/fte.md are kept on purpose. platform/tests/fte/core.test.cjs runs the original next to this file.
 // annualHours, methodology and round2 also exist in SQL (private.fte_*), because answers arrive from people without an account.
@@ -115,9 +115,10 @@ function unitResult(unit, available) {
   const total = sum(unit.currentTasks, 'annualHours'), current = unit.responded ? total / available : 0;
   const headcount = unit.responded ? num(unit.currentHeadcount) : 0, hoursByName = {};
   unit.currentTasks.forEach(t => { const k = taskKey(t.taskName); if (k) hoursByName[k] = num(t.annualHours); });   // same name twice: the last one counts (ف4)
-  let extra = 0;
-  unit.futureTasks.forEach(t => { const k = taskKey(t.linkedTaskName), hours = num(t.annualHours);
-    extra += text(t.impactType) === 'existing' ? hours - (Object.hasOwn(hoursByName, k) ? hoursByName[k] : 0) : hours; });
+  // Changed from the original (ف4): several changes on one task take away its current hours once, not once each.
+  let extra = 0; const taken = new Set();
+  unit.futureTasks.forEach(t => { const k = taskKey(t.linkedTaskName); extra += num(t.annualHours);
+    if (text(t.impactType) === 'existing' && Object.hasOwn(hoursByName, k) && !taken.has(k)) { taken.add(k); extra -= hoursByName[k]; } });
   const extraFte = unit.responded ? extra / available : 0, future = Math.max(current + extraFte, 0);
   return { unitId: unit.unitId, unitName: unit.unitName, responded: unit.responded, responseStatus: unit.responseStatus, reviewStatus: unit.reviewStatus,
     currentHeadcount: round2(headcount), totalCurrentAnnualHours: round2(total), currentFte: round2(current), currentGap: round2(headcount - current),
