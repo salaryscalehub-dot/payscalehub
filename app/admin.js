@@ -60,10 +60,12 @@
   // wa.me needs the international number without signs. A local Saudi mobile (05 or 5) gets 966.
   const waNumber = v => { const n = (v || '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/\D/g, '').replace(/^00/, ''); return /^0?5\d{8}$/.test(n) ? '966' + n.replace(/^0/, '') : n; };
   // Sign-in details, ready to send. password is null when the customer has already chosen their own.
-  function access({ id, org, name, email, phone, password }) {
+  function access({ id, org, name, email, phone, password, first }) {
     const url = 'https://payscalehub.com/app/', status = el('div', { role: 'status' }), tell = (t, ok) => status.replaceChildren(el('p', { class: 'msg ' + (ok ? 'ok' : 'err') }, t));
-    const text = ['مرحباً' + (name ? ' ' + name : '') + '،', 'حساب ' + org + ' في منصة PayScale Hub جاهز.', '', 'رابط الدخول: ' + url, 'اسم المستخدم: ' + email,
-      password ? 'كلمة المرور: ' + password : 'كلمة المرور: التي اخترتها. وإن نسيتها فاضغط "نسيت كلمة المرور".', ...(password ? ['', 'يمكنك تغيير كلمة المرور بعد الدخول.'] : [])].join('\n');
+    // first: nobody has entered yet, so the message introduces the platform (owner's wording). The same words as trialLetter in functions/send-access.
+    const text = (first && password ? ['مرحباً' + (name ? ' ' + name : '') + '،', '', 'معك PayScale Hub، منصة عربية متخصصة في التطوير التنظيمي والموارد البشرية.', '', 'جهّزنا لك نسخة تجريبية باسم ' + org + '، لتجرب أدواتنا الست بنفسك: سلم الرواتب، والحوافز السنوية، وإدارة الأداء، وارتباط الموظفين، وتقييم النضج، وتخطيط القوى العاملة.', '',
+      'المدة 14 يوماً مجاناً، وتبدأ من أول دخول لك.', '', 'رابط الدخول: ' + url, 'اسم المستخدم: ' + email, 'كلمة المرور: ' + password, '', 'يسعدنا أن نساعدك في أي خطوة.'] : ['مرحباً' + (name ? ' ' + name : '') + '،', 'حساب ' + org + ' في منصة PayScale Hub جاهز.', '', 'رابط الدخول: ' + url, 'اسم المستخدم: ' + email,
+      password ? 'كلمة المرور: ' + password : 'كلمة المرور: التي اخترتها. وإن نسيتها فاضغط "نسيت كلمة المرور".', ...(password ? ['', 'يمكنك تغيير كلمة المرور بعد الدخول.'] : [])]).join('\n');
     const wa = 'https://wa.me/' + waNumber(phone) + '?text=' + encodeURIComponent(text);
     const mail = async () => { status.replaceChildren(); try { const r = await busy('جارٍ إرسال الإيميل', () => server('send-access', { org_id: id })); tell('أُرسلت الرسالة إلى ' + r.email + '.', true); } catch (e) { tell(message(e)); } };
     const waLink = (label, more) => el('a', { class: 'btn' + (more.cls || ''), id: more.id, target: '_blank', rel: 'noopener', href: wa, onclick: more.onclick }, label);
@@ -80,7 +82,7 @@
       input('البريد الإلكتروني', 'email', { type: 'email', maxlength: 200, dir: 'ltr' }), input('الجوال (اختياري، للواتساب)', 'phone', { type: 'tel', maxlength: 20, dir: 'ltr', required: false })],
     work: async v => {
       const data = await server('create-account', v);
-      return () => access({ id: data.org_id, org: v.company, name: v.name, email: data.email, phone: v.phone, password: data.password });
+      return () => access({ id: data.org_id, org: v.company, name: v.name, email: data.email, phone: v.phone, password: data.password, first: true });
     } });
 
   const HEADS = ['الشركة', 'الأداة', 'المبلغ', 'مرجع الحوالة', 'التاريخ', 'الحالة', 'الإجراء'];
@@ -165,7 +167,7 @@
         el('div', {}, el('h2', {}, 'المستخدمون'), table(['الاسم', 'البريد', 'الدور', 'آخر دخول'], d.members.map(m => el('tr', {}, td(m.name || 'غير مسجّل'), td(el('bdi', {}, m.email)), td(ROLE[m.role]), td(m.last_sign_in_at ? time(m.last_sign_in_at) : 'لم يدخل بعد'))), 'لا يوجد مستخدمون.'))),
       el('div', { class: 'stack' }, el('a', { class: 'btn alt', href: '#preview/' + o.id }, 'معاينة بوابة العميل'),
         el('div', { class: 'card' }, el('h2', {}, 'حساب الدخول'), hint(o.waiting ? 'لم يدخل العميل بعد. تبدأ التجربة من أول دخول.' : o.first_password ? 'ما زال العميل يستعمل كلمة المرور الأولى.' : 'اختار العميل كلمة مروره، ولا تظهر لأحد.'),
-          owner.email && el('button', { class: 'full', type: 'button', onclick: () => access({ id: o.id, org: o.name, name: owner.name, email: owner.email, phone: owner.phone, password: o.first_password }) }, 'إرسال بيانات الدخول'),
+          owner.email && el('button', { class: 'full', type: 'button', onclick: () => access({ id: o.id, org: o.name, name: owner.name, email: owner.email, phone: owner.phone, password: o.first_password, first: o.waiting && d.tools.every(t => t.state !== 'paid') }) }, 'إرسال بيانات الدخول'),
           owner.email ? action('إرسال رابط كلمة المرور', 'alt', 'جارٍ إرسال الرابط', 'أُرسل الرابط إلى بريد المالك.', async () => {
             const { error } = await sb.auth.resetPasswordForEmail(owner.email, { redirectTo: new URL('./', location.href).href }); if (error) throw error; }) : hint('لا يوجد مالك مرتبط بالشركة.')),
         el('div', { class: 'card' }, el('h2', {}, 'ملاحظات داخلية'), d.note && hint('آخر تعديل: ' + time(d.note.at)), note,
