@@ -133,13 +133,18 @@
         t.available && (t.pending_request ? el('span', { class: 'hint' }, 'طلب الشراء قيد المراجعة. ', org.role === 'owner' && el('button', { type: 'button', class: 'link', onclick: () => pendingBox(org) }, 'بيانات التحويل'))
           : (t.state !== 'paid' || t.can_renew) && org.role === 'owner' && el('button', { class: open ? 'alt' : '', onclick: () => buy(org, t) }, (t.can_renew ? 'تجديد: ' : 'شراء: ') + money(t.price) + ' سنوياً'))));
   }
-  function dashboard(ws, info) {
+  // Decisions on purchase requests: a note while the latest one stands rejected, and the list of all.
+  const ORDER = { pending: ['trial', 'قيد المراجعة'], approved: ['paid', 'مقبول'], rejected: ['expired', 'مرفوض'] };
+  const rejected = r => r && r.status === 'rejected' && Date.now() - new Date(r.decided_at) < 30 * 864e5 && el('div', { class: 'msg err', id: 'rejected' }, el('b', {}, 'لم يُقبل طلب الشراء: ' + r.tools + '.'), r.reason && el('div', {}, 'السبب: ' + r.reason), el('div', {}, 'إن أرسلت الحوالة فاضغط "شراء" مرة أخرى، واكتب رقم مرجعها.'));
+  const orderList = list => list.length > 0 && el('section', { class: 'orders' }, el('h2', {}, 'طلبات الشراء'), el('div', { class: 'card scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['الطلب', 'الحالة'].map(h => el('th', { scope: 'col' }, h)))),
+    el('tbody', {}, list.map(r => el('tr', {}, el('td', {}, el('b', {}, r.tools), el('p', { class: 'hint' }, date(r.at) + '، ' + money(r.total))), el('td', {}, el('span', { class: 'tag ' + ORDER[r.status][0] }, ORDER[r.status][1]), r.reason && el('p', { class: 'hint' }, r.reason))))))));
+  function dashboard(ws, info, orders) {
     const openInfo = o => async () => { say(''); try { await busy('جارٍ التحميل', () => profile(o)); } catch (e) { say(message(e)); } };
     const missing = o => { const i = o.role === 'owner' && !o.suspended && info.find(x => x.id === o.id); return i && (!i.sector || !i.city || !i.employee_count); };
     show(false, ...ws.orgs.map(o => el('section', {}, el('h1', {}, o.name), o.suspended
       ? el('div', { class: 'card' }, el('h2', {}, 'حساب الشركة موقوف'), el('p', {}, 'الأدوات مقفلة حالياً، وبياناتك محفوظة. تواصل مع إدارة المنصة لإعادة التفعيل.'), el('a', { class: 'btn', href: '../#contact' }, 'تواصل معنا'))
       : [el('p', { class: 'lead' }, 'أدوات شركتك وحالة اشتراكها. ', o.role === 'owner' && el('button', { type: 'button', class: 'link', onclick: openInfo(o) }, 'معلومات الشركة')),
-        missing(o) && el('p', { class: 'hint', id: 'remind' }, 'معلومات الشركة غير مكتملة. ', el('button', { type: 'button', class: 'link', onclick: openInfo(o) }, 'إكمالها الآن')), el('div', { class: 'grid' }, o.tools.map(t => toolCard(o, t)))])));
+        missing(o) && el('p', { class: 'hint', id: 'remind' }, 'معلومات الشركة غير مكتملة. ', el('button', { type: 'button', class: 'link', onclick: openInfo(o) }, 'إكمالها الآن')), rejected(orders.find(r => r.org === o.id)), el('div', { class: 'grid' }, o.tools.map(t => toolCard(o, t))), orderList(orders.filter(r => r.org === o.id))])));
   }
   const copyButton = (text, label) => { const b = el('button', { type: 'button', class: 'alt', 'aria-label': 'نسخ ' + label, onclick: async () => {
     try { await navigator.clipboard.writeText(text); b.textContent = 'تم النسخ'; } catch { b.textContent = 'تعذر النسخ'; } setTimeout(() => { b.textContent = 'نسخ'; }, 1500); } }, 'نسخ'); return b; };
@@ -188,11 +193,11 @@
     $('who').textContent = session.user.email;
     if (recovering || changing) return newPassword();
     try {
-      const [ws, more] = await Promise.all([rpc('my_workspace'), sb.from('organizations').select('id,sector,city,employee_count')]);   // more only feeds the reminder
+      const [ws, more, orders] = await Promise.all([rpc('my_workspace'), sb.from('organizations').select('id,sector,city,employee_count'), rpc('web_my_orders')]);   // more only feeds the reminder
       $('adminLink').hidden = !ws.is_admin;
       const fresh = ws.orgs.find(o => o.role === 'owner' && !o.profile_done && !o.suspended);
       if (fresh) await profile(fresh);
-      else if (ws.orgs.length) dashboard(ws, more.data || []);
+      else if (ws.orgs.length) dashboard(ws, more.data || [], orders);
       else if (ws.is_admin) location.replace('admin.html');
       else show(true, el('div', { class: 'card' }, el('h1', {}, 'لا توجد شركة مرتبطة بحسابك'), el('p', {}, 'تواصل معنا لربط الحساب بشركتك.'), el('a', { class: 'btn', href: '../#contact' }, 'تواصل معنا')));
     } catch (e) { show(true, el('div', { class: 'card' }, el('p', {}, message(e)), el('button', { onclick: route }, 'إعادة المحاولة'))); }

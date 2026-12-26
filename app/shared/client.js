@@ -19,6 +19,8 @@ window.PSH = (function () {
   if (!sessionStorage.getItem(LAST) && localStorage.getItem(LAST)) tab.set(localStorage.getItem(LAST));
   ['pointerdown', 'keydown', 'focus'].forEach(t => addEventListener(t, used, true));
   const sb = supabase.createClient('https://uraubuuuzzmorphyzwjy.supabase.co', 'sb_publishable___goeHWkzvItToV1LRUbJw_hcIA2kqo', { auth: { storageKey: AUTH, storage } });
+  // Signing out ends the account in this browser only. The library's default ends it on every device, which then falls back to the sign-in screen for no visible reason.
+  const signOut = sb.auth.signOut.bind(sb.auth); sb.auth.signOut = o => signOut({ scope: 'local', ...o });
   // Accounts still signed in on this browser besides this tab's: closing a tab does not sign out, so the sign-in screen names them.
   const others = () => Object.keys(localStorage).filter(k => k.startsWith(AUTH + '-') && k !== of(tab.get())).map(k => { try { const s = JSON.parse(localStorage.getItem(k)); return s.user.id && { key: k, email: s.user.email, token: s.access_token }; } catch (e) { return null; } }).filter(Boolean);
   const leaveOthers = () => Promise.all(others().map(async o => { localStorage.removeItem(o.key); try { await sb.auth.admin.signOut(o.token, 'local'); } catch (e) { /* gone from this browser anyway */ } }));

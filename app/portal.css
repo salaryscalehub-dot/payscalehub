@@ -18,3 +18,6 @@
 .rules li::before{content:"";width:18px;height:18px;flex:none;border:1.5px solid var(--field);border-radius:50%;display:grid;place-items:center;font:700 11px/1 Arial,sans-serif}
 .rules .met{color:var(--success-text)}.rules .met::before{content:"\2713";background:var(--success-text);border-color:var(--success-text);color:#fff}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* List of purchase requests. */
+.orders{margin-top:28px}.orders td{white-space:normal;width:50%}.orders b{font-weight:600}
