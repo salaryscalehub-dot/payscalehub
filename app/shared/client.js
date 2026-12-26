@@ -22,8 +22,10 @@ window.PSH = (function () {
   // Signing out ends the account in this browser only. The library's default ends it on every device, which then falls back to the sign-in screen for no visible reason.
   const signOut = sb.auth.signOut.bind(sb.auth); sb.auth.signOut = o => signOut({ scope: 'local', ...o });
   // Accounts still signed in on this browser besides this tab's: closing a tab does not sign out, so the sign-in screen names them.
-  const others = () => Object.keys(localStorage).filter(k => k.startsWith(AUTH + '-') && k !== of(tab.get())).map(k => { try { const s = JSON.parse(localStorage.getItem(k)); return s.user.id && { key: k, email: s.user.email, token: s.access_token }; } catch (e) { return null; } }).filter(Boolean);
+  const others = () => Object.keys(localStorage).filter(k => k.startsWith(AUTH + '-') && k !== of(tab.get())).map(k => { try { const s = JSON.parse(localStorage.getItem(k)); return s.user.id && { id: s.user.id, key: k, email: s.user.email, token: s.access_token }; } catch (e) { return null; } }).filter(Boolean);
   const leaveOthers = () => Promise.all(others().map(async o => { localStorage.removeItem(o.key); try { await sb.auth.admin.signOut(o.token, 'local'); } catch (e) { /* gone from this browser anyway */ } }));
+  // For a second account beside the first: this tab goes to the sign-in screen, and the account stays open in the other tabs. use: this tab takes an account that is still open.
+  const leaveTab = () => tab.set(OUT), use = o => { tab.set(o.id); used(); };
   const AR = [
     [/invalid login credentials/i, 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'],
     [/email not confirmed/i, 'لم يتم تأكيد البريد الإلكتروني بعد. افتح رسالة التأكيد في بريدك.'],
@@ -87,5 +89,5 @@ window.PSH = (function () {
   document.addEventListener('invalid', ev => { const n = ev.target; if (n.validity.customError) return; n.setCustomValidity(wrong(n)); spoken.add(n); }, true);
   // Forgotten as soon as something changes or a button is pressed (Enter presses the form's button), so a corrected value is checked afresh.
   ['input', 'change', 'click'].forEach(t => document.addEventListener(t, quiet, true));
-  return { sb, rpc, message, busy, el, date, money, tabUser: () => tab.get(), others, leaveOthers };
+  return { sb, rpc, message, busy, el, date, money, tabUser: () => tab.get(), others, leaveOthers, leaveTab, use };
 })();

@@ -240,6 +240,7 @@
       $('view').replaceChildren(el('button', { class: 'alt', onclick: open }, 'إعادة المحاولة')); say(message(e));
     }
   }
+  $('another').addEventListener('click', () => { PSH.leaveTab(); location.replace('./'); });
   $('logout').addEventListener('click', async () => { await sb.auth.signOut(); location.replace('./'); });
   $('add').addEventListener('click', addCompany);
   addEventListener('hashchange', open);

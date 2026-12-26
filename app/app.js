@@ -49,7 +49,7 @@
   const must = ({ data, error }) => { if (error) throw error; return data; };
 
   function login() {
-    const open = PSH.others(), note = el('div', { class: 'msg info', id: 'others' }, el('div', {}, open.length > 1 ? 'حسابات أخرى ما زالت مفتوحة في هذا المتصفح: ' : 'حساب آخر ما زال مفتوحاً في هذا المتصفح: ', open.map((o, i) => [i ? '، ' : '', el('b', { dir: 'ltr' }, o.email)]), '.'),
+    const open = PSH.others(), note = el('div', { class: 'msg info', id: 'others' }, el('div', {}, open.length > 1 ? 'حسابات أخرى ما زالت مفتوحة في هذا المتصفح: ' : 'حساب آخر ما زال مفتوحاً في هذا المتصفح: ', open.map((o, i) => [i ? '، ' : '', el('button', { type: 'button', class: 'link', dir: 'ltr', title: 'فتح هذا الحساب في هذا التبويب', onclick: () => { PSH.use(o); say(''); route(); } }, o.email)])),
       el('button', { type: 'button', class: 'link', onclick: async () => { await busy('جارٍ تسجيل الخروج', PSH.leaveOthers); login(); say('تم الخروج من كل الحسابات في هذا المتصفح.', true); } }, 'الخروج من كل الحسابات'));
     show(true, open.length ? note : '', form('تسجيل الدخول', null, [
       field('البريد الإلكتروني', { name: 'email', type: 'email', autocomplete: 'email' }),
@@ -214,6 +214,7 @@
     } catch (e) { show(true, el('div', { class: 'card' }, el('p', {}, message(e)), el('button', { onclick: route }, 'إعادة المحاولة'))); }
   }
   addEventListener('hashchange', async () => { if (location.hash !== '#password') return; if (!await mayLeave()) return history.replaceState(null, '', location.pathname); changing = true; say(''); route(); });
+  $('another').addEventListener('click', async () => { if (!await mayLeave()) return; PSH.leaveTab(); say(''); route(); });
   $('logout').addEventListener('click', async () => { if (!await mayLeave()) return; await sb.auth.signOut(); say(''); route(); });
   sb.auth.onAuthStateChange((ev, session) => { if (ev === 'PASSWORD_RECOVERY' && !recovering && session && session.user.id === PSH.tabUser()) { recovering = true; setTimeout(route, 0); } });
   route().then(() => { if (linkError) say(message(linkError)); });
