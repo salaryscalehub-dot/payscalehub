@@ -72,8 +72,5 @@ const saveInternalSpread = async (sb, study, spread) => must(await sb.rpc('ss_sa
 // values: result of importer.toValues. Replaces all employees; on a demo study it also clears the demo.
 const importEmployees = async (sb, study, values) => must(await sb.rpc('ss_import_employees', { p_study: study.id, p_version: study.version, p_rows: toRows(values) }));
 
-// Joining date, email, department and manager, shared with the other tools (table org_employee_details). Replaces all details of the company.
-const saveDetails = async (sb, orgId, rows) => must(await sb.rpc('save_org_employee_details', { p_org: orgId, p_rows: rows }));
-
-return { saveDetails, readLevels, saveLevels, saveInternalSpread, load, save, readStudy, readCompany, needsNewPassword, studyInfo, saveScaleSettings, importEmployees };
+return { readLevels, saveLevels, saveInternalSpread, load, save, readStudy, readCompany, needsNewPassword, studyInfo, saveScaleSettings, importEmployees };
 });

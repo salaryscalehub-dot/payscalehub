@@ -8,9 +8,9 @@
   const card = (title, ...rest) => el('div', { class: 'panel' }, el('h2', {}, title), rest);
   const badge = el('span', { class: 'tag info', hidden: true }, 'بيانات تجريبية');
   const print = el('button', { type: 'button', class: 'alt', disabled: true, onclick: () => window.print() }, 'طباعة سلالم الرواتب'), save = el('button', { type: 'button', disabled: true, onclick: exportAll }, 'تصدير سلالم الرواتب والأثر المالي');
-  // Only 1 to 50 is calculated and saved, as the field itself says (SAL-024); anything else goes back to the last usable value.
-  const usable = v => v !== '' && Number(v) >= 1 && Number(v) <= 50; let good = '20';
-  const spread = el('input', { id: 'spreadPercent', type: 'number', value: 20, min: 1, max: 50, disabled: true, oninput: () => { if (!usable(spread.value)) return; good = spread.value; session.setSpreadPercent(good); refresh(); keep(600); }, onchange: () => { spread.value = good; keep(0); } });
+  // Only 1 to 50 is calculated and saved, as the field itself says (SAL-024, SAL-025).
+  const spread = el('input', { id: 'spreadPercent', type: 'number', value: 20, min: 1, max: 50, disabled: true }), spreadNote = el('p', { class: 'field-note' });
+  const percent = SSPage.spreadField(spread, spreadNote, v => { session.setSpreadPercent(v); refresh(); }, d => keep(d));
   const steps = el('select', { id: 'stepCount', disabled: true, onchange: () => { session.setStepCount(steps.value); refresh(); keep(0); } }, [3, 5, 7, 9].map(n => el('option', { value: n, selected: n === 5 }, n + ' قفزات')));
   const families = el('tbody', { id: 'positioningTableBody' }, el('tr', {}, el('td', { colspan: 6 }, wait())));
 
@@ -24,7 +24,7 @@
 
   SSPage.view.append(
     el('div', { class: 'panel scale-head' }, el('div', { class: 'title-row' }, el('h1', {}, 'سلم الرواتب المقترح'), badge), el('p', {}, 'تعرض هذه الصفحة السلالم المقترحة للرواتب حسب مجموعات الجنسيات الأربع، بناءً على التموضع السوقي المستقبلي لكل عائلة وظيفية ونسبة التفاوت حول المتوسط وعدد القفزات داخل كل درجة.'), el('div', { class: 'print-actions' }, print, save)),
-    card('إعدادات بناء السلم', el('div', { class: 'settings-grid' }, el('div', { class: 'setting-box' }, el('label', { for: 'spreadPercent' }, 'نسبة التفاوت حول المتوسط'), spread, el('span', {}, '%')), el('div', { class: 'setting-box' }, el('label', { for: 'stepCount' }, 'عدد القفزات داخل الدرجة'), steps)),
+    card('إعدادات بناء السلم', el('div', { class: 'settings-grid' }, el('div', { class: 'setting-box' }, el('label', { for: 'spreadPercent' }, 'نسبة التفاوت حول المتوسط'), spread, el('span', {}, '%'), spreadNote), el('div', { class: 'setting-box' }, el('label', { for: 'stepCount' }, 'عدد القفزات داخل الدرجة'), steps)),
       el('p', { class: 'helper-text' }, 'يتم احتساب الحد الأدنى والحد الأعلى تلقائيًا حول المتوسط، ثم يتم توزيع القفزات داخل الدرجة بشكل تصاعدي خفيف، بحيث تمثل أول نقطة الحد الأدنى وتمثل النقطة الوسطية المتوسط وتمثل آخر نقطة الحد الأعلى.')),
     card('التموضع السوقي المستقبلي', el('div', { class: 'table-wrap' }, el('table', { class: 'positioning-table' }, el('thead', {}, el('tr', {}, ['العائلة الوظيفية', 'التموضع الحالي', 'عدد الموظفين في العائلة', 'التموضع المستقبلي', 'عدد الموظفين المتأثرين', 'قيمة الزيادة'].map(h => el('th', { scope: 'col' }, h)))), families))),
     card('الأثر المالي المتوقع', el('div', { class: 'impact-grid' }, impact('bad', 'عدد الموظفين أقل من الحد الأدنى', 'belowMinCount', 'موظف', svg(...PERSON, 'M8 2L16 2')), impact('bad', 'قيمة الزيادة الشهرية المطلوبة', 'belowMinImpact', 'ريال', svg('M5 7H19V20H5V7Z', 'M9 7V5C9 3.9 9.9 3 11 3H13C14.1 3 15 3.9 15 5V7', 'M8 13H16', 'M12 9V17')),
@@ -59,8 +59,9 @@
 
   // Settings are saved shortly after each change, one request at a time. A viewer can try values, but nothing is saved.
   let timer, dirty = false, saving = null;
-  function keep(delay) { if (!store || !dirty && !changed()) return; dirty = true; clearTimeout(timer); timer = setTimeout(send, delay); }
-  const state = () => ({ spread: good, steps: steps.value, positioning: Object.assign({}, chosen) }); let last;
+  // While a save is running, even a change back to the stored values must be sent after it.
+  function keep(delay) { if (!store || !dirty && !saving && !changed()) return; dirty = true; clearTimeout(timer); timer = setTimeout(send, delay); }
+  const state = () => ({ spread: percent.value, steps: steps.value, positioning: Object.assign({}, chosen) }); let last;
   const changed = () => JSON.stringify(state()) !== last;
   function send() { clearTimeout(timer); return saving = saving || run().finally(() => { saving = null; }); }
   async function run() {
@@ -98,7 +99,7 @@
     badge.hidden = !(loaded && loaded.study.is_demo);
     session = core.createScaleSession(server.getSalaryScaleData(benchmark), benchmark.data);
     const kept = loaded ? loaded.study.scale_settings : {};
-    if (usable(kept.spread || '')) { good = spread.value = String(kept.spread); session.setSpreadPercent(spread.value); }
+    if (percent.set(kept.spread)) session.setSpreadPercent(percent.value);
     if (kept.steps) { steps.value = kept.steps; session.setStepCount(steps.value); }
     session.getFamilies().forEach(f => { const p = (kept.positioning || {})[f.family]; if (p) { chosen[f.family] = p; session.setPositioning(f.family, p); } });
     session.updateImpact(); last = JSON.stringify(state());

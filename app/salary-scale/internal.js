@@ -5,7 +5,8 @@
   let data = [], levels = {}, store = null, say = () => {};
 
   const badge = el('span', { class: 'tag info', hidden: true }, 'بيانات تجريبية'), notes = el('ul', { class: 'notes' }), results = el('div', { hidden: true }), wait = el('div', { class: 'panel' }, el('div', { class: 'skeleton' }));
-  const spread = el('input', { id: 'internalSpread', type: 'number', value: DEFAULT, min: 1, max: 50, disabled: true, oninput: () => { if (valid()) { draw(); keep(600); } }, onchange: () => { if (!valid()) { spread.value = last; draw(); } keep(0); } });
+  const spread = el('input', { id: 'internalSpread', type: 'number', value: DEFAULT, min: 1, max: 50, disabled: true }), spreadNote = el('p', { class: 'field-note' });
+  const percent = SSPage.spreadField(spread, spreadNote, () => draw(), d => keep(d));
   const boxes = {}, kpi = (key, label, note, pic) => { const value = el('div', { class: 'kpi-value' }), sub = el('div', { class: 'kpi-sub' }, note); boxes[key] = { value, sub }; return el('div', { class: 'kpi' }, el('div', {}, el('div', { class: 'kpi-label' }, label), value, sub), el('div', { class: 'kpi-icon', 'aria-hidden': 'true' }, pic)); };
   const five = el('tbody', { id: 'fiveBody' }), scale = el('tbody', { id: 'ownScaleBody' }), people = el('tbody', { id: 'outsideBody' }), peopleNote = el('p', { class: 'section-sub' });
   const table = (heads, body) => el('div', { class: 'own-wrap' }, el('table', { class: 'own-table' }, el('thead', {}, el('tr', {}, heads.map(t => el('th', { scope: 'col' }, t)))), body));
@@ -15,7 +16,7 @@
     el('div', { class: 'panel' }, el('div', { class: 'kpis' }, kpi('count', 'عدد الموظفين', 'الداخلون في المقارنة', '👥'), kpi('low', 'أقل من الحد الأدنى', 'موظفون يحتاجون إلى تصحيح', '⬇️'), kpi('high', 'أعلى من الحد الأعلى', 'للمراجعة فقط، دون تخفيض', '⬆️'), kpi('cost', 'تكلفة التصحيح الشهرية', '', '💰'))),
     el('div', { class: 'panel' }, el('h2', {}, 'رواتب شركتك في كل مستوى'), el('p', { class: 'section-sub' }, 'خمسة أرقام لكل مستوى، محسوبة من رواتب موظفيه. مثال: ', el('bdi', {}, 'P25'), ' راتب يقل عنه ربع موظفي المستوى تقريباً. الرواتب شهرية بالريال.'), table(['المستوى الوظيفي', 'عدد الموظفين', 'P10', 'P25', 'P50 (الوسيط)', 'P75', 'P90'], five)),
     el('div', { class: 'panel' }, el('h2', {}, 'السلم المقترح وتكلفة التصحيح'), el('p', { class: 'section-sub' }, 'الحد الأدنى والأعلى بنسبة التفاوت حول الوسيط. تكلفة التصحيح هي ما يلزم لرفع من هم أقل من الحد الأدنى إليه.'),
-      el('div', { class: 'setting-box spread-box' }, el('label', { for: 'internalSpread' }, 'نسبة التفاوت حول الوسيط'), spread, el('span', {}, '%')), table(['المستوى الوظيفي', 'الحد الأدنى', 'المنتصف', 'الحد الأعلى', 'أقل من الحد', 'أعلى من الحد', 'تكلفة التصحيح الشهرية'], scale)),
+      el('div', { class: 'setting-box spread-box' }, el('label', { for: 'internalSpread' }, 'نسبة التفاوت حول الوسيط'), spread, el('span', {}, '%'), spreadNote), table(['المستوى الوظيفي', 'الحد الأدنى', 'المنتصف', 'الحد الأعلى', 'أقل من الحد', 'أعلى من الحد', 'تكلفة التصحيح الشهرية'], scale)),
     el('div', { class: 'panel' }, el('h2', {}, 'الموظفون خارج الحدود'), peopleNote, table(['اسم الموظف', 'كود الموظف', 'المسمى الوظيفي', 'المستوى', 'الراتب الحالي', 'الحد', 'الفرق'], people)));
   SSPage.view.append(
     el('div', { class: 'panel' }, el('div', { class: 'title-row' }, el('h1', {}, 'المقارنة الداخلية'), badge), el('p', { class: 'subtitle' }, 'سلم مبني من رواتب موظفي شركتك في كل مستوى وظيفي.')),
@@ -23,7 +24,7 @@
 
   const note = (title, text) => el('li', {}, bold(title + ': '), text);
   function draw() {
-    const r = core.compare(data, levels, Number(spread.value)), used = r.levels.filter(l => l.count), empty = r.levels.filter(l => !l.count);
+    const r = core.compare(data, levels, Number(percent.value)), used = r.levels.filter(l => l.count), empty = r.levels.filter(l => !l.count);
     notes.replaceChildren(...[
       note('هذه مقارنة داخلية وليست سوقية', 'الأرقام من رواتب موظفي شركتك فقط، ولا تبيّن هل رواتبك أعلى من السوق أو أقل منه.'),
       note('الجنسية لا تدخل في هذه المقارنة', 'لكل مستوى وظيفي سلم واحد لجميع الموظفين.'),
@@ -42,13 +43,12 @@
   }
 
   // The spread is saved shortly after a change; a viewer can try values, but nothing is saved.
-  let timer, last = DEFAULT, kept = DEFAULT, saving = null;
-  const valid = () => { const v = Number(spread.value); if (spread.value === '' || !(v >= 1 && v <= 50)) return false; last = v; return true; };
-  const pending = () => store && last !== kept;
+  let timer, kept = DEFAULT, saving = null;
+  const pending = () => store && Number(percent.value) !== kept;
   function keep(delay) { clearTimeout(timer); if (pending()) timer = setTimeout(send, delay); }
   function send() { clearTimeout(timer); return saving = saving || run().finally(() => { saving = null; }); }
   async function run() {
-    try { while (pending()) { const v = last; await store(v); kept = v; } say(''); return true; } catch (e) { say('لم تُحفظ نسبة التفاوت. ' + message(e)); scrollTo(0, 0); return false; }
+    try { while (pending()) { const v = Number(percent.value); await store(v); kept = v; } say(''); return true; } catch (e) { say('لم تُحفظ نسبة التفاوت. ' + message(e)); scrollTo(0, 0); return false; }
   }
   addEventListener('click', async e => {
     const a = e.target.closest('a[href]'); if (!a || !pending() && !saving || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -67,7 +67,7 @@
       notes.closest('.panel').hidden = true;
       return wait.replaceChildren(el('h2', {}, 'حدد المستويات الوظيفية أولاً'), el('p', { class: 'section-sub' }, 'تُبنى المقارنة على مستوى كل مسمى وظيفي. اقترحنا المستويات، ويبقى أن تراجعها وتعتمدها.'), el('a', { class: 'btn', href: 'levels.html?org=' + encodeURIComponent(org.id) }, 'مراجعة المستويات'));
     }
-    if (loaded.study.internal_spread) spread.value = last = kept = Number(loaded.study.internal_spread);
+    if (percent.set(loaded.study.internal_spread)) kept = Number(percent.value);
     if (org.role === 'owner' || org.role === 'editor') store = v => SSData.saveInternalSpread(sb, loaded.study, v);
     spread.disabled = false; wait.remove(); results.hidden = false; draw();
   });

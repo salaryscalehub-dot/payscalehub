@@ -53,5 +53,16 @@ window.SSPage = (function () {
   }
   // A company without market values sees its own figures only.
   const hasMarket = rows => rows.some(r => Number(r.P50) > 0), noMarket = 'المقارنة السوقية غير متاحة لشركتك بعد، لأنها تحتاج قيم السوق. تجد نتائج شركتك في صفحة المقارنة الداخلية.';
-  return { start, view, hasMarket, noMarket };
+  // The spread field of the scale and internal comparison pages: 1 to 50. The result follows the typing (apply), so "60" passes through 6;
+  // a value refused at the end returns to the one before the typing, not to that 6. keep(delay) saves.
+  function spreadField(input, note, apply, keep) {
+    let now = input.value, before = now; const usable = v => v !== '' && Number(v) >= 1 && Number(v) <= 50; note.setAttribute('role', 'status');
+    input.addEventListener('input', () => { note.textContent = ''; if (usable(input.value)) { now = input.value; apply(now); keep(600); } });
+    input.addEventListener('change', () => {
+      if (usable(input.value)) before = now; else { input.value = now = before; apply(now); note.textContent = `النسبة من 1 إلى 50. أعدنا القيمة السابقة: ${before}%.`; }
+      keep(0);
+    });
+    return { get value() { return now; }, set(v) { if (usable(v == null ? '' : v)) { input.value = now = before = String(v); return true; } return false; } };
+  }
+  return { start, view, hasMarket, noMarket, spreadField };
 })();

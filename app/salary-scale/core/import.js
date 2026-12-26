@@ -14,14 +14,8 @@ const FIELDS = [
   ['nationality', 'الجنسية', ['Nationality', 'مجموعة الجنسية', 'الجنسية']],
   ['grade', 'الدرجة الوظيفية', ['Grade', 'Job Grade', 'الدرجة', 'الدرجة الوظيفية']],
   ['salary', 'الراتب الحالي', ['Current Salary', 'Basic Salary', 'Salary', 'الراتب', 'الراتب الأساسي', 'الراتب الحالي']],
-  ...MARKET.map(p => [p, p.toUpperCase(), [p]]),
-  // for the incentives and performance tools; stored apart from the salaries (SAL-022)
-  ['joined', 'تاريخ الالتحاق', ['Joining Date', 'Join Date', 'Hire Date', 'Hiring Date', 'Date of Joining', 'تاريخ التعيين', 'تاريخ المباشرة', 'تاريخ الالتحاق']],
-  ['email', 'البريد الإلكتروني', ['Email', 'E-mail', 'Email Address', 'Work Email', 'البريد', 'الإيميل', 'البريد الإلكتروني']],
-  ['department', 'الإدارة', ['Department', 'Dept', 'الإدارة']],
-  ['manager', 'رقم المدير المباشر', ['Manager ID', 'Manager Code', 'Manager Employee ID', 'Direct Manager ID', 'Direct Manager Code', 'كود المدير', 'رقم المدير', 'كود المدير المباشر', 'رقم المدير المباشر']]
+  ...MARKET.map(p => [p, p.toUpperCase(), [p]])
 ];
-const EXTRA = ['joined', 'email', 'department', 'manager'];
 const REQUIRED = FIELDS.slice(0, 7).filter(f => f[0] !== 'grade');   // most companies have no grades (SAL-021)
 const NATIONALITIES = { saudi: 'Saudi', 'سعودي': 'Saudi', 'سعوديه': 'Saudi', arab: 'Arab', 'عربي': 'Arab', 'عربيه': 'Arab', eastern: 'Eastern', 'شرقي': 'Eastern', 'شرقيه': 'Eastern', western: 'Western', 'غربي': 'Western', 'غربيه': 'Western' };
 
@@ -40,19 +34,6 @@ function amount(v) {
 }
 // "5", "g5", "Grade 5" and "الدرجة 5" are the same grade.
 function grade(v) { const m = digits(text(v)).match(/^(?:g|grade|الدرجة|درجة)?[\s\-_]*0*([1-9]\d?)(?:\.0+)?$/i); return m ? 'G' + m[1] : null; }
-
-// '' when empty, null when unclear, else YYYY-MM-DD. Day before month, as written in the region; Hijri years are refused, not guessed.
-function isoDate(v) {
-  let y, m, d;
-  if (typeof v === 'number' || /^\d{5}$/.test(digits(text(v)))) { const n = Number(digits(text(v))); if (!(n > 10000 && n < 80000)) return null; v = new Date(Math.round((Math.floor(n) - 25569) * 864e5)); }   // Excel day number
-  if (v instanceof Date) { if (isNaN(v)) return null; [y, m, d] = [v.getUTCFullYear(), v.getUTCMonth() + 1, v.getUTCDate()]; }
-  else {
-    const s = digits(text(v)).replace(/[T ]\d{1,2}:\d{2}.*$/, ''); if (!s) return ''; let g;
-    if ((g = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/))) [y, m, d] = g.slice(1).map(Number); else if ((g = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/))) [d, m, y] = g.slice(1).map(Number); else return null;
-  }
-  const real = new Date(Date.UTC(y, m - 1, d)); if (y < 1940 || y > new Date().getFullYear() + 1 || real.getUTCMonth() !== m - 1 || real.getUTCDate() !== d) return null;
-  return real.toISOString().slice(0, 10);
-}
 
 function decode(bytes) {
   const b = new Uint8Array(bytes);
@@ -103,7 +84,7 @@ function check(tables) {
   const seen = new Map(); lines.forEach(([, r]) => { const c = text(r[at.code]).toUpperCase(); if (c) seen.set(c, (seen.get(c) || 0) + 1); });
   const accepted = [], rejected = [];
   for (const [line, r] of lines) {
-    const get = f => f in at ? r[at[f]] : '', why = [], e = { line, code: text(get('code')), name: text(get('name')), title: text(get('title')), family: text(get('family')), nationality: NATIONALITIES[key(get('nationality'))], grade: grade(get('grade')), salary: amount(get('salary')), joined: isoDate(get('joined')), email: text(get('email')), department: text(get('department')), manager: text(get('manager')) };
+    const get = f => f in at ? r[at[f]] : '', why = [], e = { line, code: text(get('code')), name: text(get('name')), title: text(get('title')), family: text(get('family')), nationality: NATIONALITIES[key(get('nationality'))], grade: grade(get('grade')), salary: amount(get('salary')) };
     if (!e.code) why.push('كود الموظف فارغ'); else if (seen.get(e.code.toUpperCase()) > 1) why.push('كود الموظف مكرر في الملف');
     if (!e.title) why.push('المسمى الوظيفي فارغ');
     if (!e.family) why.push('العائلة الوظيفية فارغة');
@@ -118,25 +99,8 @@ function check(tables) {
     }
     if (why.length) rejected.push({ line, code: e.code, name: e.name, why }); else accepted.push(e);
   }
-  const extra = EXTRA.filter(f => f in at), extraNotes = checkExtra(accepted), res = Object.assign({ accepted, rejected, hasMarket, extra, ignored, total: lines.length }, review(accepted, hasMarket));
-  res.notes.push(...extraNotes); return res;
+  return Object.assign({ accepted, rejected, hasMarket, ignored, total: lines.length }, review(accepted, hasMarket));
 }
-
-// The four extra columns never refuse an employee: an unclear value is left empty and reported.
-function checkExtra(rows) {
-  const codes = new Map(rows.map(r => [r.code.toUpperCase(), r.code])), notes = [], some = l => l.slice(0, 5).join('، ') + (l.length > 5 ? '، وغيرها' : '') + '.', bad = { joined: [], email: [], manager: [] };
-  rows.forEach(r => {
-    if (r.joined === null) { bad.joined.push(r.code); r.joined = ''; }
-    if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) { bad.email.push(r.code); r.email = ''; }
-    if (r.manager) { const m = codes.get(r.manager.toUpperCase()); if (!m || m === r.code) { bad.manager.push(r.code); r.manager = ''; } else r.manager = m; }
-  });
-  if (bad.joined.length) notes.push(`تاريخ الالتحاق غير واضح لدى ${bad.joined.length} من الموظفين، وسيُترك فارغاً: ${some(bad.joined)} اكتبه يوماً ثم شهراً ثم سنة ميلادية، مثل 25/03/2020.`);
-  if (bad.email.length) notes.push(`البريد غير صحيح لدى ${bad.email.length} من الموظفين، وسيُترك فارغاً: ${some(bad.email)}`);
-  if (bad.manager.length) notes.push(`رقم المدير المباشر لا يطابق كود موظف آخر بين السجلات المقبولة لدى ${bad.manager.length} من الموظفين، وسيُترك فارغاً: ${some(bad.manager)}`);
-  return notes;
-}
-// Rows for save_org_employee_details, or null when the file has none of the four columns (the stored details then stay).
-function details(result) { return result.extra.length ? result.accepted.map(r => ({ code: r.code, joining_date: r.joined, email: r.email, department: r.department, manager_code: r.manager })) : null; }
 
 // Things that do not stop the file but the user should see before approving it.
 function review(rows, hasMarket) {
@@ -172,5 +136,5 @@ function compare(values, current) {
   values.slice(1).forEach(r => { next.add(code(r)); if (!now.has(code(r))) added++; else if (now.get(code(r)) !== JSON.stringify(r)) changed++; });
   return { added, changed, removed: [...now.keys()].filter(c => !next.has(c)).length };
 }
-return { FIELDS, REQUIRED, MARKET, details, decode, parseCsv, check, toValues, compare };
+return { FIELDS, REQUIRED, MARKET, decode, parseCsv, check, toValues, compare };
 });
