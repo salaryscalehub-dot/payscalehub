@@ -14,12 +14,12 @@ window.EngInvites = (function () {
   }
 
   async function section({ org, study, say }) {
-    const live = study.status === 'published'; let data = await EngData.inviteList(study.id), saved = null;   // saved: the text is kept when the field is left
+    const live = study.status === 'published'; let data = await EngData.inviteList(study.id), saved = null;   // saved: the text is kept when the field is left, one save after another
    
     const pending = () => data.people.filter(p => ['new', 'failed', 'cancelled'].includes(p.status)).length, msg = el('div', { role: 'status' }), tell = (t, kind) => msg.replaceChildren(t ? el('p', { class: 'msg ' + (kind || 'err') }, t) : '');
     const emails = el('textarea', { id: 'i_emails', rows: 5, dir: 'ltr', placeholder: 'employee1@company.com\nemployee2@company.com', oninput: count }), check = el('p', { class: 'hint' }), wrong = el('p', { class: 'field-error' });
-    const add = el('button', { type: 'button', class: 'alt', disabled: true, onclick: addAll }, 'إضافة إلى القائمة'), note = el('textarea', { id: 'i_note', rows: 8, maxlength: 2000, onchange: () => { saved = EngData.saveInviteNote(study.id, note.value).catch(e => tell(message(e))); } }); note.value = study.invite_note;
-    const filter = el('input', { type: 'search', placeholder: 'البحث في القائمة', 'aria-label': 'البحث في قائمة المدعوين', oninput: draw }), totals = el('p', { class: 'hint' }), people = el('ul', { class: 'people' });
+    const add = el('button', { type: 'button', class: 'alt', disabled: true, onclick: addAll }, 'إضافة إلى القائمة'), note = el('textarea', { id: 'i_note', rows: 8, maxlength: 2000, onchange: () => { saved = Promise.resolve(saved).then(() => EngData.saveInviteNote(study.id, note.value)).catch(e => tell(message(e))); } }); note.value = study.invite_note;
+    const filter = el('input', { type: 'search', placeholder: 'البحث في القائمة', 'aria-label': 'البحث في قائمة المدعوين', oninput: draw }), totals = el('p', { class: 'hint' }), days = el('p', { class: 'hint' }), people = el('ul', { class: 'people' });
     const sendAll = el('button', { type: 'button', id: 'sendInvites', onclick: () => confirm(null) }), refresh = el('button', { type: 'button', class: 'alt', onclick: () => act('جارٍ تحديث القائمة', async () => {}) }, 'تحديث الحالة');
 
     function count() {
@@ -34,7 +34,7 @@ window.EngInvites = (function () {
       people.replaceChildren(...(found.length ? found.slice(0, SHOWN).map(p => el('li', {}, el('bdi', { dir: 'ltr' }, p.email), el('span', { class: 'tag ' + STATUS[p.status][1] }, STATUS[p.status][0]),
         p.status === 'new' ? el('button', { type: 'button', class: 'alt', 'aria-label': 'حذف ' + p.email, onclick: () => act('جارٍ الحذف', () => EngData.removeInvite(study.id, p.id)) }, 'حذف')
           : live && el('button', { type: 'button', class: 'alt', 'aria-label': 'إعادة الإرسال إلى ' + p.email, onclick: () => confirm(p) }, 'إعادة الإرسال'))) : [el('li', {}, 'لا يوجد بريد مطابق.')]));
-      sendAll.textContent = n ? `إرسال الدعوات (${n})` : 'إرسال الدعوات'; sendAll.disabled = !live || !n; refresh.hidden = !data.people.some(p => p.status === 'waiting');
+      sendAll.textContent = n ? `إرسال الدعوات (${n})` : 'إرسال الدعوات'; sendAll.disabled = !live || !n; days.textContent = n ? `الحد اليومي لشركتك ${data.daily_limit} رسالة. ` + (n > data.daily_limit ? `عدد الأيام اللازمة لإرسال القائمة: ${Math.ceil(n / data.daily_limit)} على الأقل.` : '') : ''; refresh.hidden = !data.people.some(p => p.status === 'waiting');
     }
     async function act(text, work) {   // does the work, then reads the list again
       tell(''); try { const r = await busy(text, async () => { const x = await work(); data = await EngData.inviteList(study.id); return x; }); draw(); return { r }; } catch (e) { tell(message(e)); }
@@ -44,23 +44,24 @@ window.EngInvites = (function () {
       emails.value = ''; count(); tell(`أُضيف إلى القائمة: ${x.r}` + (p.valid.length > x.r ? `، وموجود من قبل: ${p.valid.length - x.r}` : '') + '.', 'ok');
     }
     // The wording of the mail service (EMP_ENGAGEMENT:survey in send-mail/index.ts), with a button that leads nowhere
-    const letter = () => el('div', { class: 'letter' }, el('p', { class: 'hint' }, 'العنوان: استبيان ارتباط الموظفين'), el('p', {}, 'مرحباً،'), el('p', {}, `تدعوك ${org.name} إلى المشاركة في استبيان ارتباط الموظفين.`), el('p', {}, 'الدراسة: ' + study.survey_title), el('p', {}, note.value.trim()), el('span', { class: 'btn' }, 'بدء الاستبيان'), el('p', { class: 'hint' }, `أُرسلت هذه الرسالة بطلب من ${org.name} عبر المنصة. الرابط خاص بك فلا ترسله إلى غيرك.`));
+    const LINK = /(?:https?:\/\/|www\.)\S+/gi, sent = () => note.value.replace(LINK, '').trim();   // as plain() there
+    const letter = () => el('div', { class: 'letter' }, el('p', { class: 'hint' }, 'العنوان: استبيان ارتباط الموظفين'), el('p', {}, 'مرحباً،'), el('p', {}, `تدعوك ${org.name} إلى المشاركة في استبيان ارتباط الموظفين.`), el('p', {}, 'الدراسة: ' + study.survey_title), sent() && el('p', {}, sent()), el('span', { class: 'btn' }, 'بدء الاستبيان'), el('p', { class: 'hint' }, 'إن لم يعمل الزر فانسخ هذا الرابط إلى المتصفح: (الرابط الخاص بالموظف)'), el('p', { class: 'hint' }, `أُرسلت هذه الرسالة بطلب من ${org.name} عبر المنصة. الرابط خاص بك فلا ترسله إلى غيرك.`));
     const ready = () => { if (note.value.trim()) return true; tell('اكتب نص الرسالة أولاً.'); note.focus(); };
-    function preview() { if (!ready()) return; const box = dialog('letterTitle', 'معاينة الرسالة', el('p', { class: 'hint' }, 'المعنى والترتيب كما تصل، وقد يختلف الشكل قليلاً بين برامج البريد.'), letter(), el('div', { class: 'row' }, el('button', { onclick: () => box.close() }, 'العودة للتعديل'))); }
+    function preview() { if (!ready()) return; const box = dialog('letterTitle', 'معاينة الرسالة', el('p', { class: 'hint' }, 'المعنى والترتيب كما تصل، وقد يختلف الشكل قليلاً بين برامج البريد.'), sent() !== note.value.trim() && el('p', { class: 'msg warn' }, 'في النص رابط، ولن يصل مع الرسالة.'), letter(), el('div', { class: 'row' }, el('button', { onclick: () => box.close() }, 'العودة للتعديل'))); }
     function confirm(one) {
       if (!ready()) return; const n = pending();
       const box = dialog('sendTitle', one ? 'إعادة إرسال الدعوة' : 'إرسال الدعوات', el('p', {}, one ? ['تُرسل دعوة جديدة إلى ', el('bdi', { dir: 'ltr' }, one.email), '، ويتوقف رابطه السابق.'] : `تُرسل الدعوة إلى من لم تُرسل إليهم بعد. عددهم: ${n}.`),
         el('p', { class: 'hint' }, `الحد اليومي لشركتك ${data.daily_limit} رسالة، والباقي ينتظر دوره في الأيام التالية تلقائياً.` + (!one && n > data.daily_limit * 10 ? ` وتقبل الخدمة ${data.daily_limit * 10} رسالة في الانتظار، فأرسل الباقي لاحقاً، أو شارك الرابط العام.` : '')), letter(),
         el('div', { class: 'row' }, el('button', { id: 'confirmSend', onclick: async () => {
-          box.close(); const x = await act('جارٍ إرسال الدعوات', () => EngData.sendInvites(study.id, one ? [one.id] : null, note.value)); if (!x) return; const r = x.r;
-          tell([r.today && `ستُرسل اليوم: ${r.today}.`, r.later && `تنتظر الأيام التالية: ${r.later}.`, r.invalid && `تعذر الإرسال لأن البريد غير صحيح: ${r.invalid}.`, !r.queued && !r.invalid && 'لا توجد رسائل تخرج، فالعناوين تجريبية.', pending() && `لم تُرسل بعد: ${pending()}.`].filter(Boolean).join(' '), r.invalid || pending() ? 'warn' : 'ok');
+          box.close(); const x = await act('جارٍ إرسال الدعوات', async () => { await saved; return EngData.sendInvites(study.id, one ? [one.id] : null, note.value); }); if (!x) return; const r = x.r;
+          tell([r.today && `ستُرسل اليوم: ${r.today}. إن لم يجدها الموظف فليتفقد البريد غير المرغوب.`, r.later && `تنتظر الأيام التالية: ${r.later}.`, r.invalid && `تعذر الإرسال لأن البريد غير صحيح: ${r.invalid}.`, !r.queued && !r.invalid && 'لا توجد رسائل تخرج، فالعناوين تجريبية.', pending() && `لم تُرسل بعد: ${pending()}.`].filter(Boolean).join(' '), r.invalid || pending() ? 'warn' : 'ok');
         } }, one ? 'إعادة الإرسال' : 'إرسال الدعوات'), el('button', { class: 'alt', onclick: () => box.close() }, 'إلغاء')));
     }
 
     count(); draw();
     const node = el('section', { class: 'card', id: 'invites' }, el('h2', {}, 'الدعوات بالبريد'), el('p', { class: 'hint' }, 'تصل كل موظف رسالة فيها رابط خاص به، يُستعمل مرة واحدة. تُحسب نسبة المشاركة، ولا تعرض الأداة من أجاب ومن لم يُجب. إذا دعوت عدداً قليلاً، أو زادت الإجابات واحدة بعد دعوة شخص، فقد تُعرف إجابته. الأفضل دعوة الجميع دفعة واحدة، وتصدير الإجابات بعد إغلاق الدراسة.'),
       el('div', { class: 'invites' }, el('div', {}, el('label', { for: 'i_emails' }, 'عناوين البريد'), emails, check, wrong, add), el('div', {}, el('label', { for: 'i_note' }, 'نص الرسالة'), note, el('p', { class: 'hint' }, 'تُحذف الروابط من النص، ويُضاف زر الاستبيان تلقائياً. عنوان الرسالة ثابت.'), el('button', { type: 'button', class: 'alt', onclick: preview }, 'معاينة الرسالة'))),
-      msg, el('div', { class: 'axis-head' }, totals, refresh), filter, people, !live && el('p', { class: 'hint' }, study.status === 'draft' ? 'جهّز القائمة الآن، وأرسل الدعوات بعد نشر الاستبيان.' : 'الدراسة مغلقة. أعد فتحها لإرسال الدعوات.'), el('div', { class: 'row' }, sendAll));
+      msg, el('div', { class: 'axis-head' }, totals, refresh), filter, people, !live && el('p', { class: 'hint' }, study.status === 'draft' ? 'جهّز القائمة الآن، وأرسل الدعوات بعد نشر الاستبيان.' : 'الدراسة مغلقة. أعد فتحها لإرسال الدعوات.'), days, el('div', { class: 'row' }, sendAll));
     return { node, pending, settled: () => saved };
   }
   return { section, parse };

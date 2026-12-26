@@ -12,7 +12,7 @@ EngPage.start(async ({ sb, view, say, study, canEdit, go }) => {
     axesBox.replaceChildren(...groups().map(([, qs]) => el('section', { class: 'card axis' }, el('div', { class: 'axis-head' }, el('h2', {}, qs[0].axisName), el('span', { class: 'hint' }, 'عدد الأسئلة: ' + qs.length)),
       el('ol', {}, qs.map(q => {
         const state = el('span', {}, q.active ? 'مفعّل' : 'غير مفعّل');
-        const box = el('input', { type: 'checkbox', checked: q.active, disabled: !canEdit, 'aria-label': 'تفعيل السؤال: ' + q.questionText, onchange: () => { q.active = box.checked; state.textContent = q.active ? 'مفعّل' : 'غير مفعّل'; dirty = true; figures(); } });
+        const box = el('input', { type: 'checkbox', checked: q.active, disabled: !canEdit, 'aria-label': 'تفعيل السؤال: ' + q.questionText, onchange: () => { q.active = box.checked; state.textContent = q.active ? 'مفعّل' : 'غير مفعّل'; dirty = true; say(''); figures(); } });
         return el('li', { class: 'question' }, el('b', {}, String(q.questionNumber)), el('span', { class: 'question-text' }, q.questionText, q.isCustom && el('span', { class: 'tag info' }, 'سؤال مخصص'), el('small', {}, TYPES[q.answerType])), el('label', { class: 'switch' }, state, box));
       })))));
     const old = axis.value; axis.replaceChildren(el('option', { value: '' }, 'اختر المحور'), ...groups().map(([n, qs]) => el('option', { value: n }, qs[0].axisName))); axis.value = old; figures();
@@ -31,6 +31,7 @@ EngPage.start(async ({ sb, view, say, study, canEdit, go }) => {
     if (!list.some(q => q.active)) { say('فعّل سؤالاً واحداً على الأقل.'); return scrollTo(0, 0); }
     try { await busy('جارٍ حفظ الأسئلة', save); dirty = false; location.assign(go('start')); } catch (e) { say(message(e)); scrollTo(0, 0); }
   }
+  text.oninput = axis.onchange = type.onchange = () => msg.replaceChildren();
   addEventListener('beforeunload', ev => { if (dirty) ev.preventDefault(); });
   view.replaceChildren(el('h1', {}, 'إعداد الاستبيان'), el('p', { class: 'lead' }, 'راجع الأسئلة وحدد الأسئلة المفعلة لهذه الدراسة.'),
     !canEdit || study.status === 'draft' ? '' : el('p', { class: 'msg warn' }, 'الاستبيان منشور. إيقاف سؤال يخفي نتائجه، وإضافة سؤال لا تشمل من أجاب سابقاً.'),

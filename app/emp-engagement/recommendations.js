@@ -14,10 +14,10 @@ EngPage.start(async ({ sb, org, view, say, study, canEdit, go }) => {
   function draw() {
     const word = search.value.trim().toLowerCase(), filtered = axis.value || size.value || word; let n = 0;
     const fits = (x, q) => (!size.value || EngCore.severity(q.gapPercent).key === size.value) && (!word || [x.axisName, q.questionText, q.gapStatement, q.recommendation].join(' ').toLowerCase().includes(word));
-    const list = a.gaps.axes.filter(x => !axis.value || x.axisId === axis.value).map(x => ({ ...x, gaps: x.gaps.filter(q => fits(x, q)), custom: customOf(a, x).filter(q => fits(x, q)).length })).filter(x => x.gaps.length || x.custom || !filtered);
-    body.replaceChildren(...list.map(x => { const count = x.gaps.length + x.custom; n += count; return el('details', { open: true }, el('summary', {}, el('strong', {}, x.axisName), count ? [el('span', { class: 'tag' }, 'عدد الفجوات: ' + count), el('span', { class: 'tag' }, 'متوسط الفجوة: ' + P.pct(x.avgGap))] : el('span', { class: 'tag paid' }, 'لا توجد فجوات')),
+    const list = a.gaps.axes.filter(x => !axis.value || x.axisId === axis.value).map(x => ({ ...x, gaps: x.gaps.filter(q => fits(x, q)), custom: customOf(a, x).filter(q => fits(x, q)) })).filter(x => x.gaps.length || x.custom.length || !filtered);
+    body.replaceChildren(...list.map(x => { const count = x.gaps.length + x.custom.length, average = Math.round([...x.gaps, ...x.custom].reduce((t, q) => t + q.gapPercent, 0) / count * 10) / 10; n += count; return el('details', { open: true }, el('summary', {}, el('strong', {}, x.axisName), count ? [el('span', { class: 'tag' }, 'عدد الفجوات: ' + count), el('span', { class: 'tag' }, 'متوسط الفجوة: ' + P.pct(average))] : el('span', { class: 'tag paid' }, 'لا توجد فجوات')),
       x.gaps.length ? el('ol', { class: 'gaps' }, x.gaps.map(q => el('li', {}, el('div', {}, el('strong', {}, statement(q)), el('p', { class: 'hint' }, 'السؤال: ' + q.questionText), P.size(q.gapPercent)), el('div', {}, q.recommendation ? P.bullets(q.recommendation) : el('p', { class: 'hint' }, 'لم تتم إضافة توصية معتمدة لهذا السؤال بعد.')))) ) : el('p', { class: 'hint' }, count ? '' : 'لم تظهر فجوات تستدعي المعالجة ضمن هذا المحور.'),
-      x.custom > 0 && el('p', { class: 'hint' }, `منها في الأسئلة المخصصة: ${x.custom}. تفاصيلها في قسم فجوات الأسئلة المخصصة أدناه.`)); }));
+      x.custom.length > 0 && el('p', { class: 'hint' }, `منها في الأسئلة المخصصة: ${x.custom.length}. تفاصيلها في قسم فجوات الأسئلة المخصصة أدناه.`)); }));
     if (!list.length) body.replaceChildren(el('p', { class: 'empty' }, 'لا توجد نتائج مطابقة. غيّر المحور أو المستوى أو عبارة البحث.'));
     found.textContent = 'عدد الفجوات الظاهرة: ' + n;
   }

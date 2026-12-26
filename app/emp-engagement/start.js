@@ -2,7 +2,7 @@
 EngPage.start(async ({ view, say, study, canEdit, go }) => {
   const { el, busy, message } = PSH, TYPES = { text: 'نص', number: 'رقم', dropdown: 'قائمة منسدلة', multiple_choice: 'اختيار متعدد', date: 'تاريخ', yes_no: 'نعم / لا' }, hasOptions = t => t === 'dropdown' || t === 'multiple_choice';
   let fields = study.fields.map(({ label, type, required, options }) => ({ label, type, required, options })), dirty = false;
-  const touch = () => { dirty = true; };
+  const touch = () => { dirty = true; say(''); };
   const counted = (node, max) => { const n = el('span', { class: 'count' }), set = () => { n.textContent = `${node.value.length} / ${max}`; }; node.addEventListener('input', () => { set(); touch(); }); set(); return n; };
   const title = el('input', { id: 's_title', maxlength: 120, value: study.survey_title, disabled: !canEdit }), intro = el('textarea', { id: 's_intro', rows: 6, maxlength: 2000, disabled: !canEdit }); intro.value = study.intro;
   const total = el('strong'), rows = el('div', { class: 'fields' });

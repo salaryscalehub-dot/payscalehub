@@ -6,7 +6,7 @@ window.EngPage = (function () {
   // The stages of the original tool, in its order. needs: the study must be published first.
   const STAGES = [['create', 'إنشاء الدراسة'], ['builder', 'إعداد الاستبيان'], ['start', 'تصميم صفحة البداية'], ['distribution', 'توزيع الاستبيان'], ['participation', 'متابعة المشاركة', true], ['results', 'نتائج الدراسة', true],
     ['recommendations', 'الفجوات والتوصيات', true], ['initiatives', 'المبادرات', true], ['report', 'التقرير النهائي', true]];
-  const STATUS = { draft: ['مسودة', ''], published: ['منشور', 'info'], closed: ['مغلق', 'paid'] };
+  const STATUS = { draft: ['مسودة', ''], published: ['منشور', 'info'], closed: ['مغلق', ''] };
   const link = (org, page, study) => (page ? page + '.html' : './') + (org ? '?org=' + encodeURIComponent(org) : '') + (study ? '&study=' + encodeURIComponent(study) : '');
   const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), stages = el('ol'), card = el('div', { class: 'side-study', hidden: true }), list = el('a', { class: 'side-item', href: link(asked), 'aria-current': current === 'studies' && 'page' }, 'الدراسات');
   function drawStages(org, study) {

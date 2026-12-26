@@ -27,7 +27,7 @@
   }
   function start() {
     const next = () => { const i = study.fields.findIndex(f => f.required && nothing(fields[f.id])); if (i >= 0) { say('يرجى تعبئة الحقل: ' + study.fields[i].label); const n = document.getElementById('f' + i); return (n.querySelector('input') || n).focus({ preventScroll: true }); } axis(0); };
-    let again = false; try { again = !preview && !!localStorage.getItem(DONE + token.slice(0, 16)); } catch { /* storage is off: no reminder */ }
+    let again = false; try { again = !preview && !!localStorage.getItem(DONE + study.key); } catch { /* storage is off: no reminder */ }
     show(el('section', { class: 'card' }, el('p', { class: 'hint' }, study.company), el('h1', {}, study.title), el('p', { class: 'intro' }, study.intro), again && el('p', { class: 'msg warn' }, 'سبق إرسال إجابة من هذا الجهاز. لا ترسل مرة أخرى إلا إذا كان الجهاز مشتركاً.'),
       el('p', { class: 'msg info' }, 'تستطيع الجهة المشرفة على الاستبيان الاطلاع على إجاباتك كاملة، ومعها البيانات التي تدخلها في هذه الصفحة وتاريخ الإرسال.', study.invited && ' رابط الدعوة خاص بك ويُستعمل مرة واحدة، ولا يُحفظ بريدك مع إجابتك.')),
       study.fields.length > 0 && el('section', { class: 'card' }, el('h2', {}, 'قبل البدء'), el('div', { class: 'grid2' }, study.fields.map(fieldInput))), el('div', { class: 'moves' }, el('button', { onclick: next }, 'بدء الاستبيان')));
@@ -61,12 +61,12 @@
       ...axes.map((x, i) => block(x.name, x.questions.map(q => [q.text, shown(q.type, answers[q.id])]), () => axis(i))), el('div', { class: 'moves' }, el('button', { id: 'send', onclick: send }, 'إنهاء وإرسال الاستبيان'), el('button', { class: 'alt', onclick: () => axis(axes.length - 1) }, 'العودة للاستبيان')));
   }
   async function send() {
-    if (preview) return say('وضع المعاينة: لم تُحفظ المشاركة.');
+    if (preview) { msg.replaceChildren(el('p', { class: 'msg info' }, 'هذه معاينة، فلم تُحفظ المشاركة.')); return msg.scrollIntoView({ block: 'center' }); }
     if (sending) return; sending = true;
     const values = Object.fromEntries(Object.entries(fields).filter(([, v]) => !nothing(v)));
     try {
       await busy('جارٍ إرسال الاستبيان', () => rpc('eng_survey_submit', { p_token: token, p_fields: values, p_answers: answers })); finished = true;
-      try { localStorage.setItem(DONE + token.slice(0, 16), '1'); } catch { /* storage is off */ }
+      try { localStorage.setItem(DONE + study.key, '1'); } catch { /* storage is off */ }
       show(el('section', { class: 'card thanks' }, el('h1', {}, 'شكراً لمشاركتك'), el('p', {}, 'تم استلام إجاباتك بنجاح. يمكنك إغلاق الصفحة.')));
     } catch (e) { say(message(e)); } finally { sending = false; }
   }
