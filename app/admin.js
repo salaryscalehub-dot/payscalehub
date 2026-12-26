@@ -209,9 +209,9 @@
       row: o => el('tr', {}, td(o.name), td(el('bdi', {}, o.owner_email || 'لا يوجد مالك')), td(tag(o.suspended ? SUSPENDED : o.waiting ? WAITING : STATE[o.state])), td(el('a', { class: 'btn alt', href: '#preview/' + o.id }, 'معاينة'))) })
     : [el('p', { class: 'msg info' }, 'معاينة فقط: الأزرار لا تعمل، ولا تظهر هنا بيانات الدراسات أو الموظفين.'), d.org.suspended_at
       ? el('div', { class: 'card' }, el('h2', {}, 'حساب الشركة موقوف'), el('p', {}, 'الأدوات مقفلة حالياً، وبياناتك محفوظة. تواصل مع إدارة المنصة لإعادة التفعيل.'))
-      : el('div', { class: 'grid' }, d.tools.map(t => { const on = t.state === 'trial' || t.state === 'paid'; return el('article', { class: 'card tool' },
-        el('div', { class: 'top' }, el('h2', {}, t.name), tag(t.state === 'none' ? ['', t.available ? (d.org.waiting ? 'تبدأ من أول دخول' : 'غير مفعّلة') : 'قريباً'] : t.state === 'trial' ? ['trial', 'تجربة مجانية: ' + left(t.days_left)] : t.state === 'paid' ? ['paid', t.ends_at ? 'مشترك حتى ' + date(t.ends_at) : 'مشترك'] : ['expired', 'انتهت المدة'])),
-        el('div', { class: 'foot' }, on && t.available && el('button', { disabled: true }, 'فتح الأداة'), t.request ? hint('طلب الشراء قيد المراجعة.') : t.available && (t.state !== 'paid' || soon(t)) && el('button', { class: 'alt', disabled: true }, t.state === 'paid' ? 'تجديد' : 'شراء'))); }))];
+      : el('div', { class: 'tools' }, d.tools.map(t => { const on = t.state === 'trial' || t.state === 'paid'; return el('article', { class: 'card tool', 'data-tool': t.code }, el('div', { class: 'pic' }, t.code && el('img', { src: 'img/' + t.code + '.webp', alt: '' })), el('div', { class: 'body' },
+        el('div', { class: 'top' }, el('h2', {}, t.name), tag(t.state === 'none' ? ['', t.available ? (d.org.waiting ? 'تبدأ من أول دخول' : 'غير مفعّلة') : 'قريباً'] : t.state === 'trial' ? [t.days_left <= 3 ? 'trial soon' : 'trial', 'تجربة: ' + left(t.days_left)] : t.state === 'paid' ? ['paid', t.ends_at ? 'مشترك حتى ' + date(t.ends_at) : 'مشترك'] : ['expired', 'انتهت المدة'])),
+        el('div', { class: 'foot' }, on && t.available && el('button', { disabled: true }, 'فتح الأداة'), t.request ? hint('طلب الشراء قيد المراجعة.') : t.available && (t.state !== 'paid' || soon(t)) && el('button', { class: 'alt', disabled: true }, t.state === 'paid' ? 'تجديد' : 'شراء')))); }))];
 
   const SCREENS = {
     home: ['نظرة عامة', 'ملخص المنصة وما يحتاج إلى إجراء منك.', 'web_admin_home', home, d => d.counts.pending],

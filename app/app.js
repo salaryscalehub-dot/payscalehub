@@ -129,20 +129,27 @@
   }
 
   const STATE = {
-    trial: t => ['trial', 'تجربة مجانية: ' + (t.days_left === 1 ? 'اليوم الأخير' : t.days_left === 2 ? 'باقي يومان' : t.days_left <= 10 ? 'باقي ' + t.days_left + ' أيام' : 'باقي ' + t.days_left + ' يوماً')],
+    trial: t => [t.days_left <= 3 ? 'trial soon' : 'trial', 'تجربة: ' + (t.days_left === 1 ? 'اليوم الأخير' : t.days_left === 2 ? 'باقي يومان' : t.days_left <= 10 ? 'باقي ' + t.days_left + ' أيام' : 'باقي ' + t.days_left + ' يوماً')],
     paid: t => ['paid', t.ends_at ? 'مشترك حتى ' + date(t.ends_at) : 'مشترك'],
     expired: () => ['expired', 'انتهت المدة'],
     none: t => ['', t.available ? 'غير مفعّلة' : 'قريباً']
   };
+  const picture = code => TOOL_URL[code] && el('img', { src: 'img/' + code + '.webp', alt: '' });
+  // The company's logo, or the first letter of its name without the words most names start with.
+  const badge = (name, logo) => logo ? el('img', { class: 'logo', src: logo, alt: '' }) : el('span', { class: 'logo', 'aria-hidden': 'true' }, [...(name.split(/\s+/).find(w => w && !/^(ال)?(شركة|مؤسسة|مجموعة|مصنع|مكتب)$/.test(w)) || name).replace(/^ال(?=..)/, '')][0]);
+  const count = n => n === 1 ? 'أداة واحدة' : n === 2 ? 'أداتان' : n <= 10 ? n + ' أدوات' : n + ' أداة';
+  const summary = tools => [['trial', 'في التجربة المجانية'], ['paid', 'باشتراك سنوي'], ['expired', 'انتهت مدتها']].map(([s, t]) => [tools.filter(x => x.state === s).length, t]).filter(x => x[0]).map(([n, t]) => count(n) + ' ' + t).join('، ');
   function toolCard(org, t) {
     const [cls, text] = STATE[t.state](t), open = t.state === 'trial' || t.state === 'paid';
-    return el('article', { class: 'card tool', 'data-tool': t.code },
+    const buyable = t.available && !t.pending_request && (t.state !== 'paid' || t.can_renew) && org.role === 'owner';
+    return el('article', { class: 'card tool', 'data-tool': t.code }, el('div', { class: 'pic' }, picture(t.code)), el('div', { class: 'body' },
       el('div', { class: 'top' }, el('h2', {}, t.name), el('span', { class: 'tag ' + cls }, text)), t.description && el('p', {}, t.description),
       t.state === 'expired' && el('p', {}, 'الأداة مقفلة حالياً، وبياناتك محفوظة. اشترِ الأداة لفتحها من جديد.'),
+      buyable && el('div', { class: 'price' }, el('span', {}, 'الاشتراك السنوي'), el('b', {}, money(t.price))),
+      t.available && t.pending_request && el('div', { class: 'price' }, el('span', {}, 'طلب الشراء قيد المراجعة.'), org.role === 'owner' && el('button', { type: 'button', class: 'link', onclick: () => pendingBox(org) }, 'بيانات التحويل')),
       el('div', { class: 'foot' },
         open && (t.available && TOOL_URL[t.code] ? el('a', { class: 'btn', href: TOOL_URL[t.code] + '?org=' + org.id }, 'فتح الأداة') : el('span', { class: 'hint' }, 'الأداة قيد التجهيز وستُفتح هنا.')),
-        t.available && (t.pending_request ? el('span', { class: 'hint' }, 'طلب الشراء قيد المراجعة. ', org.role === 'owner' && el('button', { type: 'button', class: 'link', onclick: () => pendingBox(org) }, 'بيانات التحويل'))
-          : (t.state !== 'paid' || t.can_renew) && org.role === 'owner' && el('button', { class: open ? 'alt' : '', onclick: () => buy(org, t) }, (t.can_renew ? 'تجديد: ' : 'شراء: ') + money(t.price) + ' سنوياً'))));
+        buyable && el('button', { class: open ? 'alt' : '', onclick: () => buy(org, t) }, t.can_renew ? 'تجديد' : 'شراء'))));
   }
   // Decisions on purchase requests: a note while the latest one stands rejected, and the list of all.
   const ORDER = { pending: ['trial', 'قيد المراجعة'], approved: ['paid', 'مقبول'], rejected: ['expired', 'مرفوض'] };
@@ -152,10 +159,11 @@
   function dashboard(ws, info, orders) {
     const openInfo = o => async () => { say(''); try { await busy('جارٍ التحميل', () => profile(o)); } catch (e) { say(message(e)); } };
     const missing = o => { const i = o.role === 'owner' && !o.suspended && info.find(x => x.id === o.id); return i && (!i.sector || !i.city || !i.employee_count); };
-    show(false, ...ws.orgs.map(o => el('section', {}, el('h1', {}, o.name), o.suspended
+    show(false, ...ws.orgs.map(o => el('section', {}, el('div', { class: 'hero' }, el('div', { class: 'co' }, badge(o.name, (info.find(x => x.id === o.id) || {}).logo), el('div', {}, el('h1', {}, o.name), el('p', {}, 'أدوات شركتك وحالة اشتراكها'))), el('img', { class: 'art', src: 'img/hero.webp', width: 560, height: 395, alt: '' }),
+        o.role === 'owner' && !o.suspended && el('button', { type: 'button', class: 'info', onclick: openInfo(o) }, 'معلومات الشركة')), o.suspended
       ? el('div', { class: 'card' }, el('h2', {}, 'حساب الشركة موقوف'), el('p', {}, 'الأدوات مقفلة حالياً، وبياناتك محفوظة. تواصل مع إدارة المنصة لإعادة التفعيل.'), el('a', { class: 'btn', href: '../#contact' }, 'تواصل معنا'))
-      : [el('p', { class: 'lead' }, 'أدوات شركتك وحالة اشتراكها. ', o.role === 'owner' && el('button', { type: 'button', class: 'link', onclick: openInfo(o) }, 'معلومات الشركة')),
-        missing(o) && el('p', { class: 'hint', id: 'remind' }, 'معلومات الشركة غير مكتملة. ', el('button', { type: 'button', class: 'link', onclick: openInfo(o) }, 'إكمالها الآن')), rejected(orders.find(r => r.org === o.id)), el('div', { class: 'grid' }, o.tools.map(t => toolCard(o, t))), orderList(orders.filter(r => r.org === o.id))])));
+      : [
+        missing(o) && el('p', { class: 'hint', id: 'remind' }, 'معلومات الشركة غير مكتملة. ', el('button', { type: 'button', class: 'link', onclick: openInfo(o) }, 'إكمالها الآن')), rejected(orders.find(r => r.org === o.id)), el('div', { class: 'sec' }, el('h2', {}, 'أدواتك'), el('span', {}, summary(o.tools))), el('div', { class: 'tools' }, o.tools.map(t => toolCard(o, t))), orderList(orders.filter(r => r.org === o.id))])));
   }
   const copyButton = (text, label) => { const b = el('button', { type: 'button', class: 'alt', 'aria-label': 'نسخ ' + label, onclick: async () => {
     try { await navigator.clipboard.writeText(text); b.textContent = 'تم النسخ'; } catch { b.textContent = 'تعذر النسخ'; } setTimeout(() => { b.textContent = 'نسخ'; }, 1500); } }, 'نسخ'); return b; };
@@ -204,7 +212,7 @@
     $('who').textContent = session.user.email;
     if (recovering || changing) return newPassword();
     try {
-      const [ws, more, orders] = await Promise.all([rpc('my_workspace'), sb.from('organizations').select('id,sector,city,employee_count'), rpc('web_my_orders')]);   // more only feeds the reminder
+      const [ws, more, orders] = await Promise.all([rpc('my_workspace'), sb.from('organizations').select('id,sector,city,employee_count,logo'), rpc('web_my_orders')]);   // more feeds the reminder and the logo
       $('adminLink').hidden = !ws.is_admin;
       const fresh = ws.orgs.find(o => o.role === 'owner' && !o.profile_done && !o.suspended);
       if (fresh) await profile(fresh);

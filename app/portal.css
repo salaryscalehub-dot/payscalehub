@@ -1,4 +1,21 @@
-/* Purchase box and password fields of the company page. Values come from shared/app.css. */
+/* Company page. Its colours (navy and gold, as on the public site) are defined once here and apply to this page only. */
+.portal{--primary:#16223F;--primary-hover:#254D7A;--bg:#F7F4EE;--border:#E3E0D8;--muted:#5F677A;--gold:#C9A45B}
+.portal>header{background:none;border:0;max-width:1200px;margin:0 auto;padding:14px 20px}.portal .brand{font-size:18px;color:var(--primary)}.portal .brand span{color:#8F6A20}
+.portal nav{gap:4px 18px}.portal nav button.link{color:var(--text);font-weight:400;font-size:13px}.portal main{padding-top:0}.portal main.narrow{padding-top:20px}.portal h1,.portal h2{color:var(--primary)}
+.hero{position:relative;overflow:hidden;background:var(--primary);color:#fff;border-radius:22px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:24px;padding:16px 34px;min-height:190px;margin-bottom:16px}
+.hero::before,.hero::after{content:"";position:absolute;border:1.5px solid rgba(201,164,91,.38);border-radius:50%;width:360px;height:360px;left:245px;top:-80px;animation:ring 9s ease-in-out infinite}
+.hero::after{width:520px;height:520px;left:165px;top:-160px;border-color:rgba(201,164,91,.18);animation-delay:-4s}.hero>*{position:relative;z-index:1}
+.hero .co{display:flex;align-items:center;gap:18px;min-width:0}.hero .co>div{min-width:0}.hero h1{color:#fff;font-size:29px;font-weight:800;line-height:1.4;overflow-wrap:anywhere}.hero p{margin:2px 0 0;color:#C6CEDF;font-size:15px}
+.logo{width:72px;height:72px;border-radius:18px;background:var(--gold);color:var(--primary);display:grid;place-items:center;font-size:30px;font-weight:800;flex:none}img.logo{background:#fff;object-fit:contain;padding:6px}
+.hero .art{width:270px;height:auto;animation:float 5s ease-in-out infinite}
+.hero .info{background:var(--gold);border-color:var(--gold);color:var(--primary);height:52px;padding:0 26px;font-size:16px;font-weight:700;gap:10px;border-radius:10px}.hero .info:hover{background:#DDBB77;border-color:#DDBB77}.hero :focus-visible{outline-color:#fff}
+.info::before{content:"";width:21px;height:21px;background:currentColor;mask:var(--ic) center/contain no-repeat;-webkit-mask:var(--ic) center/contain no-repeat;--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21V5.5L13 3v18M13 9h7v12M2.5 21h19M7.500 8.500h2M7.500 12.500h2M7.500 16.500h2M16.500 13h.01M16.500 17h.01'/%3E%3C/svg%3E")}
+.sec{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;margin:26px 0 14px}.sec h2{font-size:20px;margin:0}.sec span{color:var(--muted)}
+@keyframes float{50%{transform:translateY(-9px)}}@keyframes ring{50%{transform:scale(1.07)}}
+@media (max-width:960px){.hero{grid-template-columns:minmax(0,1fr);gap:14px;padding:22px 18px;border-radius:18px}.hero .art{width:200px;margin:0 auto}.hero .info{width:100%}.hero h1{font-size:22px}.logo{width:56px;height:56px;border-radius:14px;font-size:24px}.hero::before{left:-10px;top:40px}.hero::after{left:-90px;top:-40px}}
+@media (prefers-reduced-motion:reduce){.hero::before,.hero::after,.hero .art{animation:none}}
+
+/* Purchase box and password fields of the company page. */
 #buy{max-width:560px}
 .pick{display:grid;border:1px solid var(--border);border-radius:var(--radius-s);margin:0 0 12px}
 .pick label{display:flex;align-items:center;gap:10px;margin:0;padding:9px 12px;font-weight:400;cursor:pointer}.pick label+label{border-top:1px solid var(--border)}
@@ -21,3 +38,4 @@
 
 /* List of purchase requests. */
 .orders{margin-top:28px}.orders td{white-space:normal;width:50%}.orders b{font-weight:600}
+.portal #remind button.link,.price button.link{text-decoration:underline;text-underline-offset:3px}

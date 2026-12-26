@@ -1,0 +1,15 @@
+/* Tool cards of the company page, and of its preview in the admin page. Owner's choice (2026-12-26): navy and gold, a picture and a soft colour for each tool, light motion. */
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:20px}
+.tools .tool{--tint:#FBF0D9;padding:0;gap:0;overflow:hidden;border-radius:18px;border-color:#E8E2D6;animation:rise .6s cubic-bezier(.2,.8,.3,1) both;transition:transform .25s,box-shadow .25s}
+.tool[data-tool=ANNUAL_INCENTIVES]{--tint:#DFF1EA;animation-delay:.08s}.tool[data-tool=PERFORMANCE_MGT]{--tint:#E1EBFA;animation-delay:.16s}.tool[data-tool=EMP_ENGAGEMENT]{--tint:#FBE6DD;animation-delay:.24s}
+.tool[data-tool=MATURITY_ASSESS]{--tint:#EAE6F7;animation-delay:.32s}.tool[data-tool=FTE]{--tint:#DDF0F4;animation-delay:.4s}
+.tool .pic{height:156px;background:var(--tint);display:grid;place-items:center}.tool .pic img{max-width:74%;height:132px;object-fit:contain;transition:transform .45s cubic-bezier(.2,.8,.3,1)}
+.tool .body{display:flex;flex-direction:column;flex:1;padding:16px 20px 20px}.tools .tool h2{font-size:18px;color:#16223F}.tools .tool p{font-size:14px;margin:4px 0 0}
+.tools .tag.trial{background:#EAF7EF;color:var(--success-text)}.tools .tag.soon{background:var(--warning-bg);color:var(--warning-text)}
+.tool .price{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:auto;padding-top:14px;color:var(--muted);font-size:13px}.tool .price b{font-size:16px;color:#16223F}
+.tools .tool .foot{margin-top:0;padding-top:12px;gap:10px}.tool .price~.foot{margin-top:0}.tool .body>.foot:not(.price~.foot){margin-top:auto}
+.tools .foot .btn,.tools .foot button:not(.link){height:44px;font-size:14px;font-weight:700;border-radius:10px;flex:1}
+.tools .foot button.alt{flex:none;padding:0 26px;background:#F3E8D0;border-color:#F3E8D0;color:#16223F}.tools .foot button.alt:hover:enabled{background:#E8D5AC;border-color:#E8D5AC}
+@media (hover:hover){.tools .tool:hover{transform:translateY(-6px);box-shadow:0 14px 28px rgba(22,34,63,.13)}.tools .tool:hover .pic img{transform:scale(1.09) translateY(-3px)}}
+@keyframes rise{from{opacity:0;transform:translateY(26px)}}
+@media (prefers-reduced-motion:reduce){.tools .tool,.tools .tool *{animation:none;transition:none}}
