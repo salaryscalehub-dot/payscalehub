@@ -35,8 +35,6 @@ PERPage.start(async ({ study, say, canEdit, go }) => {
     if (!check() || !form.checkValidity()) return say('راجع الأوزان: كل وزن بين 0 و100، ومجموع كل قسم 100%.');
     const settings = { method: method(), direct: +direct.value, second: +second.value };
     axes.forEach(a => { settings[a.key] = a.on.checked ? +a.weight.value : null; });
-    const open = study.cycle_status === 'مفتوحة', closed = study.goal_links_status === 'مغلقة';
-    if ((open || closed) && !await PERPage.confirm('حفظ الإعدادات', 'حفظ الإعدادات ' + [open && 'يغلق دورة التقييم المفتوحة', closed && 'يعيد فتح روابط الأهداف المغلقة'].filter(Boolean).join('، و') + '.', 'حفظ الإعدادات')) return;
     try { await busy('جارٍ حفظ الإعدادات', () => rpc('per_save_settings', { p_study: study.id, p_version: study.version, p_settings: settings })); go('employees', 'تم حفظ الإعدادات.'); }
     catch (e) { say(message(e)); }
   } },

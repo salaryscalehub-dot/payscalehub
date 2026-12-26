@@ -9,7 +9,7 @@
   // ---------- employees ----------
   INCPages.employees = ({ sb, org, study, canEdit, touch, say }) => {
     const isBonus = study.studyType === 'Bonus', key = checks.performanceKey(study), ref = checks.reference(study), rows = study.employees.map(e => ({ ...e })), info = new Map(); let onlyBad = false;
-    const search = finder('بحث بالاسم أو الرقم الوظيفي', () => show()), bad = el('button', { type: 'button', class: 'alt', 'aria-pressed': 'false', onclick: () => { onlyBad = !onlyBad; show(); } }), counts = el('div', { class: 'metrics' });
+    const search = finder('بحث بالاسم أو الرقم الوظيفي', () => show()), bad = el('button', { type: 'button', class: 'alt', 'aria-pressed': 'false', onclick: () => { onlyBad = !onlyBad; show(); } }), counts = el('p', { class: 'counts' }), reason = el('p', { class: 'reason', id: 'reason', role: 'status' });
     const select = (r, field, options) => { const known = options.some(o => o.code === r[field]); return el('select', { 'data-field': field, disabled: !canEdit }, el('option', { value: '', selected: !r[field] }, 'اختر'), r[field] && !known && el('option', { value: r[field], selected: true }, r[field] + ' (غير معتمد)'), options.map(o => el('option', { value: o.code, selected: o.code === r[field] }, isBonus || field === 'groupCode' ? `${o.code}، ${o.label}` : o.label))); };
     const input = (r, field, attrs) => el('input', { 'data-field': field, value: r[field] == null ? '' : r[field], disabled: !canEdit, autocomplete: 'off', ...attrs });
     const head = ['الرقم الوظيفي', 'اسم الموظف', 'الدرجة / الفئة', 'الراتب الأساسي', 'تاريخ الالتحاق', 'مستوى الأداء', 'النسبة', ...(isBonus ? ['المعامل الفردي'] : []), 'الأهلية', ...(canEdit ? ['الإجراء'] : [])];
@@ -17,12 +17,15 @@
 
     function mark(r, tr) {
       const x = info.get(r), cells = tr.querySelectorAll('[data-out]');
-      tr.querySelectorAll('[data-field]').forEach(f => { const e = x.errors[f.dataset.field]; f.setAttribute('aria-invalid', String(!!e)); f.title = e || ''; let note = f.nextSibling; if (e && !note) f.after(note = el('small', { class: 'wrong' })); if (note) e ? note.textContent = e : note.remove(); });
+      tr.querySelectorAll('[data-field]').forEach(f => { const e = x.errors[f.dataset.field]; f.setAttribute('aria-invalid', String(!!e)); f.title = e || ''; e ? f.setAttribute('aria-describedby', 'reason') : f.removeAttribute('aria-describedby'); });
       const values = { rate: percent(x.rate), factor: num(x.factor), eligible: x.eligible === null ? '—' : x.eligible ? tag(`مؤهل ${num(x.fraction * 100, 0)}%`, 'paid') : tag('غير مؤهل', 'trial') };
       cells.forEach(c => c.replaceChildren(values[c.dataset.out]));
     }
+    // The table stays compact: a wrong cell is red, and its reason shows in one line above when it is selected.
+    let wrongNow = 0;
+    function explain(f) { const e = f && f.title && f.getAttribute('aria-invalid') === 'true' && f.title; reason.hidden = !wrongNow; reason.textContent = e || 'الخلايا الحمراء تحتاج إلى إكمال أو تصحيح. اضغط على الخلية لمعرفة السبب.'; }
     function row(r) {
-      const tr = el('tr', { oninput: ev => { const f = ev.target.dataset.field; if (f) r[f] = f === 'basicSalary' ? digits(ev.target.value) : ev.target.value; }, onchange: () => { check(); shown.forEach(([a, b]) => mark(a, b)); } },
+      const tr = el('tr', { oninput: ev => { const f = ev.target.dataset.field; if (f) r[f] = f === 'basicSalary' ? digits(ev.target.value) : ev.target.value; }, onchange: ev => { check(); shown.forEach(([a, b]) => mark(a, b)); explain(ev.target); }, onfocusin: ev => explain(ev.target) },
         el('td', {}, input(r, 'employeeId', { 'aria-label': 'الرقم الوظيفي' })), el('td', { class: 'wide' }, input(r, 'employeeName', { 'aria-label': 'اسم الموظف' })), el('td', {}, select(r, 'groupCode', ref.groups)), el('td', {}, input(r, 'basicSalary', { inputmode: 'decimal', class: 'num', 'aria-label': 'الراتب الأساسي' })),
         el('td', {}, input(r, 'joiningDate', { type: 'date', 'aria-label': 'تاريخ الالتحاق' })), el('td', {}, select(r, key, ref.levels)), el('td', { 'data-out': 'rate', class: 'num' }), isBonus && el('td', { 'data-out': 'factor', class: 'num' }), el('td', { 'data-out': 'eligible' }),
         canEdit && el('td', {}, el('button', { type: 'button', class: 'link danger', 'aria-label': 'حذف ' + (r.employeeName || 'الصف'), onclick: () => remove(r) }, 'حذف')));
@@ -32,7 +35,7 @@
     function check() {
       const result = checks.employees(study, ref, rows, today()); rows.forEach((r, i) => info.set(r, result[i]));
       const wrong = result.filter(x => Object.keys(x.errors).length).length;
-      counts.replaceChildren(metric('إجمالي الموظفين', num(rows.length)), metric('سجلات سليمة', num(rows.length - wrong)), metric('سجلات تحتاج تصحيحاً', num(wrong)));
+      counts.replaceChildren(...[['إجمالي الموظفين', rows.length], ['سجلات سليمة', rows.length - wrong], ['سجلات تحتاج تصحيحاً', wrong]].map(([t, n]) => el('span', {}, t + ': ', el('strong', {}, num(n))))); wrongNow = wrong; explain();
       bad.textContent = onlyBad ? 'عرض كل السجلات' : 'عرض السجلات المخالفة فقط'; bad.setAttribute('aria-pressed', String(onlyBad)); bad.hidden = !wrong && !onlyBad;
       return wrong;
     }
@@ -65,8 +68,8 @@
       document.body.append(box); box.showModal();
     }
     show();
-    return { lead: 'موظفو هذه الدراسة ودرجاتهم ورواتبهم ومستويات أدائهم. التعديل هنا لا يغيّر بياناتهم في أداة أخرى.', body: [study.unmatched > 0 && el('p', { class: 'msg warn' }, `تغيّرت الإعدادات، ويحتاج ${num(study.unmatched)} موظفاً إلى مجموعة أو مستوى أداء معتمد.`), counts,
-      el('section', { class: 'card flush people' }, el('div', { class: 'bar' }, search, bad, canEdit && el('button', { type: 'button', class: 'alt', onclick: add }, 'إضافة موظف'), canEdit && el('button', { type: 'button', class: 'alt', onclick: pasteBox }, 'إدخال جماعي من إكسل'), canEdit && el('button', { type: 'button', class: study.employees.length ? 'alt' : null, onclick: fetchCompany }, 'جلب موظفي الشركة')), grid.node)],
+    return { lead: 'موظفو هذه الدراسة ودرجاتهم ورواتبهم ومستويات أدائهم. التعديل هنا لا يغيّر بياناتهم في أداة أخرى.', body: [study.unmatched > 0 && el('p', { class: 'msg warn' }, `تغيّرت الإعدادات، ويحتاج ${num(study.unmatched)} موظفاً إلى مجموعة أو مستوى أداء معتمد.`),
+      el('section', { class: 'card flush people' }, el('div', { class: 'bar' }, search, bad, canEdit && el('button', { type: 'button', class: 'alt', onclick: add }, 'إضافة موظف'), canEdit && el('button', { type: 'button', class: 'alt', onclick: pasteBox }, 'إدخال جماعي من إكسل'), canEdit && el('button', { type: 'button', class: study.employees.length ? 'alt' : null, onclick: fetchCompany }, 'جلب موظفي الشركة')), counts, reason, grid.node)],
       invalid: () => rows.length > 0 && check() > 0, saved: 'حُفظت بيانات الموظفين.', full: true,
       save: ({ sb }) => { const wrong = check(); if (wrong) { onlyBad = true; search.value = ''; show(); throw new Error(`صحح السجلات المخالفة قبل الحفظ، وعددها ${num(wrong)}. تظهر الآن في الجدول وحدها.`); } return INCData.saveEmployees(sb, study, rows); } };
   };

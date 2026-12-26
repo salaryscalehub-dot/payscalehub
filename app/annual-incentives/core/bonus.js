@@ -1,5 +1,6 @@
 // Annual bonus calculations. Moved from tools/annual-incentives/Code.js; behaviours are listed in docs/tools/annual-incentives.md and kept on purpose.
-// Functions under VERBATIM must stay identical to the original: platform/tests/annual-incentives/core.test.cjs compares their source.
+// Functions under VERBATIM must stay identical to the original: platform/tests/annual-incentives/core.test.cjs compares their source,
+// except for the owner's decisions listed in platform/tests/annual-incentives/original.cjs.
 // study = { studyId, studyName, studyType, periodStart, periodEnd, createdAt,
 //   entitlement: { classificationMode: 'grade'|'category', rows: [{ name, from, to, rate }] } | null,
 //   corporate: { enabled, performanceLevel, factor } | null, individual: [{ id, goals, factor, rating }],
@@ -70,7 +71,7 @@ function budgetEligibility_(joiningValue, period, service) {
       throw new Error('وحدة مدة الخدمة غير صحيحة.');
     }
 
-    if (qualificationDate > end) {
+    if (qualificationDate.getTime() - DAY > end.getTime()) {
       return { eligible: false, fraction: 0 };
     }
   }

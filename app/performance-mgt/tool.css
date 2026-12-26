@@ -17,6 +17,10 @@ a.side-item:hover{background:rgba(255,255,255,.07)}.side-item.is-active{backgrou
 .charts{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}h3{font-size:14px;font-weight:700;margin:0 0 10px}
 .bars{list-style:none;margin:0;padding:0;display:grid;gap:4px}.bars li{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 52px;gap:12px;align-items:center;min-height:28px;font-size:13px;border-radius:var(--radius-s)}.bars li:hover{background:var(--bg)}
 .track{height:12px}.track i{display:block;height:100%;background:var(--primary);border-radius:4px 0 0 4px}.bars b{text-align:end;font-variant-numeric:tabular-nums}
+/* the page opened from a link */
+.portal main{max-width:1080px;margin:0 auto;padding:24px 20px 40px}.owner{justify-content:flex-start;border:0;display:flex;gap:4px 20px;flex-wrap:wrap;align-items:center;padding:14px 20px;background:var(--side);color:var(--side-text)}.owner span{color:var(--side-muted);font-size:13px}.owner span:last-child{margin-inline-start:auto}.portal section{margin-top:24px}
+.item{margin-bottom:12px}.item h3 small{font-weight:400;color:var(--muted)}.score{display:grid;gap:0 12px;grid-template-columns:140px minmax(0,1fr)}[aria-invalid=true]{border-color:var(--danger)}.sum{position:sticky;bottom:0}
+@media (max-width:600px){.portal .head{margin-bottom:12px}.sum{position:static}.portal thead{display:none}.portal table,.portal tbody,.portal tr,.portal td{display:block}.portal tr{padding:10px 0;border-bottom:1px solid var(--border)}.portal td{border:0;padding:4px 14px}.portal td[data-label]:not(:first-child):not([data-label="الإجراءات"])::before{content:attr(data-label) ": ";color:var(--muted)}.portal td .long{display:inline;min-width:0}.portal td button{width:100%;height:40px;min-height:40px}}
 /* pages of one study */
 .pick{margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pick label{margin:0}.pick select{width:auto;max-width:300px}
 .row.end{justify-content:flex-end;align-items:center}.tag[hidden],.pager[hidden]{display:none}.gap{margin-top:12px}.per-app form>.card+.card,.per-app .guide+.kpis{margin-top:12px}

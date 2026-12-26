@@ -1,6 +1,6 @@
 // Page 8: results of every employee, with print and Excel. Figures come from getEvaluationReportsData and getEvaluationReportEmployeeDetails (core).
 PERPage.start(async ({ sb, study, say }) => {
-  const { el, busy, message } = PSH, core = PERCore.server(await PERData.load(sb, study, ['employees', 'competencies', 'goals', 'evaluations', 'scores', 'results', 'responses'])), data = core.getEvaluationReportsData(study.id), s = data.stats;
+  const { el, busy, message } = PSH, db = PERData.active(study, await PERData.load(sb, study, ['employees', 'competencies', 'goals', 'evaluations', 'scores', 'results', 'responses'])), core = PERCore.server(db), data = core.getEvaluationReportsData(study.id), s = data.stats;
   const score = v => v === null || v === undefined || v === '' ? '—' : Number(v).toFixed(2), rounded = v => v === null || v === undefined || v === '' ? '' : Math.round(v * 100) / 100;
   const bars = (title, rows) => { const max = Math.max(1, ...rows.map(r => r.value)); return el('div', { class: 'card' }, el('h3', {}, title), rows.length ? el('ul', { class: 'bars' }, rows.map(r => { const fill = el('i'); fill.style.width = r.value / (title.includes('متوسط') ? 100 : max) * 100 + '%'; const shown = String(r.display === undefined ? r.value : r.display); return el('li', { title: r.label + ': ' + shown }, el('span', {}, r.label), el('div', { class: 'track', 'aria-hidden': 'true' }, fill), el('b', {}, shown)); })) : el('p', { class: 'hint' }, 'لا توجد نتائج مكتملة حتى الآن.')); };
   const TAG = { 'مكتمل': 'paid', 'غير مكتمل': 'trial', 'تم الاطلاع': 'paid', 'اعتراض': 'expired', 'مفتوح': 'expired', 'قيد المعالجة': 'trial', 'تم الحل': 'paid' }, tag = t => el('span', { class: 'tag ' + (TAG[t] || '') }, t);
@@ -36,10 +36,11 @@ PERPage.start(async ({ sb, study, say }) => {
   const paper = el('div', { class: 'paper' });
   addEventListener('beforeprint', () => paper.replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ['الموظف', 'الرقم', 'الإدارة', 'الاكتمال', 'النتيجة النهائية', 'رد الموظف'].map(t => el('th', {}, t)))), el('tbody', {}, rows().map(r => el('tr', {}, [r.name, r.number, r.department, r.completion, score(r.finalScore), r.response].map(c => el('td', {}, c))))))));
   addEventListener('afterprint', () => paper.replaceChildren());
+  const links = await PERLinks({ sb, study, say, purpose: 'employee', people: PERLinks.people('employee', db['الموظفون'], study) });
   PERPage.show(PERPage.heading('النتائج والتقارير', 'النتائج النهائية المحفوظة لهذه الدراسة.'),
     el('div', { class: 'kpis' }, PERPage.kpi('الموظفون المشمولون', s.total), PERPage.kpi('التقييمات المكتملة', s.completed), PERPage.kpi('التقييمات غير المكتملة', s.incomplete), PERPage.kpi('الاعتراضات المفتوحة', s.openObjections)),
     el('div', { class: 'charts three' }, bars('متوسط النتيجة حسب الإدارة', data.charts.departments), bars('عدد الموظفين حسب النتيجة', data.charts.scores), bars('حالة الاعتراضات', data.charts.objections)),
     el('section', {}, el('div', { class: 'head noprint' }, el('div', {}, el('h2', {}, 'نتائج الموظفين'), shownCount), el('div', { class: 'foot' }, el('button', { class: 'alt', type: 'button', onclick: () => print() }, 'طباعة'), el('button', { class: 'alt', type: 'button', onclick: summary }, 'تصدير إلى إكسل'), el('button', { class: 'alt', type: 'button', onclick: detailed }, 'تصدير تفصيلي'))),
-      el('div', { class: 'filters' }, FILTERS.map(f => el('div', {}, el('label', { for: f.key }, f.label), f.node)), el('div', {}, el('label', { for: 'search' }, 'بحث'), search)), list.node, paper));
+      el('div', { class: 'filters' }, FILTERS.map(f => el('div', {}, el('label', { for: f.key }, f.label), f.node)), el('div', {}, el('label', { for: 'search' }, 'بحث'), search)), list.node, paper), links);
   draw();
 }, { study: true, editors: true });

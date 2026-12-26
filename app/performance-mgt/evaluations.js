@@ -9,10 +9,15 @@ PERPage.start(async ({ sb, study, say, go }) => {
     if (!await PERPage.confirm('فتح دورة التقييم', 'تُتاح دورة التقييم لمديري "' + study.study_name + '".', 'فتح الدورة')) return;
     say(''); try { await busy('جارٍ فتح دورة التقييم', () => rpc('per_open_cycle', { p_study: study.id, p_version: study.version })); go('evaluations', 'فُتحت دورة التقييم.'); } catch (e) { say(message(e)); }
   };
+  const close = async () => {
+    if (!await PERPage.confirm('إغلاق دورة التقييم', 'يتوقف استقبال التقييمات من المديرين. ما أُرسل يبقى محفوظاً، ويمكنك فتح الدورة مرة أخرى.', 'إغلاق الدورة')) return;
+    say(''); try { await busy('جارٍ إغلاق دورة التقييم', () => rpc('per_close_cycle', { p_study: study.id, p_version: study.version })); go('evaluations', 'أُغلقت دورة التقييم.'); } catch (e) { say(message(e)); }
+  };
+  const links = await PERLinks({ sb, study, say, purpose: 'evaluation', people: PERLinks.people('evaluation', db['الموظفون'], study), reason: !open && 'افتح دورة التقييم لإنشاء الروابط.' });
   PERPage.show(PERPage.heading('دورة التقييم', 'متابعة إنجاز المديرين والموظفين. المسؤول الأعلى غير محسوب.'),
-    el('div', { class: 'card inline' }, el('div', {}, el('strong', {}, 'دورة التقييم '), el('span', { class: 'tag ' + (open ? 'paid' : 'trial') }, data.status), el('p', { class: 'hint' }, (data.openedAt ? 'فُتحت في ' + PSH.date(study.cycle_opened_at) + '. ' : '') + 'إرسال روابط التقييم إلى المديرين قيد التجهيز.')), el('button', { type: 'button', disabled: open, onclick: start }, 'فتح دورة التقييم')),
+    el('div', { class: 'card inline' }, el('div', {}, el('strong', {}, 'دورة التقييم '), el('span', { class: 'tag ' + (open ? 'paid' : 'trial') }, data.status), el('p', { class: 'hint' }, data.openedAt ? 'فُتحت في ' + PSH.date(study.cycle_opened_at) + '.' : 'لا يستطيع المديرون التقييم قبل فتحها.')), el('button', { type: 'button', class: open && 'alt', onclick: open ? close : start }, open ? 'إغلاق دورة التقييم' : 'فتح دورة التقييم')),
     el('div', { class: 'kpis gap' }, PERPage.kpi('لم يبدأ', now.stats.notStarted, 'من أصل ' + now.stats.total + ' مشمولين في الدورة'), PERPage.kpi('قيد التقييم', now.stats.inProgress, 'لم يكتمل تقييم كل المديرين'), PERPage.kpi('بانتظار رد الموظف', now.stats.employeeReview, 'صدرت النتيجة ولم يرد الموظف'), PERPage.kpi('مكتمل', now.stats.completed, 'صدرت النتيجة وانتهى الرد')),
-    el('section', {}, el('h2', {}, 'متابعة الإدارات'), list.node));
+    el('section', {}, el('h2', {}, 'متابعة الإدارات'), list.node), links);
   const objections = new Map(data.departments.map(d => [d.department, d.openObjections]));
   list.draw(now.departments.map(d => ({ ...d, openObjections: objections.get(d.department) || 0 })));
 }, { study: true, editors: true });

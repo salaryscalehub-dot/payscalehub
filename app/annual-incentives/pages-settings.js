@@ -110,7 +110,7 @@
     };
     const serviceFields = el('div', { class: 'pair short2', hidden: !v.service.enabled }, el('div', {}, label('الحد الأدنى لمدة الخدمة', months)), el('div', {}, label('الوحدة', unit)));
     // Switching the condition off only stops the exclusion: the calculation still counts days (behaviour 1 in docs/tools/annual-incentives.md)
-    const serviceNote = el('p', { class: 'hint' }), syncService = () => { serviceFields.hidden = !service.checked; serviceNote.textContent = service.checked ? `من تقل خدمته عن الحد الأدنى في نهاية الفترة لا يستحق ${word}. ومن التحق خلال الفترة تُحسب له بنسبة أيام خدمته فيها.` : `لا يُستبعد أحد بسبب قصر مدة خدمته. ومن التحق خلال الفترة تبقى ${isBonus ? 'حصته' : 'زيادته'} محسوبة بنسبة أيام خدمته فيها.`; };
+    const serviceNote = el('p', { class: 'hint' }), syncService = () => { serviceFields.hidden = !service.checked; serviceNote.textContent = service.checked ? `من تقل خدمته عن الحد الأدنى حتى آخر يوم في الفترة لا يستحق ${word}. ومن التحق خلال الفترة تُحسب له بنسبة أيام خدمته فيها.` : `لا يُستبعد أحد بسبب قصر مدة خدمته. ومن التحق خلال الفترة تبقى ${isBonus ? 'حصته' : 'زيادته'} محسوبة بنسبة أيام خدمته فيها.`; };
     syncService();
     return { form: true, lead: `القواعد التي تؤثر في استحقاق ${word} بعد الاحتساب الأولي: مدة الخدمة، والحدان الأدنى والأعلى.`, body: [
       el('section', { class: 'card', onchange: syncService }, el('h2', {}, 'مدة الخدمة والأهلية'), el('label', { class: 'check' }, service, 'اشتراط حد أدنى لمدة الخدمة'), serviceFields, serviceNote, el('p', { class: 'hint' }, 'قاعدة الاحتساب: المبلغ × (أيام الخدمة داخل الفترة ÷ أيام الفترة).')),

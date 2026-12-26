@@ -61,6 +61,9 @@ async function readAll(sb, table, studyId) {
   }
 }
 
+// Items of an element switched off in the settings are not evaluated. Used by the pages that show scores.
+const active = (study, db) => { const on = { 'سلوكية': study.axis_behavioral, 'قيادية': study.axis_leadership, 'فنية': study.axis_technical }; if (db['الجدارات']) db['الجدارات'] = db['الجدارات'].filter(c => on[c['نوع الجدارة']]); if (db['أهداف الموظفين'] && !study.axis_goals) db['أهداف الموظفين'] = []; return db; };
+
 // study: a row from studies(); parts: names from TABLES, only what the screen needs. Returns the db for core/server.js.
 async function load(sb, study, parts) {
   const db = { 'الدراسات': [studyRow(study)], 'إعدادات الدراسات': [settingsRow(study)] };
@@ -87,5 +90,5 @@ function mergeEmployees(rows, list) {
   return { rows: out, counts };
 }
 
-return { studies, load, employeeRows, mergeEmployees, PARTS: Object.keys(TABLES).concat('proposals') };
+return { studies, load, active, employeeRows, mergeEmployees, PARTS: Object.keys(TABLES).concat('proposals') };
 });

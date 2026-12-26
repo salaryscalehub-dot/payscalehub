@@ -635,7 +635,7 @@ const totalPeriodDays =
         throw new Error('وحدة مدة الخدمة غير صحيحة.');
       }
 
-      eligible = qualifying <= end;
+      eligible = qualifying.getTime() - DAY_MS <= end.getTime();
     }
 
     // ================================================
