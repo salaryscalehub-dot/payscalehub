@@ -33,7 +33,7 @@
       if (!items.length) return say('أُرسلت الاستبانة إلى هذه الوحدات من قبل. تمكن إعادة الإرسال من صفحة متابعة الردود.', 'info');
       ctx.study.status = 'قيد الجمع'; FTEPage.drawCard(ctx.study);
       if (mail) return tell(FTELinks.sent('جُهزت رسائل الاستبانة.', made, title));
-      say(items.length === 1 ? 'أُنشئ رابط وحدة ' + items[0].unit + '.' : 'أُنشئت روابط ' + items.length + ' من الوحدات التنظيمية.', 'ok'); await FTELinks.show(title, items);
+      say(items.length === 1 ? 'أُنشئ رابط استبانة ' + items[0].unit + '.' : 'أُنشئت روابط ' + items.length + ' من الوحدات التنظيمية.', 'ok'); await FTELinks.show(title, items);
     } catch (e) { say(message(e), 'err'); }
   }
   async function ask(list) {

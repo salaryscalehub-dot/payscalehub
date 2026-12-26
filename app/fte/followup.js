@@ -40,8 +40,8 @@
     try {
       const made = await busy('جارٍ إعادة الإرسال', async () => { const x = await FTEData.sendSurveys(ctx, [u], true, how === 'mail'); await draw().catch(() => {}); return x; }), { items } = made;
       if (!items.length) return say('تم استلام رد هذه الوحدة بالفعل، لذلك لم تُرسل من جديد.', 'info');
-      if (made.mail) return tell(FTELinks.sent('أُنشئ رابط جديد لوحدة ' + u.name + '، وتوقف السابق.', made, 'رابط استبانة ' + u.name));
-      say('أُنشئ رابط جديد لوحدة ' + u.name + '، وتوقف السابق.', 'ok'); await FTELinks.show('رابط استبانة ' + u.name, items);
+      if (made.mail) return tell(FTELinks.sent('أُنشئ رابط جديد لاستبانة ' + u.name + '، وتوقف السابق.', made, 'رابط استبانة ' + u.name));
+      say('أُنشئ رابط جديد لاستبانة ' + u.name + '، وتوقف السابق.', 'ok'); await FTELinks.show('رابط استبانة ' + u.name, items);
     } catch (e) { say(message(e), 'err'); }
   }
 
