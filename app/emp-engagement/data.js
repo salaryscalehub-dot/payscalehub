@@ -30,8 +30,9 @@ window.EngData = (function () {
     const active = list.filter(q => q.active), counts = res.counts || {}, axes = EngCore.questionResults(list, counts), hidden = new Set(res.hidden);
     const gaps = EngCore.gaps(axes, Object.fromEntries(bank.map(b => [b.question_id, { gapStatement: b.gap_statement, recommendation: b.recommendation, initiativeId: b.initiative_id }])), Object.fromEntries(list.filter(q => q.recommendation).map(q => [q.questionId, q.recommendation])));
     return { rate: rateText(invites), invited: invites.invited, ready: !!res.counts, completed: res.completed, minimum: res.minimum, hidden, axes, questionCount: active.length, satisfaction: EngCore.satisfaction(list, counts), gaps,
-      initiatives: EngCore.initiatives(gaps, catalog.map(i => ({ initiativeId: i.initiative_id, initiativeName: i.name, rationale: i.rationale }))) };
+      initiatives: explained(EngCore.initiatives(gaps, catalog.map(i => ({ initiativeId: i.initiative_id, initiativeName: i.name, rationale: i.rationale })))) };
   }
+  const explained = r => ({ ...r, initiatives: r.initiatives.map(x => ({ ...x, rationale: EngRationale.text(x) })) });
   const createStudy = (orgId, s) => rpc('eng_create_study', { p_org: orgId, p_period: s.period, p_contact_name: s.contactName, p_contact_email: s.contactEmail });
   const saveQuestions = (id, active) => rpc('eng_save_questions', { p_study: id, p_active: active });
   const addQuestion = (id, axis, text, type) => rpc('eng_add_question', { p_study: id, p_axis: axis, p_text: text, p_type: type });
