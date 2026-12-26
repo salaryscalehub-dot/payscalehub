@@ -97,6 +97,15 @@ function employees(study, ref, rows, today) {
   });
 }
 
+// How many entitled employees have a minimum above their maximum, where the maximum wins. calculated = the employees of the calculation.
+function crossedLimits(study, calculated) {
+  const l = study.limits, isBonus = study.studyType === 'Bonus'; if (!l) return 0;
+  const [min, max] = isBonus ? [l.minimumBonus, l.maximumBonus].map(x => x.enabled ? { fixed: x.method === 'FIXED_AMOUNT', value: Number(x.method === 'FIXED_AMOUNT' ? x.fixedAmount : x.salaryMultiple) } : null)
+    : ['min', 'max'].map(k => l[k + 'Enabled'] ? { fixed: l[k + 'Type'] === 'fixed', value: Number(l[k + 'Value']) } : null);
+  const of = (x, salary) => x.fixed ? x.value : x.value * salary;
+  return min && max ? calculated.filter(e => e[isBonus ? 'bonusBefore' : 'incrementBefore'] > 0 && of(min, e.basicSalary) > of(max, e.basicSalary)).length : 0;
+}
+
 // True when settings or employees changed after the budget was saved, so the saved amounts no longer follow from them.
 function isStale(study) {
   if (!study.budget) return false;
@@ -108,5 +117,5 @@ function isStale(study) {
   } catch (e) { return true; }
 }
 
-return { gradeOf, firstCode, nextCode, unmatched, incrementLimits, entitlement, corporate, individual, reference, employees, performanceKey, isStale };
+return { crossedLimits, gradeOf, firstCode, nextCode, unmatched, incrementLimits, entitlement, corporate, individual, reference, employees, performanceKey, isStale };
 });

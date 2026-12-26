@@ -683,9 +683,7 @@ const max = limitValue(
   limits.maxEnabled, limits.maxType, limits.maxValue, 'الحد الأعلى'
 );
 
-if (min !== null && max !== null && min > max) {
-  throw new Error('الحد الأدنى يتجاوز الأعلى للموظف ' + employeeId);
-}
+// The maximum is applied last, so it wins when an employee's minimum is above it.
 
 // الحدود الفعلية بعد تطبيق عامل الأهلية.
 const effectiveMin = min === null ? null : min * eligibilityFactor;

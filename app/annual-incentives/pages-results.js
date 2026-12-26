@@ -76,7 +76,7 @@
 
   // ---------- budget ----------
   INCPages.budget = ({ study, canEdit }) => {
-    const isBonus = study.studyType === 'Bonus', w = words(study), core = isBonus ? INCCore.bonus : INCCore.increment, calc = isBonus ? core.budgetCalculateStudy_(study) : core.incBudgetCalculate_(study), saved = study.budget;
+    const isBonus = study.studyType === 'Bonus', w = words(study), core = isBonus ? INCCore.bonus : INCCore.increment, calc = isBonus ? core.budgetCalculateStudy_(study) : core.incBudgetCalculate_(study), saved = study.budget, crossed = checks.crossedLimits(study, calc.employees);
     const amount = el('input', { id: 'budget_amount', inputmode: 'decimal', class: 'num', autocomplete: 'off', disabled: !canEdit, value: saved && saved.amount != null ? saved.amount : '' }), field = el('div', { class: 'short' }, el('label', { for: 'budget_amount' }, 'قيمة الموازنة بالريال' + (isBonus ? '' : ' (شهرياً)')), amount);
     const mode = el('div', { class: 'choices' }, choice('budget', 'ALLOCATED', `توجد موازنة مخصصة ${isBonus ? 'للحوافز' : 'للزيادات'}`, saved && saved.mode === 'ALLOCATED'), choice('budget', 'NONE', 'لا توجد موازنة مخصصة', saved && saved.mode === 'NONE')); if (!canEdit) mode.querySelectorAll('input').forEach(i => { i.disabled = true; });
     const payload = () => { const m = mode.querySelector(':checked'); return { budgetMode: m ? m.value : '', budgetAmount: m && m.value === 'ALLOCATED' ? digits(amount.value).trim() : null }; };
@@ -91,7 +91,7 @@
       show(true);
     }
     preview();
-    return { lead: `مقارنة إجمالي ${w.many} بالموازنة، واحتساب العامل المصحح تلقائياً.`, body: [study.stale && el('p', { class: 'msg warn' }, 'تغيّرت الإعدادات أو بيانات الموظفين بعد آخر حفظ للموازنة. احفظ الموازنة من جديد لتحديث التقرير.'), totals,
+    return { lead: `مقارنة إجمالي ${w.many} بالموازنة، واحتساب العامل المصحح تلقائياً.`, body: [study.stale && el('p', { class: 'msg warn' }, 'تغيّرت الإعدادات أو بيانات الموظفين بعد آخر حفظ للموازنة. احفظ الموازنة من جديد لتحديث التقرير.'), crossed > 0 && el('p', { class: 'msg warn' }, `الحد الأدنى أكبر من الحد الأعلى لعدد من الموظفين: ${num(crossed)}. طُبق عليهم الحد الأعلى.`), totals,
       el('section', { class: 'card', oninput: preview }, el('h2', {}, 'الموازنة المخصصة'), mode, field, note, INCUI.help('كيف يُحسب العامل المصحح؟', `العامل المصحح = الموازنة ÷ إجمالي ${w.many} قبل التصحيح، ويُضرب في مبلغ كل موظف. أقل من 1 يخفض المبالغ، وأكبر من 1 يرفعها.`, 'يُطبق الحد الأدنى والأعلى قبل العامل المصحح ولا يُعاد تطبيقهما بعده، فقد ينزل المبلغ النهائي عن الحد الأدنى المعتمد.')),
       el('section', { class: 'card flush' }, el('div', { class: 'bar' }, search, filter), grid.node)], saved: 'حُفظت الموازنة ونتائج الاحتساب.', full: true,
       invalid: () => study.stale, save: ({ sb }) => INCData.saveBudget(sb, study, payload()) };

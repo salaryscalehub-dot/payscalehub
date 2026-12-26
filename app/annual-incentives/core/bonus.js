@@ -659,15 +659,7 @@ function budgetCalculateStudy_(study) {
           'الحد الأعلى'
         );
 
-        if (
-          minimum !== null &&
-          maximum !== null &&
-          minimum > maximum
-        ) {
-          throw new Error(
-            'الحد الأدنى يتجاوز الحد الأعلى للموظف: ' + employeeId
-          );
-        }
+        // The maximum is applied last, so it wins when an employee's minimum is above it.
 
         if (minimum !== null) {
           bonusBefore = Math.max(bonusBefore, minimum * eligibility.fraction);
