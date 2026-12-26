@@ -29,18 +29,24 @@ window.FTEData = (function () {
     return { units, detailed: FTECore.detailedUnits(units, tasks.sort(byPosition)) };
   }
   const saveUnits = (study, subject, body, units) => PSH.rpc('fte_save_units', { p_study: study.id, p_version: study.version, p_subject: subject, p_body: body, p_units: units });
-  // New survey links with their messages, ready for FTELinks.show. units: rows of fte_units.
-  async function sendSurveys({ study, org }, units, resend) {
-    const made = await PSH.rpc('fte_send_surveys', { p_study: study.id, p_units: units.map(u => u.id), p_resend: resend }), byId = new Map(units.map(u => [u.id, u]));
-    return made.map(x => { const u = byId.get(x.unit_id), link = FTELinks.address(x.token); return { unit: u.name, to: u.manager_name, email: u.manager_email, link, ...FTEMessages.survey(study, { org: org.name, manager: u.manager_name, unit: u.name, link }) }; });
+  // New survey links with their messages, ready for FTELinks.show, and by email when mail is true. units: rows of fte_units.
+  // Returns { items, mail }; mail is the answer of the mail service, or null.
+  async function sendSurveys({ study, org }, units, resend, mail) {
+    const args = { p_study: study.id, p_units: units.map(u => u.id), p_resend: resend }, r = mail ? await PSH.rpc('fte_mail_surveys', args) : { links: await PSH.rpc('fte_send_surveys', args), mail: null }, byId = new Map(units.map(u => [u.id, u]));
+    return { mail: r.mail, items: r.links.map(x => { const u = byId.get(x.unit_id), link = FTELinks.address(x.token); return { unit: u.name, to: u.manager_name, email: u.manager_email, link, ...FTEMessages.survey(study, { org: org.name, manager: u.manager_name, unit: u.name, link }) }; }) };
   }
-  // purpose: review (email = the reviewer) or edit (back to the unit manager). notes: [{ task_id, note }]
-  async function sendAnswer({ org }, unit, purpose, email, notes) {
-    const link = FTELinks.address(await PSH.rpc('fte_send_answer', { p_unit: unit.id, p_purpose: purpose, p_email: email, p_notes: notes })), v = { org: org.name, unit: unit.name, link };
-    return { unit: unit.name, to: purpose === 'edit' ? unit.manager_name : 'المدقق', email: purpose === 'edit' ? unit.manager_email : email, link, ...FTEMessages[purpose](v) };
+  // purpose: review (email = the reviewer) or edit (back to the unit manager). notes: [{ task_id, note }]. Returns { items, mail }.
+  async function sendAnswer({ org }, unit, purpose, email, notes, mail) {
+    const args = { p_unit: unit.id, p_purpose: purpose, p_email: email, p_notes: notes }, r = mail ? await PSH.rpc('fte_mail_answer', args) : { token: await PSH.rpc('fte_send_answer', args), mail: null }, link = FTELinks.address(r.token), v = { org: org.name, unit: unit.name, link };
+    return { mail: r.mail, items: [{ unit: unit.name, to: purpose === 'edit' ? unit.manager_name : 'المدقق', email: purpose === 'edit' ? unit.manager_email : email, link, ...FTEMessages[purpose](v) }] };
   }
   // Decisions of reviewers on one unit, newest first.
   const readReviews = async (sb, unit) => (await readAll(sb, 'fte_reviews', '*', { unit_id: unit.id })).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
+  // The last email of every unit: Map unit id -> { purpose, status, at }.
+  async function mailStatus(study) {
+    const last = new Map(); for (const m of await PSH.rpc('fte_mail_status', { p_study: study.id })) { const old = last.get(m.unit_id); if (!old || old.at < m.at) last.set(m.unit_id, m); }
+    return last;
+  }
   const approveReport = study => PSH.rpc('fte_approve_report', { p_study: study.id });
-  return { studiesPage, readStudy, saveMethodology, createStudy, readUnits, detailedUnits, saveUnits, sendSurveys, sendAnswer, readReviews, approveReport };
+  return { studiesPage, readStudy, saveMethodology, createStudy, readUnits, detailedUnits, saveUnits, sendSurveys, sendAnswer, readReviews, mailStatus, approveReport };
 })();

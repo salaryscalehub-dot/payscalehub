@@ -1,4 +1,4 @@
-// Shows links once, right after they are created, each with the message to send. Email from the platform comes later as a shared service.
+// Sending by email or by copying: asks which, shows links once right after they are created, and puts the state of the emails in words.
 window.FTELinks = (function () {
   const { el, message } = PSH;
   const address = token => new URL('answer.html', location.href).href + '#' + token;
@@ -24,5 +24,23 @@ window.FTELinks = (function () {
     document.body.append(box); box.showModal(); box.querySelector('.first')?.focus();
     return new Promise(done => box.addEventListener('close', () => { box.remove(); done(); }));
   }
-  return { address, show };
+  // Email or copy. Resolves to 'mail', 'copy' or null.
+  function choose(title, ...text) {
+    let answer = null; const pick = v => () => { answer = v; box.close(); };
+    const box = el('dialog', { 'aria-labelledby': 'chooseTitle' }, el('h2', { id: 'chooseTitle' }, title), text.map(t => el('p', {}, t)),
+      el('div', { class: 'row' }, el('button', { onclick: pick('mail') }, 'إرسال بالبريد'), el('button', { class: 'alt', onclick: pick('copy') }, 'إنشاء الرابط ونسخه'), el('button', { class: 'alt', onclick: () => box.close() }, 'إلغاء')));
+    document.body.append(box); box.showModal();
+    return new Promise(done => box.addEventListener('close', () => { box.remove(); done(answer); }));
+  }
+  // What happened to the emails, in words. count: messages asked for; the rest of them went to test addresses.
+  function outcome(mail, count) {
+    const test = count - mail.queued - mail.invalid;
+    return [mail.today && 'رسائل ستُرسل اليوم: ' + mail.today + '.', mail.later && 'رسائل تنتظر الأيام التالية: ' + mail.later + '، لأن الحد اليومي ' + mail.daily_limit + '.',
+      mail.invalid && 'تعذر الإرسال لأن البريد غير صحيح: ' + mail.invalid + '.', test && 'عناوين تجريبية لا يُرسل إليها: ' + test + '.'].filter(Boolean).join(' ');
+  }
+  // Message after sending by email, with the links one press away for whoever wants to copy them too.
+  const sent = (text, made, title) => el('div', { class: 'msg ' + (made.mail.invalid ? 'warn' : 'ok') }, text + ' ' + outcome(made.mail, made.items.length), ' ', el('button', { type: 'button', class: 'alt small', onclick: () => show(title, made.items) }, 'عرض الرابط لنسخه'));
+  const STATE = { waiting: 'البريد بالانتظار', sent: 'أُرسل البريد', failed: 'تعذر إرسال البريد', skipped: 'بريد تجريبي لا يُرسل إليه', cancelled: 'أُلغي البريد' };
+  const state = m => m && el('div', { class: m.status === 'failed' ? 'field-error' : 'hint' }, STATE[m.status] + (m.status === 'sent' ? ' ' + PSH.date(m.at) : ''));
+  return { address, show, choose, sent, state };
 })();
