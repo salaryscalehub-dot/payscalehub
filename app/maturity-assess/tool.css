@@ -34,7 +34,8 @@ a.mat-step{color:var(--side-text)}a.mat-step:hover{background:rgb(255 255 255/.0
 .mat-step{position:relative}.mat-step.is-done b{color:var(--side-done)}
 .mat-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .mat-study{margin:2px 0 0;font-size:13px;font-weight:600}.mat-plain{margin:0}.mat-app h3{font-size:14px;margin:0 0 4px}
-.mat-pager{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:20px}.mat-pager.is-top{justify-content:flex-end;margin:0 0 16px}.mat-side-label.is-hint{margin-top:8px}.mat-pager span{display:flex;gap:8px;flex-wrap:wrap}
+.row.is-stacked{flex-direction:column}
+.mat-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:20px}.mat-pager.is-top{justify-content:flex-end;margin:0 0 16px}.mat-side-label.is-hint{margin-top:8px}.mat-pager span{display:flex;gap:8px;flex-wrap:wrap}
 .mat-app .btn.alt{background:#fff;color:var(--text);border-color:var(--field)}.mat-app .btn.alt:hover{background:var(--bg)}
 .mat-two{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .mat-chips{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:12px 0 0;padding:0}.mat-chips li{font-size:12px;padding:3px 10px;border:1px solid var(--border);border-radius:999px;background:var(--bg)}
@@ -46,7 +47,7 @@ a.mat-step{color:var(--side-text)}a.mat-step:hover{background:rgb(255 255 255/.0
 .mat-choice>div{display:flex;flex-wrap:wrap;gap:8px}.mat-choice label{margin:0;position:relative}
 .mat-choice input,.mat-criterion input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
 .mat-choice label span{display:flex;align-items:center;min-height:40px;padding:0 18px;border:1px solid var(--field);border-radius:var(--radius-s);cursor:pointer;font-weight:600}
-.mat-choice label span:hover{border-color:var(--primary)}.mat-choice :checked+span{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 9%,white);color:var(--primary-hover)}
+.mat-choice:not(:disabled) label span:hover{border-color:var(--primary)}.mat-choice :checked+span{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 9%,white);color:var(--primary-hover)}
 .mat-app :focus-visible+span{outline:2px solid var(--primary);outline-offset:2px}.mat-app fieldset:disabled span{cursor:default}
 .mat-field input:disabled,.mat-choice:disabled label span,.mat-criterion:disabled label>span{background:var(--bg);color:var(--muted);border-color:var(--border);cursor:default}
 .mat-choice:disabled :checked+span,.mat-criterion:disabled :checked+span{border-color:var(--muted);box-shadow:inset 0 0 0 1px var(--muted);color:var(--text)}.mat-criterion:disabled :checked+span b{color:var(--text)}
@@ -59,7 +60,7 @@ a.mat-step{color:var(--side-text)}a.mat-step:hover{background:rgb(255 255 255/.0
 .mat-criterion{margin:0 0 12px;padding:12px 16px 16px;min-width:0}.mat-criterion legend{float:inline-start;width:100%;font-weight:700;padding:0;margin-bottom:8px}.mat-criterion legend b{color:var(--muted)}
 .mat-criterion>div{clear:both;display:grid;gap:8px;grid-template-columns:repeat(5,minmax(0,1fr))}.mat-criterion label{margin:0;position:relative;display:flex}
 .mat-criterion label>span{flex:1;border:1px solid var(--border);border-radius:var(--radius-s);padding:8px 10px;cursor:pointer;font-weight:400;font-size:13px;line-height:1.6}
-.mat-criterion label>span b{display:block;font-size:12px;color:var(--muted)}.mat-criterion label>span:hover{border-color:var(--primary)}
+.mat-criterion label>span b{display:block;font-size:12px;color:var(--muted)}.mat-criterion:not(:disabled) label>span:hover{border-color:var(--primary)}
 .mat-criterion :checked+span{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary);background:color-mix(in srgb,var(--primary) 9%,white)}.mat-criterion :checked+span b{color:var(--primary-hover)}.mat-criterion :checked+span b::after{content:" ✓"}
 .mat-criterion.is-missing{border-color:var(--danger);background:var(--danger-bg)}.mat-criterion.is-missing label>span{background:#fff}
 /* finished study */

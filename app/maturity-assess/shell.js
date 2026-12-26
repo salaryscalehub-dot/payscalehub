@@ -27,9 +27,13 @@ window.MATPage = (function () {
     steps.replaceChildren(step('studies', 'لوحة الدراسات', '▦', org), el('p', { class: 'mat-side-label' }, 'خطوات الدراسة'), ...PAGES.map((p, i) => step(p.id, p.title, String(i + 1), org)),
       study ? '' : el('p', { class: 'mat-side-label is-hint' }, current === 'setup' ? 'تُفتح المراحل بعد حفظ الإعدادات.' : 'افتح دراسة لتظهر مراحلها.'));
     // on a phone the steps are one scrolling line: bring the current one into view
+    centre();
+  }
+  function centre() {
     const now = steps.querySelector('[aria-current]');
     if (now && steps.scrollWidth > steps.clientWidth) { const a = now.getBoundingClientRect(), b = steps.getBoundingClientRect(); steps.scrollLeft += (a.left + a.right - b.left - b.right) / 2; }
   }
+  document.fonts.addEventListener('loadingdone', centre); addEventListener('resize', centre);   // the text is wider once the font arrives
   function say(text, kind) { msg.replaceChildren(text ? el('p', { class: 'msg ' + (kind || 'err') }, text) : ''); }
   function stop(title, text, ...actions) { say(''); view.replaceChildren(el('div', { class: 'card' }, el('h1', {}, title), el('p', {}, text), el('div', { class: 'row' }, actions))); }
   const home = text => el('a', { class: 'btn', href: HOME }, text);
@@ -89,7 +93,7 @@ window.MATPage = (function () {
   // Question in a dialog. choices: [[answer, text], ...], the first is the main one. Escape gives ''.
   const ask = (title, text, choices) => new Promise(done => {
     const end = answer => { box.close(); box.remove(); done(answer); };
-    const box = el('dialog', { 'aria-label': title }, el('h2', {}, title), el('p', {}, text), el('div', { class: 'row' }, choices.map(([answer, t], i) => el('button', { type: 'button', class: i ? 'alt' : null, onclick: () => end(answer) }, t))));
+    const box = el('dialog', { 'aria-label': title }, el('h2', {}, title), el('p', {}, text), el('div', { class: 'row' + (choices.length > 2 ? ' is-stacked' : '') }, choices.map(([answer, t], i) => el('button', { type: 'button', class: i ? 'alt' : null, onclick: () => end(answer) }, t))));
     box.addEventListener('cancel', ev => { ev.preventDefault(); end(''); });
     document.body.append(box); box.showModal();
   });

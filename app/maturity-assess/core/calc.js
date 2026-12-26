@@ -178,14 +178,14 @@ function initiativesView(all, axis, sort) {
 const number = i => String(i + 1).padStart(2, '0');
 
 // Rows of the two export sheets, in the order given: the result of split() or initiativesView().
-// Supporting recommendations have no number, because their initiative is not in the list.
+// Supporting recommendations have no number and no initiative name, because their initiative is not in the list.
 function exportRows({ mainInitiatives, supportingRecommendations }) {
   const initiatives = [['رقم المبادرة', 'المحور', 'اسم المبادرة', 'الأولوية', 'عدد التوصيات'],
     ...mainInitiatives.map((i, n) => [number(n), i.axis, i.initiativeName, i.priority.text, i.recommendations.length])];
   if (initiatives.length === 1) initiatives.push(['', '', 'لا توجد مبادرات رئيسية بناءً على نتائج التقييم الحالية.', '', '']);
-  const recommendations = [['نوع التوصية', 'رقم المبادرة', 'اسم المبادرة', 'المحور', 'رقم المحور الفرعي', 'المحور الفرعي', 'المستوى', 'التوصية'],
+  const recommendations = [['نوع التوصية', 'رقم المبادرة', 'اسم المبادرة', 'المحور', 'رقم المعيار', 'المعيار', 'المستوى', 'التوصية'],
     ...mainInitiatives.flatMap((i, n) => i.recommendations.map(r => ['ضمن مبادرة رئيسية', number(n), i.initiativeName, i.axis, r.criterionId, r.criterionName, r.level, r.recommendation])),
-    ...supportingRecommendations.map(r => ['توصية داعمة للتحسين المستمر', '', r.initiativeName, r.axis, r.criterionId, r.criterionName, r.level, r.recommendation])];
+    ...supportingRecommendations.map(r => ['توصية داعمة للتحسين المستمر', '', '', r.axis, r.criterionId, r.criterionName, r.level, r.recommendation])];
   if (recommendations.length === 1) recommendations.push(['', '', '', '', '', '', '', 'لا توجد توصيات ناتجة بناءً على نتائج التقييم الحالية.']);
   return { initiatives, recommendations };
 }

@@ -8,17 +8,10 @@ MATPage.startStudy(async ({ sb, view, org, study, answers, library, to }) => {
 
   document.title = ['تقرير تقييم النضج التشغيلي', org.name, study.study_name].join(' - ');   // the browser suggests it as the file name when printing
 
-  let library_; const loadXlsx = () => library_ = library_ || new Promise((done, failed) => document.head.append(el('script', { src: 'vendor/xlsx.mini.min.js', onload: done, onerror: () => { library_ = null; failed(new Error('تعذر تحميل أداة التصدير. تحقق من الإنترنت وحاول مرة أخرى.')); } })));
   async function exportFile(ev) {
     const button = ev.currentTarget; button.disabled = true; note.replaceChildren(); button.closest('.mat-pager').after(note);
     try {
-      await busy('جارٍ تجهيز ملف جداول البيانات', async () => {
-        await loadXlsx(); const rows = calc.exportRows(parts), book = XLSX.utils.book_new();
-        const add = (name, data, widths) => { const s = XLSX.utils.aoa_to_sheet(data); s['!cols'] = widths.map(wch => ({ wch })); s['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: data.length - 1, c: widths.length - 1 } }) }; XLSX.utils.book_append_sheet(book, s, name); };
-        add('المبادرات', rows.initiatives, [16, 20, 45, 16, 18]); add('التوصيات', rows.recommendations, [28, 16, 45, 20, 18, 30, 12, 90]);
-        book.Workbook = { Views: [{ RTL: true }] };
-        XLSX.writeFile(book, `مبادرات وتوصيات تقييم النضج التشغيلي - ${org.name} - ${study.assessment_date}.xlsx`.replace(/[\\/:*?"<>|]/g, ' '));
-      });
+      await busy('جارٍ تجهيز ملف جداول البيانات', () => MATExport.save(calc.exportRows(parts), `مبادرات وتوصيات تقييم النضج التشغيلي - ${org.name} - ${study.assessment_date}.xlsx`));
       note.replaceChildren(el('p', { class: 'msg ok' }, 'تم تجهيز الملف وتنزيله.'));
     } catch (e) { note.replaceChildren(el('p', { class: 'msg err' }, 'تعذر تصدير الملف. ' + message(e))); }
     finally { button.disabled = false; }
