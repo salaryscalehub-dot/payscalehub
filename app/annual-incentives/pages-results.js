@@ -7,7 +7,7 @@
   const words = study => study.studyType === 'Bonus' ? { many: 'الحوافز', one: 'البونص', before: 'bonusBefore', after: 'bonusAfter', unit: ' ريال' } : { many: 'الزيادات', one: 'الزيادة', before: 'incrementBefore', after: 'incrementAfter', unit: ' ريال شهرياً' };
 
   // ---------- employees ----------
-  INCPages.employees = ({ sb, org, study, canEdit, touch, say }) => {
+  INCPages.employees = ({ sb, study, canEdit, touch, say }) => {
     const isBonus = study.studyType === 'Bonus', key = checks.performanceKey(study), ref = checks.reference(study), rows = study.employees.map(e => ({ ...e })), info = new Map(); let onlyBad = false;
     const search = finder('بحث بالاسم أو الرقم الوظيفي', () => show()), bad = el('button', { type: 'button', class: 'alt', 'aria-pressed': 'false', onclick: () => { onlyBad = !onlyBad; show(); } }), counts = el('p', { class: 'counts' }), reason = el('p', { class: 'reason', id: 'reason', role: 'status' });
     const select = (r, field, options) => { const known = options.some(o => o.code === r[field]); return el('select', { 'data-field': field, disabled: !canEdit }, el('option', { value: '', selected: !r[field] }, 'اختر'), r[field] && !known && el('option', { value: r[field], selected: true }, r[field] + ' (غير معتمد)'), options.map(o => el('option', { value: o.code, selected: o.code === r[field] }, isBonus || field === 'groupCode' ? `${o.code}، ${o.label}` : o.label))); };
@@ -43,20 +43,21 @@
     async function remove(r) { if (await ask('حذف موظف', `سيُحذف «${r.employeeName || r.employeeId || 'سجل جديد'}» من هذه الدراسة عند حفظ الصفحة.`, 'حذف الموظف')) { rows.splice(rows.indexOf(r), 1); touch(); show(true); } }
     function add() { rows.unshift({ employeeId: '', employeeName: '', groupCode: '', basicSalary: '', joiningDate: '', [key]: '' }); search.value = ''; onlyBad = false; touch(); show(); shown[0][1].querySelector('input').focus(); }
 
-    // new rows from the company list or from Excel; saved only with the page
+    // new rows from a pasted table or a file; saved only with the page
     function take(result, source) {
       if (result.rows.length > 10000) throw new Error('الحد الأقصى هو 10,000 موظف لكل دراسة.');
       rows.splice(0, rows.length, ...result.rows); search.value = ''; onlyBad = false; touch(); show(); const wrong = check();
       say([`${source}: أضيف ${num(result.added)} وحُدّث ${num(result.updated)}.`, result.absent && `بقي ${num(result.absent)} من موظفي الدراسة ليسوا في القائمة، واحذفهم إن لزم.`, wrong && `يحتاج ${num(wrong)} سجلاً إلى إكمال، مثل مستوى الأداء.`, 'لم تُحفظ الصفحة بعد.'].filter(Boolean).join(' '), 'info');
     }
-    async function fetchCompany() {
-      say('');
-      try {
-        const list = await busy('جارٍ جلب الموظفين', () => INCData.companyEmployees(sb, org.id));
-        if (list.is_demo || !list.employees.length) { if (await ask('لا توجد قائمة موظفين', 'لم يُرفع ملف موظفي الشركة بعد. يُرفع مرة واحدة في أداة سلم الرواتب، ثم تجلبه من هنا.', 'فتح صفحة رفع الملف')) location.href = '../salary-scale/import.html?org=' + org.id; return; }
-        take(INCCore.people.fromCompany(study, rows, list.employees), 'قائمة الشركة');
-      } catch (e) { say(message(e)); }
+    const slot = el('div'), closeUpload = () => { slot.replaceChildren(); opener.hidden = false; }, opener = el('button', { type: 'button', onclick: () => { openUpload(); slot.scrollIntoView({ block: 'nearest' }); } }, 'رفع ملف موظفين');
+    function openUpload() {
+      opener.hidden = true;
+      slot.replaceChildren(INCUI.upload({ sb, study, rows: () => rows, today, close: closeUpload, accept(list, name) {
+        rows.splice(0, rows.length, ...list); search.value = ''; onlyBad = false; closeUpload(); touch(); const wrong = check(); onlyBad = wrong > 0; show(); scrollTo(0, 0);
+        say([`انتقل إلى الجدول ${num(list.length)} موظفاً من الملف «${name}».`, wrong && `يحتاج ${num(wrong)} منهم إلى تصحيح، ويظهرون الآن وحدهم.`, 'لم تُحفظ الصفحة بعد: اضغط زر الحفظ في أسفلها.'].filter(Boolean).join(' '), 'info');
+      } }));
     }
+    if (canEdit && !rows.length) openUpload();
     function pasteBox() {
       const area = el('textarea', { id: 'paste', rows: 8, dir: 'rtl', autocomplete: 'off', spellcheck: false }), wrong = el('div', { role: 'alert' });
       const copy = async ev => { const b = ev.currentTarget; try { await navigator.clipboard.writeText(INCCore.people.toCopy(study, rows)); b.textContent = 'نُسخ الجدول'; } catch (e) { wrong.replaceChildren(el('p', { class: 'msg err' }, 'تعذر النسخ. اسمح للمتصفح باستعمال الحافظة ثم حاول مرة أخرى.')); } };
@@ -68,8 +69,8 @@
       document.body.append(box); box.showModal();
     }
     show();
-    return { lead: 'موظفو هذه الدراسة ودرجاتهم ورواتبهم ومستويات أدائهم. التعديل هنا لا يغيّر بياناتهم في أداة أخرى.', body: [study.unmatched > 0 && el('p', { class: 'msg warn' }, `تغيّرت الإعدادات، ويحتاج ${num(study.unmatched)} موظفاً إلى مجموعة أو مستوى أداء معتمد.`),
-      el('section', { class: 'card flush people' }, el('div', { class: 'bar' }, search, bad, canEdit && el('button', { type: 'button', class: 'alt', onclick: add }, 'إضافة موظف'), canEdit && el('button', { type: 'button', class: 'alt', onclick: pasteBox }, 'إدخال جماعي من إكسل'), canEdit && el('button', { type: 'button', class: study.employees.length ? 'alt' : null, onclick: fetchCompany }, 'جلب موظفي الشركة')), counts, reason, grid.node)],
+    return { lead: 'موظفو هذه الدراسة ودرجاتهم ورواتبهم ومستويات أدائهم. ارفعهم من ملف، أو أدخلهم في الجدول.', body: [study.unmatched > 0 && el('p', { class: 'msg warn' }, `تغيّرت الإعدادات، ويحتاج ${num(study.unmatched)} موظفاً إلى مجموعة أو مستوى أداء معتمد.`), slot,
+      el('section', { class: 'card flush people' }, el('div', { class: 'bar' }, search, bad, canEdit && opener, canEdit && el('button', { type: 'button', class: 'alt', onclick: add }, 'إضافة موظف'), canEdit && el('button', { type: 'button', class: 'alt', onclick: pasteBox }, 'إدخال جماعي من إكسل')), counts, reason, grid.node)],
       invalid: () => rows.length > 0 && check() > 0, saved: 'حُفظت بيانات الموظفين.', full: true,
       save: ({ sb }) => { const wrong = check(); if (wrong) { onlyBad = true; search.value = ''; show(); throw new Error(`صحح السجلات المخالفة قبل الحفظ، وعددها ${num(wrong)}. تظهر الآن في الجدول وحدها.`); } return INCData.saveEmployees(sb, study, rows); } };
   };
@@ -98,10 +99,8 @@
   };
 
   // ---------- final report ----------
-  let library;   // loaded only when a file is exported
-  const xlsx = () => library || (library = new Promise((done, failed) => document.head.append(el('script', { src: 'vendor/xlsx.mini.min.js', onload: () => done(window.XLSX), onerror: () => { library = null; failed(new Error('تعذر تحميل مكتبة التصدير. حاول مرة أخرى.')); } }))));
   async function exportFile(study, data, org) {
-    const isBonus = study.studyType === 'Bonus', core = isBonus ? INCCore.bonus : INCCore.increment, X = await xlsx(), sheets = core.finalReportSheets(data, isBonus ? undefined : core.getIncrementEligibilityLimits(study));
+    const isBonus = study.studyType === 'Bonus', core = isBonus ? INCCore.bonus : INCCore.increment, X = await INCUI.script('xlsx.mini.min.js', 'XLSX'), sheets = core.finalReportSheets(data, isBonus ? undefined : core.getIncrementEligibilityLimits(study));
     const summary = [[sheets.summary[0][0], ''], ['اسم المنشأة', org.name], ...sheets.summary.slice(1).map(([k, v]) => [k, v === 'Increment' ? 'زيادة سنوية' : v])];
     const book = X.utils.book_new(), add = (name, rows, widths, format) => { const s = X.utils.aoa_to_sheet(rows); s['!cols'] = widths.map(wch => ({ wch })); for (const at in s) if (at[0] !== '!' && s[at].t === 'n') s[at].z = format(rows[0][X.utils.decode_cell(at).c], rows[X.utils.decode_cell(at).r][0]); X.utils.book_append_sheet(book, s, name); };
     const shape = title => /عدد|الموظفين المؤهلين/.test(title) ? '#,##0' : /معامل|العامل المصحح|عامل الأهلية|نسبة/.test(title) ? '0.00####' : '#,##0.00';

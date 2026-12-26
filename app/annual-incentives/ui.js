@@ -34,6 +34,10 @@ window.INCUI = (function () {
     document.body.append(box); box.showModal();
   });
 
-  return { TYPES, period, num, percent, digits, tag, table, metric, help, list, choice, paged, ask };
+  // Libraries are loaded only when a file is read or written
+  const scripts = {};
+  const script = (src, name) => scripts[src] = scripts[src] || new Promise((done, failed) => document.head.append(el('script', { src: 'vendor/' + src, onload: () => done(window[name]), onerror: () => { delete scripts[src]; failed(new Error('تعذر تجهيز مكتبة ملفات إكسل. حاول مرة أخرى.')); } })));
+
+  return { script, TYPES, period, num, percent, digits, tag, table, metric, help, list, choice, paged, ask };
 })();
 window.INCPages = {};

@@ -79,8 +79,8 @@ async function saveEmployees(sb, study, incoming) {
     group_code: e.groupCode, basic_salary: e.basicSalary, joining_date: e.joiningDate, performance: e.individualPerformanceId || e.performanceLevel })) }));
 }
 
-// The company's employee list, uploaded in the salary scale: { is_demo, employees }
-const companyEmployees = async (sb, orgId) => must(await sb.rpc('org_employees', { p_org: orgId, p_tool: 'ANNUAL_INCENTIVES' }));
+// Accounts made by the platform start with a known password. Real employee files wait until it is changed.
+const needsNewPassword = async sb => must(await sb.rpc('uses_default_password')) === true;
 
 async function saveBudget(sb, study, payload) {
   const isBonus = study.studyType === 'Bonus', prepared = isBonus ? bonus.prepareBudget(study, payload) : { budget: increment.prepareBudget(study, payload), results: [] };
@@ -88,5 +88,5 @@ async function saveBudget(sb, study, payload) {
     p_results: prepared.results.map(r => ({ employee_id: r.employeeId, amount_before: r.bonusBefore, amount_after: r.bonusAfter })) }));
 }
 
-return { listStudies, load, reload, createStudy, acknowledgePolicy, saveEntitlement, saveCorporate, saveIndividual, saveLimits, saveEmployees, companyEmployees, saveBudget };
+return { listStudies, load, reload, createStudy, acknowledgePolicy, saveEntitlement, saveCorporate, saveIndividual, saveLimits, saveEmployees, needsNewPassword, saveBudget };
 });
