@@ -76,18 +76,19 @@ const participationRate = (completed, recipients) => recipients > 0 ? round1(com
 
 // ===== gaps and recommendations =====
 
+// The axis average includes its custom questions (owner's decision, 2026-12-26; the original leaves them out). They are listed apart in customQuestions.
 // axes: from questionResults. bank: { questionId: { gapStatement, recommendation, initiativeId } }, active rows only. custom: { questionId: text }
 function gaps(axes, bank, custom) {
   const customQuestions = [], touched = new Set(); let recommendationCount = 0, standardGaps = 0;
   const result = axes.map((axis, i) => {
-    const found = [];
+    const found = [], sizes = [];
     for (const q of axis.questions) {
       const mine = isCustom(q);
       if (q.questionType !== 'LIKERT' && !(mine && q.questionType === 'YES_NO')) continue;   // standard yes/no questions never make a gap
       const gap = q.questionType === 'LIKERT' ? q.distribution.disagree + q.distribution.stronglyDisagree : q.distribution.no;
       if (!(gap >= GAP_THRESHOLD)) continue;
       touched.add(axis.axisId);
-      const base = { questionId: q.questionId, questionText: q.questionText, gapPercent: round1(gap) };
+      const base = { questionId: q.questionId, questionText: q.questionText, gapPercent: round1(gap) }; sizes.push(base.gapPercent);
       if (mine) {
         const recommendation = custom[q.questionId] || ''; if (recommendation) recommendationCount++;
         customQuestions.push({ axisId: axis.axisId, axisName: axis.axisName, ...base, recommendation });
@@ -97,7 +98,7 @@ function gaps(axes, bank, custom) {
       found.push({ ...base, gapStatement: stored.gapStatement || 'من الموظفين أبدوا تقييماً سلبياً تجاه: ' + q.questionText,
         recommendation: stored.recommendation || '', initiativeId: stored.initiativeId || '', isMissingRecommendation: !stored.recommendation });
     }
-    return { axisId: axis.axisId, axisName: axis.axisName || 'المحور ' + (i + 1), displayOrder: i + 1, avgGap: round1(mean(found.map(g => g.gapPercent))), gaps: found };
+    return { axisId: axis.axisId, axisName: axis.axisName || 'المحور ' + (i + 1), displayOrder: i + 1, avgGap: round1(mean(sizes)), gaps: found };
   });
   return { summary: { gapCount: standardGaps + customQuestions.length, axesWithGaps: touched.size, recommendationCount }, axes: result, customQuestions };
 }

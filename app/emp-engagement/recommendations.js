@@ -9,12 +9,15 @@ EngPage.start(async ({ sb, org, view, say, study, canEdit, go }) => {
   const search = el('input', { type: 'search', placeholder: 'البحث في الفجوات أو التوصيات', 'aria-label': 'البحث في الفجوات أو التوصيات', oninput: draw }), all = open => body.querySelectorAll('details').forEach(d => { d.open = open; });
   const statement = x => `${P.pct(x.gapPercent)} ${x.gapStatement}`;
 
+  const customOf = (from, x) => from.gaps.customQuestions.filter(q => q.axisId === x.axisId);
   function figures() { summary.replaceChildren(P.facts([['عدد الفجوات المكتشفة', a.gaps.summary.gapCount, 'أسئلة بلغت فيها نسبة عدم الموافقة 25% أو أكثر'], ['محاور تحتوي على فجوات', a.gaps.summary.axesWithGaps, 'من أصل ' + a.axes.length], ['عدد التوصيات الناتجة', a.gaps.summary.recommendationCount, 'توصيات مرتبطة بالفجوات المكتشفة']], 'big')); }
   function draw() {
     const word = search.value.trim().toLowerCase(), filtered = axis.value || size.value || word; let n = 0;
-    const list = a.gaps.axes.filter(x => !axis.value || x.axisId === axis.value).map(x => ({ ...x, gaps: x.gaps.filter(q => (!size.value || EngCore.severity(q.gapPercent).key === size.value) && (!word || [x.axisName, q.questionText, q.gapStatement, q.recommendation].join(' ').toLowerCase().includes(word))) })).filter(x => x.gaps.length || !filtered);
-    body.replaceChildren(...list.map(x => { n += x.gaps.length; return el('details', { open: true }, el('summary', {}, el('strong', {}, x.axisName), x.gaps.length ? [el('span', { class: 'tag' }, 'عدد الفجوات: ' + x.gaps.length), el('span', { class: 'tag' }, 'متوسط الفجوة: ' + P.pct(x.avgGap))] : el('span', { class: 'tag paid' }, 'لا توجد فجوات')),
-      x.gaps.length ? el('ol', { class: 'gaps' }, x.gaps.map(q => el('li', {}, el('div', {}, el('strong', {}, statement(q)), el('p', { class: 'hint' }, 'السؤال: ' + q.questionText), P.size(q.gapPercent)), el('div', {}, q.recommendation ? P.bullets(q.recommendation) : el('p', { class: 'hint' }, 'لم تتم إضافة توصية معتمدة لهذا السؤال بعد.')))) ) : el('p', { class: 'hint' }, 'لم تظهر فجوات تستدعي المعالجة ضمن هذا المحور.')); }));
+    const fits = (x, q) => (!size.value || EngCore.severity(q.gapPercent).key === size.value) && (!word || [x.axisName, q.questionText, q.gapStatement, q.recommendation].join(' ').toLowerCase().includes(word));
+    const list = a.gaps.axes.filter(x => !axis.value || x.axisId === axis.value).map(x => ({ ...x, gaps: x.gaps.filter(q => fits(x, q)), custom: customOf(a, x).filter(q => fits(x, q)).length })).filter(x => x.gaps.length || x.custom || !filtered);
+    body.replaceChildren(...list.map(x => { const count = x.gaps.length + x.custom; n += count; return el('details', { open: true }, el('summary', {}, el('strong', {}, x.axisName), count ? [el('span', { class: 'tag' }, 'عدد الفجوات: ' + count), el('span', { class: 'tag' }, 'متوسط الفجوة: ' + P.pct(x.avgGap))] : el('span', { class: 'tag paid' }, 'لا توجد فجوات')),
+      x.gaps.length ? el('ol', { class: 'gaps' }, x.gaps.map(q => el('li', {}, el('div', {}, el('strong', {}, statement(q)), el('p', { class: 'hint' }, 'السؤال: ' + q.questionText), P.size(q.gapPercent)), el('div', {}, q.recommendation ? P.bullets(q.recommendation) : el('p', { class: 'hint' }, 'لم تتم إضافة توصية معتمدة لهذا السؤال بعد.')))) ) : el('p', { class: 'hint' }, count ? '' : 'لم تظهر فجوات تستدعي المعالجة ضمن هذا المحور.'),
+      x.custom > 0 && el('p', { class: 'hint' }, `منها في الأسئلة المخصصة: ${x.custom}. تفاصيلها في قسم فجوات الأسئلة المخصصة أدناه.`)); }));
     if (!list.length) body.replaceChildren(el('p', { class: 'empty' }, 'لا توجد نتائج مطابقة. غيّر المحور أو المستوى أو عبارة البحث.'));
     found.textContent = 'عدد الفجوات الظاهرة: ' + n;
   }
@@ -32,13 +35,13 @@ EngPage.start(async ({ sb, org, view, say, study, canEdit, go }) => {
     }));
   }
   async function excel() {
-    const s = a.gaps.summary, level = p => EngCore.severity(p).label, average = x => x.gaps.length ? x.avgGap / 100 : 0;
+    const level = p => EngCore.severity(p).label;
     try {
       a = await busy('جارٍ تجهيز ملف إكسل', async () => {
         const f = await EngData.analysis(sb, study);
         await EngExcel.save('الفجوات والتوصيات - ' + study.name, [
           ['ملخص الدراسة', [['تقرير الفجوات والتوصيات'], [], ['اسم الدراسة', study.name], ['اسم العميل', org.name], ['فترة الدراسة', EngCore.periodLabel(study.period)], ['المشاركات المكتملة', f.completed], ['عدد الفجوات', f.gaps.summary.gapCount], ['المحاور ذات الفجوات', f.gaps.summary.axesWithGaps], ['عدد التوصيات', f.gaps.summary.recommendationCount], ['نسبة المشاركة', 'لا تُحسب للرابط العام'], ['تاريخ التصدير', P.today()], [],
-            ['المحور', 'عدد الفجوات', 'متوسط الفجوة %', 'عدد التوصيات'], ...f.gaps.axes.map(x => [x.axisName, x.gaps.length, x.avgGap, x.gaps.filter(q => q.recommendation).length])], [32, 40, 18, 16]],
+            ['المحور', 'عدد الفجوات', 'متوسط الفجوة %', 'عدد التوصيات'], ...f.gaps.axes.map(x => [x.axisName, x.gaps.length + customOf(f, x).length, x.avgGap, [...x.gaps, ...customOf(f, x)].filter(q => q.recommendation).length])], [32, 40, 18, 16]],
           ['الفجوات والتوصيات', [['المحور', 'السؤال المرجعي', 'صياغة الفجوة', 'حجم الفجوة %', 'مستوى الفجوة', 'التوصية', 'حالة التوصية'], ...f.gaps.axes.flatMap(x => x.gaps.map(q => [x.axisName, q.questionText, statement(q), q.gapPercent, level(q.gapPercent), q.recommendation ? EngExcel.lines(q.recommendation) : 'لم تتم إضافة توصية معتمدة.', q.recommendation ? 'متوفرة' : 'غير متوفرة']))], [26, 45, 55, 14, 14, 80, 14]],
           ...(f.gaps.customQuestions.length ? [['التوصيات المخصصة', [['المحور', 'السؤال المخصص', 'حجم الفجوة %', 'مستوى الفجوة', 'التوصية المخصصة', 'حالة التوصية'], ...f.gaps.customQuestions.map(q => [q.axisName, q.questionText, q.gapPercent, level(q.gapPercent), q.recommendation || 'لم تتم إضافة توصية مخصصة.', q.recommendation ? 'محفوظة' : 'غير محفوظة'])], [26, 45, 14, 14, 70, 14]]] : [])]);
         return f;

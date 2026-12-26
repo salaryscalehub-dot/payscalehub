@@ -7,7 +7,7 @@ window.EngParts = (function () {
   // An axis without five-level answers has no satisfaction figure (the original report prints 0%, Q9)
   const axisSatisfaction = axis => axis.questions.some(q => q.questionType === 'LIKERT' && q.responseCount) ? pct(EngCore.axisSatisfaction(axis)) : 'لا ينطبق';
   const bullets = text => { const list = String(text).split(/(?:\r?\n)+|•/).map(x => x.trim()).filter(Boolean); return el('ul', { class: 'points' }, list.map(x => el('li', {}, x))); };
-  const notReady = a => el('div', { class: 'card empty' }, el('strong', {}, a.completed ? 'النتائج محجوبة حفاظاً على سرية المجيبين' : 'لا توجد مشاركات بعد'), el('p', {}, `تظهر النتائج عند اكتمال ${a.minimum} مشاركات. المكتمل الآن: ${a.completed}.`));
+  const notReady = a => el('div', { class: 'card empty' }, el('strong', {}, a.completed ? 'النتائج لا تظهر بعد' : 'لا توجد مشاركات بعد'), el('p', {}, `تظهر النتائج عند اكتمال ${a.minimum} مشاركات. المكتمل الآن: ${a.completed}.`));
 
   // segments: [{ label, share, cls }]. Every share is also written in the key below the bar.
   const bar = segments => el('div', { class: 'bar', role: 'img', 'aria-label': segments.map(s => `${s.label} ${pct(s.share)}`).join('، ') }, segments.filter(s => s.share > 0).map(s => { const n = el('span', { class: s.cls, title: `${s.label}: ${pct(s.share)}` }, s.share >= 8 ? pct(s.share) : ''); n.style.flexGrow = s.share; return n; }));
@@ -24,10 +24,9 @@ window.EngParts = (function () {
     });
     return svg;
   }
-  // decimals: the results page shows a whole number, the report one decimal (Q8)
-  function overall(s, decimals) {
+  function overall(s) {
     const parts = likert(Object.fromEntries(EngCore.LIKERT.map(k => [k, s.totalAnswers ? s[k] / s.totalAnswers * 100 : 0])));
-    return el('div', { class: 'overall' }, el('div', { class: 'ring' }, donut(s), el('strong', {}, (decimals ? s.reportSatisfaction : s.overallSatisfaction) + '%')), el('div', {}, key(parts), el('p', { class: 'hint' }, 'نسبة الرضا = موافق بشدة + موافق، من إجمالي إجابات المقياس الخماسي.')));
+    return el('div', { class: 'overall' }, el('div', { class: 'ring' }, donut(s), el('strong', {}, s.overallSatisfaction + '%')), el('div', {}, key(parts), el('p', { class: 'hint' }, 'نسبة الرضا = موافق بشدة + موافق، من إجمالي إجابات المقياس الخماسي.')));
   }
 
   function scale(q) {
