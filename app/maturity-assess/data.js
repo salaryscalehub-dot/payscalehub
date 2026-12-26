@@ -37,6 +37,7 @@ const saveStudy = async (sb, orgId, studyId, fields) => must(await sb.rpc('mat_s
 const saveResponse = async (sb, studyId, criterionId, score) => must(await sb.rpc('mat_save_response', { p_study: studyId, p_criterion: criterionId, p_score: score }));
 const completeStudy = async (sb, studyId) => must(await sb.rpc('mat_complete_study', { p_study: studyId }));
 const reopenStudy = async (sb, studyId) => must(await sb.rpc('mat_reopen_study', { p_study: studyId }));
+const deleteStudy = async (sb, studyId) => must(await sb.rpc('mat_delete_study', { p_study: studyId }));
 
-return { listStudies, loadStudy, loadLibrary, saveStudy, saveResponse, completeStudy, reopenStudy };
+return { listStudies, loadStudy, loadLibrary, saveStudy, saveResponse, completeStudy, reopenStudy, deleteStudy };
 });

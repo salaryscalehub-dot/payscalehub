@@ -6,7 +6,7 @@
   --success:#16A34A;--warning:#F59E0B;--danger:#DC2626;--info:#0EA5E9;
   --success-bg:#F0FDF4;--success-text:#166534;--warning-bg:#FFFBEB;--warning-text:#92400E;--danger-bg:#FEF2F2;--danger-text:#991B1B;--info-bg:#F0F9FF;--info-text:#075985;
   --side:#123552;--side-text:#EEF5FA;--side-muted:#A9C2D6;--side-done:#32CF7B;
-  --field:#9CA3AF;--radius:12px;--radius-s:8px;--shadow:0 1px 2px rgba(31,41,55,.05);
+  --field:#9CA3AF;--off:#E8ECF1;--radius:12px;--radius-s:8px;--shadow:0 1px 2px rgba(31,41,55,.05);
   --font:"Avenir Arabic",Cairo,"IBM Plex Sans Arabic",Arial,sans-serif
 }
 *{box-sizing:border-box}
@@ -25,7 +25,7 @@ h1{font-size:21px;font-weight:700;margin:0 0 2px;line-height:1.5;overflow-wrap:b
 .tool .foot{margin-top:auto;padding-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 label{display:block;font-weight:600;margin:12px 0 4px;font-size:13px}
 input,select,textarea{width:100%;font:inherit;color:inherit;padding:7px 11px;border:1px solid var(--field);border-radius:var(--radius-s);background:#fff;min-height:40px}
-input:disabled,select:disabled,textarea:disabled{background:var(--bg);color:var(--text);border-color:var(--border);opacity:1;cursor:default}
+input:disabled,select:disabled,textarea:disabled{background:var(--off);color:var(--text);border-color:var(--border);opacity:1;cursor:default}
 input[type=email],input[type=password],[dir=ltr]{direction:ltr;text-align:left}
 button,.btn{font:600 13px/1.5 var(--font);border:1px solid var(--primary);background:var(--primary);color:#fff;border-radius:var(--radius-s);padding:0 16px;height:40px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
 button:hover,.btn:hover{background:var(--primary-hover);border-color:var(--primary-hover)}button:disabled{opacity:.55;cursor:default}

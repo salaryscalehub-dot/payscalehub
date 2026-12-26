@@ -80,7 +80,7 @@ window.MATPage = (function () {
       const { org } = ctx, back = el('a', { class: 'btn', href: url('studies', org.id) }, 'العودة إلى لوحة الدراسات');
       if (!study) return stop('اختر دراسة أولاً', 'افتح دراسة من لوحة الدراسات، أو أنشئ دراسة جديدة.', back);
       const [loaded, library] = await Promise.all([/^[0-9a-f-]{36}$/i.test(study) ? MATData.loadStudy(sb, org.id, study) : null, results && MATData.loadLibrary(sb)]);
-      if (!loaded) return stop('تعذر العثور على الدراسة', 'ربما فُتح الرابط بحساب شركة أخرى.', back);
+      if (!loaded) return stop('تعذر العثور على الدراسة', 'ربما حُذفت، أو فُتح الرابط بحساب شركة أخرى.', back);
       markSteps(org, loaded.answers);
       const open = MATCore.content.AXES.map(a => [a, MATCore.calc.missingCriteria(a.key, loaded.answers).length]).filter(x => x[1]);
       if (results && open.length) return stop('النتائج تظهر بعد إكمال التقييم', 'بقي ' + open.map(([a, n]) => `${n} في محور ${a.name}`).join('، و') + '.',
@@ -91,9 +91,10 @@ window.MATPage = (function () {
     });
   }
   // Question in a dialog. choices: [[answer, text], ...], the first is the main one. Escape gives ''.
-  const ask = (title, text, choices) => new Promise(done => {
+  // danger: the first one is red, and the keyboard starts on the second.
+  const ask = (title, text, choices, danger) => new Promise(done => {
     const end = answer => { box.close(); box.remove(); done(answer); };
-    const box = el('dialog', { 'aria-label': title }, el('h2', {}, title), el('p', {}, text), el('div', { class: 'row' + (choices.length > 2 ? ' is-stacked' : '') }, choices.map(([answer, t], i) => el('button', { type: 'button', class: i ? 'alt' : null, onclick: () => end(answer) }, t))));
+    const box = el('dialog', { 'aria-label': title }, el('h2', {}, title), el('p', {}, text), el('div', { class: 'row' + (choices.length > 2 ? ' is-stacked' : '') }, choices.map(([answer, t], i) => el('button', { type: 'button', class: i ? 'alt' : danger ? 'mat-danger' : null, autofocus: !!danger && i === 1, onclick: () => end(answer) }, t))));
     box.addEventListener('cancel', ev => { ev.preventDefault(); end(''); });
     document.body.append(box); box.showModal();
   });

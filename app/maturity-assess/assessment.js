@@ -27,7 +27,7 @@ MATPage.startStudy(async ({ sb, org, canEdit, view, study, answers, to, lockBar 
       try { if (turn === last[c]) { await MATData.saveResponse(sb, study.id, c, score); saved[c] = score; delete failed[c]; showFailed(c); } }
       catch (e) {
         if (turn === last[c]) { if (saved[c]) answers[c] = saved[c]; else delete answers[c]; mark(c);
-          const why = message(e); failed[c] = `لم تُحفظ إجابة المعيار ${c}. ` + (why.includes('مقفلة') ? 'أُكملت الدراسة من نافذة أخرى فأصبحت مقفلة. حدّث الصفحة.' : why + ' اخترها مرة أخرى.'); showFailed(c); }
+          const why = message(e); failed[c] = `لم تُحفظ إجابة المعيار ${c}. ` + (why.includes('مقفلة') ? 'أُكملت الدراسة من نافذة أخرى فأصبحت مقفلة. حدّث الصفحة.' : why.includes('حدّث الصفحة') ? why : why + ' اخترها مرة أخرى.'); showFailed(c); }
       } finally { waiting--; progress(); MATPage.markSteps(org, answers); }
     });
   }

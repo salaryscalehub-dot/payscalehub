@@ -40,7 +40,7 @@
         form.elements.assessment_date.closest('.mat-field').classList.add('is-missing'); note.replaceChildren(el('p', { class: 'msg err' }, 'تاريخ التقييم غير صحيح. اختر تاريخاً بين سنتي 2000 و2100.')); form.elements.assessment_date.focus(); return null;
       }
       try { id = await busy('جارٍ حفظ إعدادات الدراسة', () => MATData.saveStudy(sb, org.id, id, v)); kept = JSON.stringify(values()); return id; }
-      catch (e) { note.replaceChildren(el('p', { class: 'msg err' }, 'تعذر حفظ الدراسة. ' + message(e))); return null; }
+      catch (e) { note.replaceChildren(el('p', { class: 'msg err' }, message(e).includes('العثور') ? 'لم تُحفظ الدراسة، لأنها حُذفت من نافذة أخرى. ارجع إلى لوحة الدراسات.' : 'تعذر حفظ الدراسة. ' + message(e))); return null; }
     }
     form.addEventListener('submit', async ev => {
       ev.preventDefault(); if (save.disabled) return; save.disabled = true;
