@@ -70,7 +70,9 @@ window.PERLinks = async function ({ sb, study, purpose, people, reason, say }) {
   }
   try { await read(); } catch (e) { return el('section', { class: 'noprint' }, el('h2', {}, TITLE), el('p', { class: 'msg err' }, 'تعذر تحميل الروابط. ' + message(e))); }
   draw();
-  return el('section', { class: 'noprint' }, el('div', { class: 'head' }, el('div', {}, el('h2', {}, TITLE), el('p', { class: 'lead' }, reason || NOTE)), el('div', { class: 'foot' }, all, post)), state, list.node);
+  const node = el('section', { class: 'noprint' }, el('div', { class: 'head' }, el('div', {}, el('h2', {}, TITLE), el('p', { class: 'lead' }, reason || NOTE)), el('div', { class: 'foot' }, all, post)), state, list.node);
+  // For buttons elsewhere on the page. mailed: a message went, or its link was given to copy, after that moment.
+  return Object.assign(node, { send, has: n => people.some(p => p['الرقم الوظيفي'] === n), mailed: (n, since) => { const m = mails.get(n); return !!m && !['failed', 'cancelled'].includes(m.status) && new Date(m.at) >= new Date(since); } });
 };
 // Who may have each kind of link: the same rules as per_issue_links.
 PERLinks.people = function (purpose, employees, study) {
