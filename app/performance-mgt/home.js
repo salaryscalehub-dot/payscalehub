@@ -35,6 +35,7 @@ PERPage.start(async ({ sb, org, say, canEdit, go }) => {
     const err = el('div', { role: 'alert' }), box = el('dialog', { 'aria-label': 'إنشاء دراسة جديدة' }, el('h2', {}, 'إنشاء دراسة جديدة'), err, el('form', { onsubmit: async ev => {
       ev.preventDefault(); err.replaceChildren();
       const f = Object.fromEntries(new FormData(ev.target));
+      if (f.start && f.end && f.end < f.start) { err.replaceChildren(el('p', { class: 'msg err' }, 'تاريخ النهاية يجب ألا يسبق تاريخ البداية.')); return document.getElementById('end').focus(); }
       try { const id = await busy('جارٍ إنشاء الدراسة', () => rpc('per_create_study', { p_org: org.id, p_name: f.name, p_cycle: f.cycle, p_start: f.start || null, p_end: f.end || null })); go('settings', 'أُنشئت الدراسة. حدد الآن عناصر التقييم ومن يقيّم.', id); }
       catch (e) { err.replaceChildren(el('p', { class: 'msg err' }, message(e))); }
     } }, field('name', 'اسم الدراسة', { required: true, maxlength: 200 }), field('cycle', 'اسم دورة الأداء', { required: true, maxlength: 200, placeholder: 'مثال: الدورة السنوية' }),
