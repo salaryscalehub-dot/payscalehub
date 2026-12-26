@@ -20,7 +20,7 @@
     all.textContent = !units.length ? 'لا توجد وحدات تنظيمية' : unsent ? 'إرسال لجميع الوحدات غير المرسلة' : 'أُرسلت الاستبانة لجميع الوحدات';
     const wait = [...mails.values()].filter(m => m.status === 'waiting').length; waiting.hidden = !wait; waiting.textContent = 'رسائل بريد تنتظر الإرسال: ' + wait;
     const cell = (i, ...x) => el('td', { 'data-label': HEAD[i] }, x);
-    body.replaceChildren(...(units.length ? units.map((u, i) => { const sent = state.units[i].sent; return el('tr', {}, cell(0, String(i + 1)), cell(1, el('strong', {}, u.name)), cell(2, u.manager_name), cell(3, el('span', { class: 'tag ' + (sent ? 'paid' : 'trial') }, sent ? 'أُرسل' : 'لم يُرسل'), state.units[i].responded ? null : stopped.has(u.id) ? FTELinks.stopped() : FTELinks.state(mails.get(u.id))), cell(4, u.sent_at ? date(u.sent_at) + ' - ' + FTEExport.dateTime(u.sent_at).slice(-5) : '—'),
+    body.replaceChildren(...(units.length ? units.map((u, i) => { const sent = state.units[i].sent; return el('tr', {}, cell(0, String(i + 1)), cell(1, el('strong', {}, u.name)), cell(2, u.manager_name), cell(3, el('span', { class: 'tag ' + (sent ? 'paid' : 'trial') }, sent ? 'أُرسل' : 'لم يُرسل'), state.units[i].responded ? null : stopped.has(u.id) ? FTELinks.stopped(next.href) : FTELinks.state(mails.get(u.id))), cell(4, u.sent_at ? date(u.sent_at) + ' - ' + FTEExport.dateTime(u.sent_at).slice(-5) : '—'),
       cell(5, el('button', { class: 'alt small', disabled: sent || locked, title: sent ? 'لإعادة الإرسال افتح صفحة متابعة الردود' : locked ? 'صلاحيتك مشاهدة فقط' : null, onclick: () => ask([u]) }, sent ? 'تم الإرسال' : 'إرسال'))); })
       : [el('tr', {}, el('td', { colspan: 6, class: 'empty' }, 'لا توجد وحدات تنظيمية محفوظة لهذه الدراسة.'))]));
   }

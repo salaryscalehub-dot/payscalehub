@@ -44,6 +44,7 @@ window.FTELinks = (function () {
   const sent = (text, made, title) => el('div', { class: 'msg ' + (made.mail.invalid ? 'warn' : 'ok') }, text + ' ' + outcome(made.mail, made.items.length), ' ', el('button', { type: 'button', class: 'alt small', onclick: () => show(title, made.items) }, 'عرض الرابط لنسخه'));
   const STATE = { waiting: 'البريد بالانتظار', sent: 'أُرسل البريد', failed: 'تعذر إرسال البريد', skipped: 'بريد تجريبي لا يُرسل إليه', cancelled: 'أُلغي البريد' };
   const state = m => m && el('div', { class: m.status === 'failed' ? 'field-error' : 'hint' }, STATE[m.status] + (m.status === 'sent' ? ' ' + PSH.date(m.at) : ''));
-  const stopped = () => el('div', { class: 'task-note' }, 'الرابط متوقف. أرسل رابطاً جديداً.');
+  // href: where to send a new one, when it is not on the same page
+  const stopped = href => el('div', { class: 'task-note' }, 'الرابط متوقف. ', href ? el('a', { href }, 'أرسل رابطاً جديداً من متابعة الردود') : 'أرسل رابطاً جديداً.');
   return { address, show, choose, sent, state, stopped };
 })();

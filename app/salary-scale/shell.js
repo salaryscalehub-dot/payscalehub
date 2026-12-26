@@ -31,12 +31,17 @@ window.SSPage = (function () {
   async function start(render) {
     drawSteps(asked);
     document.body.classList.add('tool-app');
-    document.body.append(
-      el('aside', { class: 'study-sidebar' },
-        el('a', { class: 'sidebar-header', href: HOME }, el('span', { class: 'sidebar-logo' }, 'PSH'), el('span', {}, el('span', { class: 'sidebar-title' }, 'PayScale Hub'), el('span', { class: 'sidebar-subtitle' }, 'دراسة المقارنة المعيارية للرواتب'))),
-        el('nav', { class: 'sidebar-nav', 'aria-label': 'مراحل الدراسة' }, el('div', { class: 'sidebar-section-title' }, 'مراحل الدراسة'), steps),
-        el('div', { class: 'side-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
-      el('main', {}, msg, view));
+    // On phones and small tablets the sidebar is one bar with the current step; this button opens the rest (SAL-029). On a computer it is hidden.
+    const at = PAGES.findIndex(p => p.id === current), side = el('aside', { class: 'study-sidebar' });
+    const menu = el('button', { type: 'button', class: 'menu-toggle', 'aria-expanded': 'false', 'aria-controls': 'sideMenu', onclick: () => fold(!side.classList.contains('open')) },
+      el('span', {}, el('b', {}, `${at + 1} من ${PAGES.length}`), PAGES[at].title), el('i', { 'aria-hidden': 'true' }));
+    function fold(open) { side.classList.toggle('open', open); menu.setAttribute('aria-expanded', String(open)); }
+    side.addEventListener('keydown', ev => { if (ev.key === 'Escape' && side.classList.contains('open')) { fold(false); menu.focus(); } });
+    side.append(
+        el('a', { class: 'sidebar-header', href: HOME }, el('span', { class: 'sidebar-logo' }, 'PSH'), el('span', {}, el('span', { class: 'sidebar-title' }, 'PayScale Hub'), el('span', { class: 'sidebar-subtitle' }, 'دراسة المقارنة المعيارية للرواتب'))), menu,
+        el('div', { class: 'side-menu', id: 'sideMenu' }, el('nav', { class: 'sidebar-nav', 'aria-label': 'مراحل الدراسة' }, el('div', { class: 'sidebar-section-title' }, 'مراحل الدراسة'), steps),
+        el('div', { class: 'side-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))));
+    document.body.append(side, el('main', {}, msg, view));
     if (!view.childNodes.length) view.append(el('div', { class: 'skeleton', role: 'status', 'aria-label': 'جارٍ التحميل' }));
     try {
       const { data: { session } } = await sb.auth.getSession();
