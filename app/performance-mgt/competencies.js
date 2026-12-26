@@ -24,12 +24,12 @@ PERPage.start(async ({ sb, study, say, canEdit, go }) => {
   async function save(next) {
     say('');
     const missing = Object.keys(NAMES).find(k => data.active[k] && !count(k));
-    if (missing) { scrollTo(0, 0); return say('يجب اختيار جدارة واحدة على الأقل في قسم ' + NAMES[missing] + '.'); }
+    if (missing) return say('يجب اختيار جدارة واحدة على الأقل في قسم ' + NAMES[missing] + '.');
     if (!dirty) return next && go('goals');
     try {
       await busy('جارٍ حفظ الجدارات', () => rpc('per_save_competencies', { p_study: study.id, p_version: study.version, p_data: { behavioral: lists.behavioral, leadership: lists.leadership, technical: families.flatMap(f => f.competencies.map(c => ({ ...c, family: f.family }))) } }));
       dirty = false; go(next ? 'goals' : 'competencies', 'تم حفظ الجدارات.');
-    } catch (e) { say(message(e)); scrollTo(0, 0); }
+    } catch (e) { say(message(e)); }
   }
   PERPage.show(PERPage.heading('إدارة الجدارات', 'اختر الجدارات المناسبة لهذه الدراسة، وعدّل المقترح أو أضف جديداً.'),
     el('details', { class: 'card guide' }, el('summary', {}, 'ما هي الجدارات؟ وكيف أختارها؟'), PERGuide.map(([title, items]) => [el('h3', {}, title), el('ul', {}, items.map(([a, b]) => el('li', {}, a && el('strong', {}, a + ': '), b)))])),

@@ -32,13 +32,14 @@ window.PERLinks = async function ({ sb, study, purpose, people, reason, say }) {
     return el('div', {}, t.node, el('div', { class: 'row' }, el('button', { class: 'alt', type: 'button', onclick: async () => { try { await busy('جارٍ تجهيز الملف', () => PERPage.excel(TITLE + ' ' + study.study_name, 'الروابط', { rows: [['الاسم', 'الرقم الوظيفي', 'البريد الإلكتروني', 'الإدارة', 'الرابط'], ...made.map(x => [x.name, x.number, x.email, x.department, address(x.token)])] })); } catch (e) { say(message(e)); } } }, 'تصدير إلى إكسل')));
   }
   // numbers: whom to send to. Each gets a new link; one that works now stops.
-  function send(numbers) {
-    const by = new Map(people.map(p => [p['الرقم الوظيفي'], p])), bare = numbers.filter(n => !by.get(n)['البريد الإلكتروني']).length, old = numbers.filter(n => alive(saved.get(n))).length, many = numbers.length > BATCH;
+  function send(numbers, title) {
+    title = title || (numbers.length === 1 ? 'إرسال الرابط بالبريد' : 'إرسال الروابط بالبريد');
+    const by = new Map(people.map(p => [p['الرقم الوظيفي'], p])), bare = numbers.filter(n => !by.get(n)['البريد الإلكتروني']), old = numbers.filter(n => alive(saved.get(n))), names = list => list.slice(0, 8).map(n => by.get(n)['اسم الموظف'] || n).join('، ') + (list.length > 8 ? '، وغيرهم' : ''), many = numbers.length > BATCH;
     const err = el('div', { role: 'alert' }), note = el('textarea', { id: 'mailNote', maxlength: 2000, rows: 4 }), count = many && el('input', { id: 'mailCount', type: 'number', min: 1, max: Math.min(numbers.length, 1000), value: BATCH });
     const one = numbers.length === 1 && by.get(numbers[0]);
-    const box = el('dialog', { 'aria-label': 'إرسال الروابط بالبريد' }, el('h2', {}, 'إرسال الروابط بالبريد'), err,
+    const box = el('dialog', { 'aria-label': title }, el('h2', {}, title), err,
       el('p', {}, one ? 'المستلم: ' + (one['اسم الموظف'] || numbers[0]) + (one['البريد الإلكتروني'] ? '، ' + one['البريد الإلكتروني'] : '') + '.' : 'عدد المستلمين: ' + num(numbers.length) + '. لكل منهم رسالة فيها رابطه وحده.'),
-      bare > 0 && el('p', { class: 'msg warn' }, one ? 'لا بريد له. سيظهر رابطه لتنسخه.' : num(bare) + ' منهم بلا بريد. ستظهر روابطهم لتنسخها.'), old > 0 && el('p', { class: 'msg warn' }, one ? 'رابطه الحالي سيتوقف، ويحل محله الجديد.' : 'الروابط الحالية لـ' + num(old) + ' منهم ستتوقف.'),
+      bare.length > 0 && el('p', { class: 'msg warn' }, one ? 'لا بريد له. سيظهر رابطه لتنسخه.' : 'بلا بريد، وستظهر روابطهم لتنسخها (' + num(bare.length) + '): ' + names(bare) + '.'), old.length > 0 && el('p', { class: 'msg warn' }, one ? 'رابطه الحالي سيتوقف، ويحل محله الجديد.' : 'ستتوقف روابطهم الحالية وتحل محلها الجديدة (' + num(old.length) + '): ' + names(old) + '.'),
       many && [el('label', { for: 'mailCount' }, 'عدد هذه الدفعة'), count, el('p', { class: 'hint' }, 'أرسل على دفعات. من لم تشمله الدفعة يبقى بلا رابط حتى ترسل إليه.')],
       el('label', { for: 'mailNote' }, 'نص تضيفه إلى الرسالة (اختياري)'), note, el('p', { class: 'hint' }, 'زر الرابط يضاف تلقائياً، وتُحذف أي روابط تكتبها.'),
       el('div', { class: 'row end' }, el('button', { type: 'button', class: 'alt', onclick: () => box.close() }, 'إلغاء'), el('button', { type: 'button', id: 'mailSend', onclick: async () => {
@@ -55,8 +56,8 @@ window.PERLinks = async function ({ sb, study, purpose, people, reason, say }) {
     catch (e) { say(message(e)); }
   }
   const again = async (n, who) => { if (alive(saved.get(n)) && !await PERPage.confirm('رابط جديد', 'يتوقف الرابط السابق لـ' + who + ' عن العمل.', 'إنشاء رابط جديد')) return; make([n]); };
-  const cancel = async (n, who) => { if (!await PERPage.confirm('إلغاء الرابط', 'لن يستطيع ' + who + ' الدخول بهذا الرابط. ما حفظه يبقى.', 'إلغاء الرابط')) return; say(''); try { await busy('جارٍ إلغاء الرابط', async () => { await rpc('per_cancel_link', { p_study: study.id, p_purpose: purpose, p_number: n }); await read(); }); draw(); say('أُلغي الرابط.', 'ok'); } catch (e) { say(message(e)); } };
-  const mailCell = (n, p) => { const m = mails.get(n), [kind, text] = m ? MAIL[m.status] : []; return m ? [el('span', { class: 'tag ' + kind }, text), ' ', el('small', {}, date(m.at))] : p['البريد الإلكتروني'] ? 'لم تُرسل' : 'بلا بريد'; };
+  const cancel = async (n, who) => { if (!await PERPage.confirm('إلغاء الرابط', 'لن يستطيع ' + who + ' الدخول بهذا الرابط. ما حفظه يبقى.', 'إلغاء الرابط', 'رجوع')) return; say(''); try { await busy('جارٍ إلغاء الرابط', async () => { await rpc('per_cancel_link', { p_study: study.id, p_purpose: purpose, p_number: n }); await read(); }); draw(); say('أُلغي الرابط.', 'ok'); } catch (e) { say(message(e)); } };
+  const mailCell = (n, p) => { const m = mails.get(n), [kind, text] = !m ? [] : m.status === 'sent' && !saved.has(n) ? ['', 'أُرسلت، ثم أُلغي الرابط'] : MAIL[m.status]; return m ? [el('span', { class: 'tag ' + kind }, text), ' ', el('small', {}, date(m.at))] : p['البريد الإلكتروني'] ? 'لم تُرسل' : 'بلا بريد'; };
   const list = PERPage.table(['الاسم', 'الإدارة', 'الرابط', 'البريد', 'آخر فتح', 'الإجراءات'], p => {
     const n = p['الرقم الوظيفي'], who = p['اسم الموظف'] || n, x = saved.get(n), m = mails.get(n);
     return [[el('strong', {}, who), ' ', el('small', {}, el('bdi', {}, n))], p['الإدارة'] || '—', alive(x) ? el('span', { class: 'tag paid' }, 'ساري حتى ' + date(x.expires_at)) : el('span', { class: 'tag ' + (x ? 'expired' : '') }, x ? 'انتهت مدته' : 'لا يوجد رابط'), mailCell(n, p), x && x.last_opened_at ? date(x.last_opened_at) : 'لم يُفتح',
@@ -66,13 +67,14 @@ window.PERLinks = async function ({ sb, study, purpose, people, reason, say }) {
   const lacking = () => people.map(p => p['الرقم الوظيفي']).filter(n => !alive(saved.get(n)));
   function draw() {
     list.draw(people, true); all.disabled = post.disabled = !!reason || !lacking().length;
-    const n = k => [...mails.values()].filter(m => m.status === k).length; state.hidden = !mails.size; state.textContent = 'البريد: أُرسلت ' + num(n('sent')) + '، وبالانتظار ' + num(n('waiting')) + '، وتعذر إرسال ' + num(n('failed')) + '.';
+    const n = k => [...mails.values()].filter(m => m.status === k).length, full = !reason && people.length > 0 && !lacking().length;
+    state.textContent = [full && 'لكل شخص في القائمة رابط ساري، فلا روابط ناقصة.', mails.size && 'البريد: أُرسلت ' + num(n('sent')) + '، وبالانتظار ' + num(n('waiting')) + '، وتعذر إرسال ' + num(n('failed')) + '.'].filter(Boolean).join(' '); state.hidden = !state.textContent;
   }
   try { await read(); } catch (e) { return el('section', { class: 'noprint' }, el('h2', {}, TITLE), el('p', { class: 'msg err' }, 'تعذر تحميل الروابط. ' + message(e))); }
   draw();
   const node = el('section', { class: 'noprint' }, el('div', { class: 'head' }, el('div', {}, el('h2', {}, TITLE), el('p', { class: 'lead' }, reason || NOTE)), el('div', { class: 'foot' }, all, post)), state, list.node);
-  // For buttons elsewhere on the page. mailed: a message went, or its link was given to copy, after that moment.
-  return Object.assign(node, { send, has: n => people.some(p => p['الرقم الوظيفي'] === n), mailed: (n, since) => { const m = mails.get(n); return !!m && !['failed', 'cancelled'].includes(m.status) && new Date(m.at) >= new Date(since); } });
+  // For buttons elsewhere on the page. mailed: the link works, and either a message went after that moment, or the person has no address and got the link by hand.
+  return Object.assign(node, { send, has: n => people.some(p => p['الرقم الوظيفي'] === n), mailed: (n, since) => { const m = mails.get(n); if (!alive(saved.get(n))) return false; if (!people.find(p => p['الرقم الوظيفي'] === n)['البريد الإلكتروني']) return true; return !!m && !['failed', 'cancelled'].includes(m.status) && new Date(m.at) >= new Date(since); } });
 };
 // Who may have each kind of link: the same rules as per_issue_links.
 PERLinks.people = function (purpose, employees, study) {

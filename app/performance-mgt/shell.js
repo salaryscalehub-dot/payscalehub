@@ -16,21 +16,28 @@ window.PERPage = (function () {
     { id: 'reports', title: 'النتائج والتقارير', file: 'reports.html' }
   ];
   const HOME = '../', current = document.body.dataset.page, query = new URLSearchParams(location.search), asked = query.get('org');
-  const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), steps = el('ol');
+  const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert', class: 'noprint say' }), view = el('div'), steps = el('ol');
   const address = (file, org, study) => file + (org ? '?org=' + encodeURIComponent(org) + (study ? '&study=' + encodeURIComponent(study) : '') : '');
   function drawSteps(org, study) {
     steps.replaceChildren(...PAGES.map((p, i) => el('li', {}, el(p.file ? 'a' : 'span', {
       class: 'side-item' + (p.id === current ? ' is-active' : p.file ? '' : ' is-off'), href: p.file && address(p.file, org, study), 'aria-current': p.id === current && 'page'
     }, el('b', { 'aria-hidden': 'true' }, String(i + 1)), el('span', {}, p.title), !p.file && el('small', {}, 'قيد التجهيز')))));
   }
-  const say = (text, kind) => msg.replaceChildren(text ? el('p', { class: 'msg ' + (kind || 'err') }, text) : '');
+  // A message appears beside the button that was pressed (docs/design.md, 70), or at the top when no button led to it.
+  let pressed;
+  document.addEventListener('click', ev => { const b = ev.target.closest('main button'); if (b && !b.closest('dialog')) { const list = b.closest('.list'); pressed = list ? { list } : { row: b.closest('.head, .tools, .inline, .row') }; } }, true);
+  function say(text, kind) {
+    msg.replaceChildren(text ? el('p', { class: 'msg ' + (kind || 'err') }, text) : ''); const { list, row } = pressed || {};
+    if (text && list && list.isConnected) list.before(msg); else if (text && row && row.isConnected) row.after(msg); else view.before(msg);
+    if (text) msg.scrollIntoView({ block: 'nearest' });
+  }
   function stop(title, text, ...actions) { say(''); view.replaceChildren(el('div', { class: 'card' }, el('h1', {}, title), el('p', {}, text), el('div', { class: 'row' }, actions))); }
   const home = text => el('a', { class: 'btn', href: HOME }, text);
 
   // A question in the page itself; resolves to true or false. text is one paragraph or a list of them.
-  function confirm(title, text, yes) {
+  function confirm(title, text, yes, no) {
     return new Promise(done => {
-      const box = el('dialog', { 'aria-label': title }, el('h2', {}, title), [].concat(text).map(t => el('p', {}, t)), el('div', { class: 'row end' }, el('button', { class: 'alt', onclick: () => box.close() }, 'إلغاء'), el('button', { onclick: () => box.close('yes') }, yes)));
+      const box = el('dialog', { 'aria-label': title }, el('h2', {}, title), [].concat(text).map(t => el('p', {}, t)), el('div', { class: 'row end' }, el('button', { class: 'alt', onclick: () => box.close() }, no || 'إلغاء'), el('button', { onclick: () => box.close('yes') }, yes)));
       box.addEventListener('close', () => { box.remove(); done(box.returnValue === 'yes'); });
       document.body.append(box); box.showModal();
     });
@@ -55,7 +62,7 @@ window.PERPage = (function () {
     let items = [], at = 0;
     function show(from) {
       at = Math.max(0, Math.min(from, Math.floor(Math.max(0, items.length - 1) / SIZE) * SIZE));
-      body.replaceChildren(...(items.length ? items.slice(at, at + SIZE).map(x => el('tr', {}, row(x).map(c => c instanceof Node && c.tagName === 'TD' ? c : el('td', {}, c)))) : [el('tr', {}, el('td', { colspan: head.length, class: 'empty' }, empty))]));
+      body.replaceChildren(...(items.length ? items.slice(at, at + SIZE).map(x => el('tr', {}, row(x).map(c => c instanceof Node && c.tagName === 'TD' ? c : el('td', {}, c)))) : [el('tr', {}, el('td', { colspan: head.length, class: 'empty' }, typeof empty === 'function' ? empty() : empty))]));
       scroll.scrollTop = 0; prev.disabled = !at; next.disabled = at + SIZE >= items.length; foot.hidden = items.length <= SIZE;
       count.textContent = (at + 1) + ' إلى ' + Math.min(at + SIZE, items.length) + ' من ' + items.length;
     }

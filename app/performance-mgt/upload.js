@@ -13,7 +13,7 @@ window.PERUpload = function ({ sb, study, rows: old, save, say }) {
     el('div', { class: 'row' }, el('button', { type: 'button', class: 'alt', onclick: template }, 'تحميل النموذج')), drop, out,
     foot);
   box.addEventListener('close', () => box.remove()); document.body.append(box); box.showModal();
-  const tell = (text, ...more) => out.replaceChildren(el('p', { class: 'msg err', role: 'alert' }, text), ...more);
+  const tell = (text, ...more) => out.replaceChildren(...[el('p', { class: 'msg err', role: 'alert' }, text), ...more].filter(Boolean));
 
   async function template() {
     try {
@@ -49,14 +49,20 @@ window.PERUpload = function ({ sb, study, rows: old, save, say }) {
     try {
       const [r, now] = await busy('جارٍ قراءة الملف وفحصه', async () => { const r = core.check(await tablesOf(file), technical, study.top_manager); return [r, r.problem || r.errors.length ? null : await used()]; });
       if (r.problem) tell(r.problem, r.missing.length ? el('ul', {}, r.missing.map(t => el('li', {}, t))) : ''); else preview(file.name, r, now);
-    } catch (e) { tell(message(e)); } finally { reading = false; }
+      if (r.problem) out.prepend(titled(file.name));
+    } catch (e) { tell(message(e)); out.prepend(titled(file.name)); } finally { reading = false; }
   }
+  const titled = name => el('h3', {}, 'نتيجة فحص الملف: ', el('bdi', {}, name));
   const table = (head, items, row) => { const t = PERPage.table(head, row, ''); t.draw(items); return t.node; };
   const problems = list => table(['رقم الصف', 'الرقم الوظيفي', 'الاسم', 'الملاحظة'], list, x => [String(x.line), el('bdi', {}, x.number || '—'), x.name || '—', x.why.join('. ')]);
 
   function preview(name, r, now) {
     const total = r.rows.length, ignored = r.ignored.length > 0 && el('p', { class: 'hint' }, 'أعمدة لن تُستورد: ' + r.ignored.slice(0, 10).join('، ') + (r.ignored.length > 10 ? '، وغيرها' : '') + '.');
-    if (r.errors.length) return tell('لم يُحفظ شيء. صحّح ' + num(r.errors.length) + ' من صفوف الملف (' + num(total) + ')، ثم ارفعه من جديد.', problems(r.errors.concat(r.warnings).sort((a, b) => a.line - b.line)));
+    if (r.errors.length) {
+      tell('لم يُحفظ شيء. في الملف أخطاء تمنع الحفظ. صحّحها ثم ارفعه من جديد.', el('h3', {}, 'أخطاء تمنع الحفظ (' + num(r.errors.length) + ' من أصل ' + num(total) + ')'), problems(r.errors),
+        r.warnings.length > 0 && el('h3', {}, 'تنبيهات لا تمنع الحفظ (' + num(r.warnings.length) + ')'), r.warnings.length > 0 && problems(r.warnings));
+      return out.prepend(titled(name));
+    }
     const c = core.compare(r.rows, old, now), who = l => l.slice(0, 8).map(x => (x.employee_name || '—') + ' (' + x.employee_number + ')').join('، ') + (l.length > 8 ? '، وغيرهم' : '');
     const top = study.top_manager && old.some(x => x.employee_number === study.top_manager) && c.removed.some(x => x.employee_number === study.top_manager);
     const effects = [
@@ -68,8 +74,8 @@ window.PERUpload = function ({ sb, study, rows: old, save, say }) {
       c.links && 'ستتوقف روابط عددها ' + num(c.links) + '، وتنشئ غيرها عند الحاجة.',
       c.lostEvaluations && 'تقييمات بدأها أو أنجزها مديرون لن يبقوا مديرين لأصحابها: ' + num(c.lostEvaluations) + '. لن تدخل في الحساب، ويُطلب التقييم من المدير الجديد. النتائج الصادرة لا تتغير حتى يُعاد التقييم.'].filter(Boolean);
     const agree = effects.length > 0 && el('input', { type: 'checkbox', id: 'agree', onchange: () => { go.disabled = !agree.checked; } });
-    const go = el('button', { type: 'button', id: 'saveFile', disabled: !!agree, onclick: async () => { try { await save(r.rows, 'حُفظ ملف الموظفين. عددهم ' + num(total) + '.' + (r.warnings.length ? ' ' + num(r.warnings.length) + ' منهم تحتاج إلى تصحيح أو إكمال.' : '')); } catch (e) { note.replaceChildren(el('p', { class: 'msg err', role: 'alert' }, message(e))); } } }, 'حفظ الموظفين (' + num(total) + ')'), note = el('div');
-    out.replaceChildren(...[el('h3', {}, 'نتيجة فحص الملف: ', el('bdi', {}, name)),
+    const go = el('button', { type: 'button', id: 'saveFile', disabled: !!agree, onclick: async () => { try { await save(r.rows, 'حُفظ ملف الموظفين، وعددهم ' + num(total) + (r.warnings.length ? '، منهم ' + num(r.warnings.length) + ' تحتاج بياناتهم إلى تصحيح أو إكمال.' : '.')); } catch (e) { note.replaceChildren(el('p', { class: 'msg err', role: 'alert' }, message(e))); } } }, 'حفظ الموظفين (' + num(total) + ')'), note = el('div');
+    out.replaceChildren(...[titled(name),
       el('div', { class: 'kpis' }, PERPage.kpi('موظفون في الملف', num(total)), PERPage.kpi('جدد', num(c.added)), PERPage.kpi('تتغير بياناتهم', num(c.changed)), PERPage.kpi('سيُحذفون', num(c.removed.length))), ignored,
       r.warnings.length > 0 && [el('h3', {}, 'صفوف تحتاج إلى تصحيح أو إكمال (' + num(r.warnings.length) + ')'), el('p', { class: 'hint' }, 'يمكنك حفظها وتصحيحها في الصفحة، أو تصحيح الملف ورفعه من جديد.'), problems(r.warnings)],
       el('details', {}, el('summary', {}, 'معاينة البيانات'), table(core.fields(technical).map(f => f[1]), r.rows, x => core.fields(technical).map(([f]) => el('bdi', {}, x[f] || '—')))),

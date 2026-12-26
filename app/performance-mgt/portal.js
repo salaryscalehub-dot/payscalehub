@@ -31,7 +31,7 @@
     const mine = data.employees.filter(e => e.direct), others = data.employees.filter(e => !e.direct);
     const row = e => [name(e), e.jobTitle || '—', e.department || '—', e.goals.length ? tag('أهدافه محددة (' + e.goals.length + ')', 'paid') : tag('لم تُحدد أهدافه', 'trial'), el('button', { class: 'alt', type: 'button', onclick: () => goalsOf(e) }, data.open && e.direct && !e.locked ? (e.goals.length ? 'تعديل الأهداف' : 'إدخال الأهداف') : 'عرض الأهداف')];
     const head = ['الموظف', 'المسمى الوظيفي', 'الإدارة', 'الحالة', 'الإجراءات'];
-    show(heading('أهداف الموظفين', 'أدخل أهداف كل موظف يتبعك مباشرة، ومجموع أوزانها 100%.'), !data.open && el('p', { class: 'msg info' }, 'انتهت فترة تعديل الأهداف. يمكنك الاطلاع عليها فقط.'), people(head, mine.map(row), 'لا يوجد موظفون يتبعونك مباشرة في هذه الدراسة.'),
+    show(heading('أهداف الموظفين', data.open ? 'أدخل أهداف كل موظف يتبعك مباشرة، ومجموع أوزانها 100%.' : 'أهداف الموظفين الذين يتبعونك.'), !data.open && el('p', { class: 'msg info' }, 'انتهت فترة تعديل الأهداف. يمكنك الاطلاع عليها فقط.'), people(head, mine.map(row), 'لا يوجد موظفون يتبعونك مباشرة في هذه الدراسة.'),
       others.length && el('section', {}, el('h2', {}, 'الإشراف غير المباشر'), el('p', { class: 'lead' }, 'موظفون يتبعون مديرين يتبعونك. أهدافهم للاطلاع فقط.'), people(head, others.map(row), '')));
   }
   function goalsOf(e) {
@@ -62,11 +62,11 @@
   // ===== evaluation =====
   const STATE = { 'مكتمل': 'paid', 'مسودة': 'trial' }, RELATION = { 'مدير مباشر': 'مديره المباشر', 'مدير ثانٍ': 'مديره الثاني' };
   function evaluationList() {
-    show(heading('تقييم الموظفين', 'قيّم كل موظف في القائمة. تُحسب النتيجة النهائية بعد أن يكتمل تقييم كل المديرين المطلوبين.'), !data.open && el('p', { class: 'msg info' }, 'دورة التقييم مغلقة حالياً. يمكنك الاطلاع على ما أدخلته فقط.'),
+    show(heading('تقييم الموظفين', data.open ? 'قيّم كل موظف في القائمة. تُحسب النتيجة النهائية بعد أن يكتمل تقييم كل المديرين المطلوبين.' : 'تقييمك للموظفين في هذه الدورة.'), !data.open && el('p', { class: 'msg info' }, 'دورة التقييم مغلقة حالياً. يمكنك الاطلاع على ما أدخلته فقط.'),
       people(['الموظف', 'المسمى الوظيفي', 'الإدارة', 'صفتك', 'الحالة', 'الإجراءات'], data.employees.map(e => [name(e), e.jobTitle || '—', e.department || '—', RELATION[e.relation] || e.relation, tag(e.status, STATE[e.status]), el('button', { class: 'alt', type: 'button', onclick: () => evaluationOf(e) }, !data.open ? 'عرض التقييم' : e.status === 'مكتمل' ? 'تعديل التقييم' : e.status === 'مسودة' ? 'إكمال التقييم' : 'بدء التقييم')]), 'لا يوجد موظفون مطلوب منك تقييمهم حالياً.'));
   }
   function evaluationOf(e) {
-    const items = e.items.map(i => ({ ...i })), sent = e.status === 'مكتمل', by = kind => items.filter(i => i.type === kind);
+    say(''); const items = e.items.map(i => ({ ...i })), sent = e.status === 'مكتمل', by = kind => items.filter(i => i.type === kind);
     const core = PERCore.portal(data.weights, { goals: by('هدف'), competencies: items.filter(i => i.type !== 'هدف'), isSupervisory: by('قيادية').length > 0 }), final = el('strong'), left = el('span', { class: 'hint' }), parts = {};
     const filled = i => i.score !== null && i.score !== '', valid = i => filled(i) && Number(i.score) >= 1 && Number(i.score) <= 100;
     const paint = () => { const r = core.evaluationCalculateV2(items.map(i => valid(i) ? i : { ...i, score: null })); final.textContent = core.evaluationFormatScoreV2(r.final); Object.entries(parts).forEach(([k, n]) => { n.textContent = core.evaluationFormatScoreV2(r.sections[k]); }); const n = items.filter(i => !filled(i)).length; left.textContent = n ? 'بنود دون درجة: ' + n : 'كل البنود لها درجة'; };
@@ -103,7 +103,7 @@
     show(heading('مرحباً ' + data.person.name, r ? 'نتيجة تقييمك وأهدافك في هذه الدورة.' : 'أهدافك في هذه الدورة. تظهر نتيجتك هنا بعد اكتمال التقييم.'),
       r && [el('div', { class: 'kpis three' }, el('div', { class: 'card kpi' }, el('span', {}, 'النتيجة النهائية'), el('strong', {}, two(r.final)), el('small', {}, 'من 100')), r.sections.map(s => el('div', { class: 'card kpi' }, el('span', {}, s.label), el('strong', {}, two(s.score)), el('small', {}, 'وزنه المحتسب ' + Number(s.weight).toFixed(1) + '%')))),
         el('section', {}, el('h2', {}, 'ردك على النتيجة'), el('div', { class: 'card' }, a && el('p', {}, 'ردك الحالي: ', tag(a.choice, a.choice === 'اعتراض' ? 'expired' : 'paid'), a.choice === 'اعتراض' && [' حالة الاعتراض: ', tag(a.status, { 'مفتوح': 'expired', 'قيد المعالجة': 'trial', 'تم الحل': 'paid' }[a.status])]), a && a.reason && el('p', { class: 'quote' }, a.reason), a && a.message && [el('h3', {}, 'رد مسؤول الدراسة'), el('p', { class: 'quote' }, a.message)], form)),
-        el('section', {}, el('h2', {}, 'تفاصيل البنود'), people(['النوع', 'البند', ...roles.map(x => x.role + ' (' + x.weight + '%)'), 'الملاحظات'], r.items.map(i => [i.type, i.title, ...roles.map(x => two((i.scores.find(s => s.role === x.role) || {}).score)), el('div', { class: 'long' }, i.scores.filter(s => s.note).map(s => s.role + ': ' + s.note).join('\n') || '—')]), 'لا توجد بنود.'))],
+        el('section', {}, el('h2', {}, 'تفاصيل البنود'), people(['النوع', 'البند', ...roles.map(x => x.role + (roles.length > 1 ? ' (' + x.weight + '%)' : '')), 'الملاحظات'], r.items.map(i => [i.type, i.title, ...roles.map(x => two((i.scores.find(s => s.role === x.role) || {}).score)), el('div', { class: 'long' }, i.scores.filter(s => s.note).map(s => s.role + ': ' + s.note).join('\n') || '—')]), 'لا توجد بنود.'))],
       el('section', {}, el('h2', {}, 'أهدافك'), people(['الهدف', 'الوصف', 'النتيجة المتوقعة', 'الوزن'], data.goals.map(g => [el('strong', {}, g.title), el('div', { class: 'long' }, g.description || '—'), el('div', { class: 'long' }, g.result || '—'), g.weight + '%']), 'لم تُحدد أهدافك بعد.')));
   }
 

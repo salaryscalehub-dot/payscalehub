@@ -12,20 +12,22 @@ PERPage.start(async ({ sb, study, say, canEdit, go }) => {
     const value = el('strong'), node = el('button', { type: 'button', class: 'card kpi pickable', onclick: () => { filter = filter === key ? '' : key; draw(); } }, el('span', {}, label), value); return { key, stat, value, node };
   });
   const state = r => { const notes = r.correctionIssues.concat(r.incompleteFields.length ? 'ينقصه: ' + r.incompleteFields.join('، ') : []); return notes.length ? [el('span', { class: 'tag ' + (r.needsCorrection ? 'expired' : 'trial') }, r.needsCorrection ? 'يحتاج إلى تصحيح' : 'غير مكتمل'), el('small', { class: 'why' }, notes.join('. '))] : el('span', { class: 'tag paid' }, 'مكتمل'); };
-  const sorter = (key, label) => el('button', { type: 'button', class: 'link', onclick: () => { way = sort === key ? -way : 1; sort = key; draw(); } }, label, ' ↕');
+  const arrows = {}, sorter = (key, label) => el('button', { type: 'button', class: 'link', onclick: () => { way = sort === key ? -way : 1; sort = key; draw(); } }, label, ' ', arrows[key] = el('span', {}, '↕'));
   const list = PERPage.table(['الرقم الوظيفي', 'اسم الموظف', 'البريد الإلكتروني', 'المسمى الوظيفي', sorter('department', 'الإدارة'), technical && sorter('family', 'العائلة الوظيفية'), sorter('directManagerName', 'المدير المباشر'), 'الحالة', canEdit && 'الإجراءات'].filter(Boolean), ({ r, i }) => [
     el('bdi', {}, r.employeeNumber || '—'), el('strong', {}, r.name || '—'), el('bdi', {}, r.email || '—'), r.jobTitle || '—', r.department || '—', technical && (r.family || '—'),
     r.directManagerNumber ? [r.directManagerName || 'غير موجود', ' ', el('small', {}, '(', el('bdi', {}, r.directManagerNumber), ')')] : r.isTopManager ? r.directManagerName : '—', el('div', {}, state(r)),
-    canEdit && el('div', { class: 'foot' }, el('button', { class: 'alt', type: 'button', onclick: () => edit(i) }, 'تعديل'), el('button', { class: 'alt', type: 'button', onclick: () => remove(i) }, 'حذف'))].filter(x => x !== false), 'لا يوجد موظفون مطابقون.');
+    canEdit && el('div', { class: 'foot' }, el('button', { class: 'alt', type: 'button', onclick: () => edit(i) }, 'تعديل'), el('button', { class: 'alt', type: 'button', onclick: () => remove(i) }, 'حذف'))].filter(x => x !== false), () => rows.length ? 'لا يوجد موظفون مطابقون.' : 'لا يوجد موظفون بعد. ارفع ملف الموظفين أو أضف موظفاً.');
 
   function draw(keep) {
     const q = search.value.trim().toLowerCase();
     let shown = page.employees.map((r, i) => ({ r, i })).filter(({ r }) => (!filter || r[filter]) && (!q || Object.values(SHOWN).concat('directManagerName').some(k => r[k].toLowerCase().includes(q))));
     if (sort) shown.sort((a, b) => a.r[sort].localeCompare(b.r[sort], 'ar', { numeric: true, sensitivity: 'base' }) * way);
     filters.forEach(f => { f.value.textContent = page.stats[f.stat]; f.node.setAttribute('aria-pressed', String(filter === f.key)); });
+    Object.entries(arrows).forEach(([k, n]) => { n.textContent = sort !== k ? '↕' : way > 0 ? '↑' : '↓'; n.closest('th').setAttribute('aria-sort', sort !== k ? 'none' : way > 0 ? 'ascending' : 'descending'); });
     list.draw(shown, keep);
   }
-  const changed = () => { dirty = true; unsaved.hidden = false; compute(); draw(true); };
+  const topChanged = () => top.value !== kept, mark = () => { unsaved.hidden = !dirty && !topChanged(); };
+  const changed = () => { dirty = true; mark(); compute(); draw(true); };
   async function remove(i) {
     const r = page.employees[i];
     if (await PERPage.confirm('حذف موظف', 'سيُحذف ' + (r.name || r.employeeNumber) + ' من هذه الدراسة عند حفظ التعديلات.', 'حذف')) { rows.splice(i, 1); changed(); }
@@ -45,24 +47,31 @@ PERPage.start(async ({ sb, study, say, canEdit, go }) => {
     box.addEventListener('close', () => box.remove()); document.body.append(box); box.showModal();
   }
   function upload() {
-    if (dirty) return say('احفظ تعديلاتك في الجدول أولاً، ثم ارفع الملف.');
+    if (dirty || topChanged()) return say('احفظ تعديلاتك في الصفحة أولاً، ثم ارفع الملف.');
     say(''); PERUpload({ sb, study, rows, save: async (list, note) => { await busy('جارٍ حفظ بيانات الموظفين', () => rpc('per_save_employees', { p_study: study.id, p_version: study.version, p_rows: list })); go('employees', note); } });
   }
   async function save(next) {
     say('');
     if (next && (page.stats.correction || page.stats.incomplete)) return say('صحّح البيانات وأكمل الناقص قبل الانتقال إلى الجدارات. اضغط على المربعات أعلى الجدول لعرضها.');
     try {
-      if (dirty) await busy('جارٍ حفظ بيانات الموظفين', () => rpc('per_save_employees', { p_study: study.id, p_version: study.version, p_rows: rows }));
-      const note = dirty ? 'تم حفظ بيانات الموظفين.' : ''; dirty = false; if (note || next) go(next ? 'competencies' : 'employees', note);
-    } catch (e) { say(message(e)); scrollTo(0, 0); }
+      const people = dirty, chosen = topChanged();
+      if (people) { study.version = await busy('جارٍ حفظ بيانات الموظفين', () => rpc('per_save_employees', { p_study: study.id, p_version: study.version, p_rows: rows })); dirty = false; }
+      if (chosen) await keepTop();
+      const note = people && chosen ? 'تم حفظ بيانات الموظفين والمسؤول الإداري الأعلى.' : people ? 'تم حفظ بيانات الموظفين.' : chosen ? 'تم حفظ المسؤول الإداري الأعلى.' : '';
+      if (note || next) go(next ? 'competencies' : 'employees', note); else say('لا توجد تعديلات لحفظها.', 'info');
+    } catch (e) { mark(); say(message(e)); }
   }
-  addEventListener('beforeunload', ev => { if (dirty) ev.preventDefault(); });
+  addEventListener('beforeunload', ev => { if (dirty || topChanged()) ev.preventDefault(); });
 
   compute();
-  const top = el('select', { id: 'top', disabled: !canEdit }, PERPage.options('لا يوجد مسؤول أعلى محدد', page.employees.filter(r => r.employeeNumber).map(r => [r.employeeNumber, (r.name || '—') + ' (' + r.employeeNumber + ')']), study.top_manager));
+  const top = el('select', { id: 'top', disabled: !canEdit, onchange: () => { settings['المسؤول الإداري الأعلى'] = top.value; mark(); compute(); draw(true); } }, PERPage.options('لا يوجد مسؤول أعلى محدد', page.employees.filter(r => r.employeeNumber).map(r => [r.employeeNumber, (r.name || '—') + ' (' + r.employeeNumber + ')']), study.top_manager));
+  // The table shows the effect of the chosen person at once; both save buttons keep the choice.
+  let kept = top.value;                                                       // may differ from study.top_manager when that person is no longer in the list
+  const settings = Object.values(db).flat().find(r => r && 'المسؤول الإداري الأعلى' in r);
+  const keepTop = async () => { study.version = await busy('جارٍ حفظ المسؤول الأعلى', () => rpc('per_save_top_manager', { p_study: study.id, p_version: study.version, p_number: top.value })); kept = top.value; };
   const saveTop = async () => {
     say(''); if (dirty) return say('احفظ تعديلات الموظفين أولاً، ثم حدد المسؤول الأعلى.');
-    try { await busy('جارٍ حفظ المسؤول الأعلى', () => rpc('per_save_top_manager', { p_study: study.id, p_version: study.version, p_number: top.value })); go('employees', 'تم حفظ المسؤول الإداري الأعلى.'); } catch (e) { say(message(e)); }
+    try { await keepTop(); go('employees', 'تم حفظ المسؤول الإداري الأعلى.'); } catch (e) { say(message(e)); }
   };
   const unsaved = el('span', { class: 'tag trial', hidden: true }, 'تعديلات غير محفوظة');
   const titles = FIELDS.map(f => f[1]).concat('اسم المدير المباشر'), keys = FIELDS.map(f => SHOWN[f[0]]).concat('directManagerName');
