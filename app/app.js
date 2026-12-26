@@ -11,7 +11,8 @@
   const linkError = new URLSearchParams(location.hash.slice(1)).get('error_description');
 
   function say(text, ok) { $('msg').replaceChildren(text ? el('p', { class: 'msg ' + (ok ? 'ok' : 'err') }, text) : ''); }
-  function show(narrow, ...nodes) { $('loading').hidden = true; $('main').className = narrow ? 'narrow' : ''; $('view').replaceChildren(...nodes); }
+  // narrow: one column in the middle. 'entry': the screens before entering, beside the picture of the platform.
+  function show(narrow, ...nodes) { $('loading').hidden = true; $('main').className = narrow ? 'narrow' : ''; document.body.classList.toggle('entry', narrow === 'entry'); $('view').replaceChildren(...nodes); }
   function field(label, attrs, hint) {
     const id = 'f_' + attrs.name;
     const input = el('input', { id, required: true, ...attrs });
@@ -51,7 +52,7 @@
   function login() {
     const open = PSH.others(), note = el('div', { class: 'msg info', id: 'others' }, el('div', {}, open.length > 1 ? 'حسابات أخرى ما زالت مفتوحة في هذا المتصفح: ' : 'حساب آخر ما زال مفتوحاً في هذا المتصفح: ', open.map((o, i) => [i ? '، ' : '', el('button', { type: 'button', class: 'link', dir: 'ltr', title: 'فتح هذا الحساب في هذا التبويب', onclick: () => { PSH.use(o); say(''); route(); } }, o.email)])),
       el('button', { type: 'button', class: 'link', onclick: async () => { await busy('جارٍ تسجيل الخروج', PSH.leaveOthers); login(); say('تم الخروج من كل الحسابات في هذا المتصفح.', true); } }, 'الخروج من كل الحسابات'));
-    show(true, open.length ? note : '', form('تسجيل الدخول', null, [
+    show('entry', open.length ? note : '', form('تسجيل الدخول', 'أدخل بيانات حسابك لتصل إلى أدوات شركتك.', [
       field('البريد الإلكتروني', { name: 'email', type: 'email', autocomplete: 'email' }),
       field('كلمة المرور', { name: 'password', type: 'password', autocomplete: 'current-password' })
     ], 'تسجيل الدخول', 'جارٍ تسجيل الدخول', async v => { must(await sb.auth.signInWithPassword(v)); await route(); },
@@ -59,7 +60,7 @@
   }
   // The account is ready at once (edge function create-account): no approval and no confirmation email. Owner's decision, plan section 11.
   function signup() {
-    show(true, form('ابدأ تجربتك المجانية', '14 يوماً، دون دفع مسبق.', [
+    show('entry', form('ابدأ تجربتك المجانية', '14 يوماً، دون دفع مسبق.', [
       field('اسم الشركة', { name: 'company', minlength: 2, maxlength: 120, autocomplete: 'organization' }),
       field('الاسم الكامل', { name: 'name', minlength: 2, maxlength: 80, autocomplete: 'name' }),
       field('رقم الجوال', { name: 'phone', type: 'tel', dir: 'ltr', autocomplete: 'tel', pattern: '[+]?[0-9\u0660-\u0669 ]{9,16}', title: 'اكتب رقم الجوال بالأرقام فقط، مثل 0500000000' }),
@@ -74,7 +75,7 @@
     }, el('div', { class: 'row' }, swap('لدي حساب بالفعل', login))));
   }
   function forgot() {
-    show(true, form('استعادة كلمة المرور', 'أدخل بريدك وسنرسل لك رابطاً لاختيار كلمة مرور جديدة.', [
+    show('entry', form('استعادة كلمة المرور', 'أدخل بريدك وسنرسل لك رابطاً لاختيار كلمة مرور جديدة.', [
       field('البريد الإلكتروني', { name: 'email', type: 'email', autocomplete: 'email' })
     ], 'إرسال رابط الاستعادة', 'جارٍ إرسال الرابط', async v => {
       must(await sb.auth.resetPasswordForEmail(v.email, { redirectTo: here }));
@@ -84,7 +85,7 @@
   function newPassword() {
     const chosen = changing;                          // opened by the user, not by a reset link
     const leave = async () => { changing = false; history.replaceState(null, '', location.pathname); if (back) return location.replace(back); await route(); };
-    show(true, form(chosen ? 'تغيير كلمة المرور' : 'كلمة مرور جديدة', null, [newSecret('كلمة المرور الجديدة')], 'حفظ كلمة المرور', 'جارٍ حفظ كلمة المرور',
+    show(chosen || 'entry', form(chosen ? 'تغيير كلمة المرور' : 'كلمة مرور جديدة', null, [newSecret('كلمة المرور الجديدة')], 'حفظ كلمة المرور', 'جارٍ حفظ كلمة المرور',
       async v => { must(await sb.auth.updateUser(v)); recovering = false; if (chosen) await leave(); else await route(); if (!chosen || !back) say('تم تغيير كلمة المرور.', true); },
       chosen && el('div', { class: 'row' }, swap(back ? 'العودة دون تغيير' : 'إلغاء', leave))));
   }
