@@ -7,6 +7,7 @@ const modal=document.getElementById('callbackModal'),open=document.getElementByI
 if(open&&modal)open.addEventListener('click',()=>{modal.classList.add('open');modal.setAttribute('aria-hidden','false')});
 if(close&&modal)close.addEventListener('click',()=>{modal.classList.remove('open');modal.setAttribute('aria-hidden','true')});
 if(modal)modal.addEventListener('click',e=>{if(e.target===modal){modal.classList.remove('open');modal.setAttribute('aria-hidden','true')}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal&&modal.classList.contains('open')){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');if(open)open.focus()}});
 if(form)form.addEventListener('submit',e=>{e.preventDefault();submit(form,ok)});
 const interest=document.getElementById('interestForm'),interestOk=document.getElementById('interestSuccess');
 if(interest)interest.addEventListener('submit',e=>{e.preventDefault();submit(interest,interestOk)});
