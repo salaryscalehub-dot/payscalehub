@@ -69,6 +69,6 @@
       if (d.used) return end(...USED[d.purpose]);
       document.title = (d.purpose === 'review' ? 'تدقيق استبانة عبء العمل' : 'استبانة تحليل عبء العمل') + ' | ' + d.unit;
       await (d.purpose === 'review' ? review(d) : survey(d));
-    } catch (e) { end('تعذر فتح الرابط', message(e), el('button', { onclick: () => location.reload() }, 'إعادة المحاولة')); }
+    } catch (e) { end('تعذر فتح الرابط', message(e), e.hint !== 'link' && el('button', { onclick: () => location.reload() }, 'إعادة المحاولة')); }
   })();
 })();
