@@ -99,6 +99,14 @@
     }
     throw new Error('الصورة كبيرة. اختر صورة أصغر.');
   }
+  // Unsaved company information: the browser asks before the page closes, and we ask before moving inside it.
+  let unsaved = () => false;
+  addEventListener('beforeunload', ev => { if (unsaved()) ev.preventDefault(); });
+  const mayLeave = (is = unsaved) => !is() || new Promise(done => {
+    const go = v => () => { box.close(); box.remove(); done(v); }, box = el('dialog', { 'aria-labelledby': 'leaveTitle' }, el('h2', { id: 'leaveTitle' }, 'تعديلات غير محفوظة'), el('p', {}, 'في معلومات الشركة تعديلات لم تُحفظ. إن غادرت الآن فستفقدها.'),
+      el('div', { class: 'row' }, el('button', { type: 'button', onclick: go(false) }, 'البقاء في الصفحة'), el('button', { type: 'button', class: 'alt', onclick: go(true) }, 'المغادرة دون حفظ')));
+    box.addEventListener('cancel', ev => { ev.preventDefault(); go(false)(); }); document.body.append(box); box.showModal();
+  });
   // Company information, shared by all tools. Shown after the first sign-in; "later" still needs the company name.
   async function profile(org) {
     const o = await rpc('org_profile', { p_org: org.id }); let logo = o.logo;
@@ -107,13 +115,16 @@
     const name = v => { if (v.trim().length < 2) throw new Error('اكتب اسم الشركة.'); return v.trim(); };
     const save = (v, all) => rpc('save_org_profile', all ? { p_org: org.id, p_name: name(v.name), p_sector: v.sector, p_city: v.city, p_employee_count: v.employee_count ? Number(v.employee_count) : null, p_logo: logo }
       : { p_org: org.id, p_name: name(v.name), p_sector: o.sector, p_city: o.city, p_employee_count: o.employee_count, p_logo: o.logo });
-    const later = o.done ? swap('العودة إلى الأدوات', () => busy('جارٍ التحميل', route)) : el('button', { type: 'button', class: 'link', onclick: async () => {
+    const later = o.done ? swap('العودة إلى الأدوات', async () => { if (await mayLeave()) await busy('جارٍ التحميل', route); }) : el('button', { type: 'button', class: 'link', onclick: async () => {
+      if (!await mayLeave(() => dirty(true))) return;                  // the name is saved on this way, the rest is not
       say(''); try { await busy('جارٍ حفظ اسم الشركة', async () => { await save({ name: f.querySelector('#f_name').value }, false); await route(); }); } catch (e) { say(message(e)); } } }, 'لاحقاً');
     const f = form('معلومات الشركة', 'تظهر في كل الأدوات، ويمكنك تعديلها في أي وقت.', [
       field('اسم الشركة', { name: 'name', minlength: 2, maxlength: 120, value: o.name }), field('القطاع (اختياري)', { name: 'sector', maxlength: 80, required: false, value: o.sector }),
       field('المدينة (اختياري)', { name: 'city', maxlength: 80, required: false, value: o.city }), field('عدد الموظفين (اختياري)', { name: 'employee_count', type: 'number', min: 1, max: 1000000, step: 1, required: false, value: o.employee_count }),
       el('label', { for: 'f_logo' }, 'الشعار (اختياري)'), pic, el('div', { class: 'row' }, el('button', { type: 'button', id: 'f_logo', class: 'btn alt', onclick: () => file.click() }, 'اختيار صورة')), file
-    ], 'حفظ المعلومات', 'جارٍ حفظ المعلومات', async v => { await save(v, true); await route(); say('تم حفظ معلومات الشركة.', true); }, el('div', { class: 'row' }, later));
+    ], 'حفظ المعلومات', 'جارٍ حفظ المعلومات', async v => { await save(v, true); start = now(); await route(); say('تم حفظ معلومات الشركة.', true); }, el('div', { class: 'row' }, later));
+    const now = () => JSON.stringify([...new FormData(f), ['logo', logo]]), other = x => JSON.stringify(JSON.parse(x).slice(1));   // the name comes first
+    let start = now(); const dirty = butName => f.isConnected && (butName ? other(now()) !== other(start) : now() !== start); unsaved = () => dirty();
     draw(); show(true, f);
   }
 
@@ -202,8 +213,8 @@
       else show(true, el('div', { class: 'card' }, el('h1', {}, 'لا توجد شركة مرتبطة بحسابك'), el('p', {}, 'تواصل معنا لربط الحساب بشركتك.'), el('a', { class: 'btn', href: '../#contact' }, 'تواصل معنا')));
     } catch (e) { show(true, el('div', { class: 'card' }, el('p', {}, message(e)), el('button', { onclick: route }, 'إعادة المحاولة'))); }
   }
-  addEventListener('hashchange', () => { if (location.hash === '#password') { changing = true; say(''); route(); } });
-  $('logout').addEventListener('click', async () => { await sb.auth.signOut(); say(''); route(); });
+  addEventListener('hashchange', async () => { if (location.hash !== '#password') return; if (!await mayLeave()) return history.replaceState(null, '', location.pathname); changing = true; say(''); route(); });
+  $('logout').addEventListener('click', async () => { if (!await mayLeave()) return; await sb.auth.signOut(); say(''); route(); });
   sb.auth.onAuthStateChange((ev, session) => { if (ev === 'PASSWORD_RECOVERY' && !recovering && session && session.user.id === PSH.tabUser()) { recovering = true; setTimeout(route, 0); } });
   route().then(() => { if (linkError) say(message(linkError)); });
 })();
