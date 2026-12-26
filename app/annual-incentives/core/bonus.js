@@ -670,11 +670,11 @@ function budgetCalculateStudy_(study) {
         }
 
         if (minimum !== null) {
-          bonusBefore = Math.max(bonusBefore, minimum);
+          bonusBefore = Math.max(bonusBefore, minimum * eligibility.fraction);
         }
 
         if (maximum !== null) {
-          bonusBefore = Math.min(bonusBefore, maximum);
+          bonusBefore = Math.min(bonusBefore, maximum * eligibility.fraction);
         }
       }
     }
@@ -977,11 +977,13 @@ if (minimumBonus && minimumBonus.enabled === true) {
       : Number(minimumBonus.fixedAmount);
 }
 
+if (minimumBonusAmount !== null) minimumBonusAmount *= eligibility.fraction;
 if (maximumBonus && maximumBonus.enabled === true) {
   maximumBonusAmount =
     maximumBonus.method === 'SALARY_MULTIPLE'
       ? employee.basicSalary * Number(maximumBonus.salaryMultiple)
       : Number(maximumBonus.fixedAmount);
+  maximumBonusAmount *= eligibility.fraction;
 }
 
     return {
@@ -1102,8 +1104,8 @@ function finalReportSheets(data) {
   'تاريخ الالتحاق',
   'الأهلية حسب مدة الخدمة',
   'نسبة الاستحقاق من السنة',
-  'الحد الأدنى للبونص',
-  'الحد الأعلى للبونص',
+  'الحد الأدنى الفعلي للبونص',
+  'الحد الأعلى الفعلي للبونص',
   'البونص قبل تصحيح الموازنة',
   'معامل تصحيح الموازنة',
   'البونص النهائي'

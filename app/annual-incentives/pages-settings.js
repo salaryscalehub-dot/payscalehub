@@ -115,7 +115,7 @@
     return { form: true, lead: `القواعد التي تؤثر في استحقاق ${word} بعد الاحتساب الأولي: مدة الخدمة، والحدان الأدنى والأعلى.`, body: [
       el('section', { class: 'card', onchange: syncService }, el('h2', {}, 'مدة الخدمة والأهلية'), el('label', { class: 'check' }, service, 'اشتراط حد أدنى لمدة الخدمة'), serviceFields, serviceNote, el('p', { class: 'hint' }, 'قاعدة الاحتساب: المبلغ × (أيام الخدمة داخل الفترة ÷ أيام الفترة).')),
       el('div', { class: 'cols' }, block('max', 'الحد الأعلى ' + (isBonus ? 'للبونص' : 'للزيادة'), 'إذا تجاوز المبلغ المحتسب الحد الأعلى يُخفض إليه.'), block('min', 'الحد الأدنى ' + (isBonus ? 'للبونص' : 'للزيادة'), 'إذا قل المبلغ المحتسب عن الحد الأدنى يُرفع إليه. ولا يُمنح لمن كانت نتيجته صفراً أو كان غير مؤهل.')),
-      el('p', { class: 'msg info' }, 'يُطبق الحدان قبل العامل المصحح للموازنة، ولا يُعاد تطبيقهما بعده.' + (isBonus ? '' : ' ويُضرب الحدان في نسبة أيام الخدمة لمن التحق خلال الفترة.'))],
+      el('p', { class: 'msg info' }, 'يُطبق الحدان قبل العامل المصحح للموازنة، ولا يُعاد تطبيقهما بعده. ويُضرب الحدان في نسبة أيام الخدمة لمن التحق خلال الفترة.')],
       saved: 'حُفظت محددات الاستحقاق والحدود.',
       save: ({ sb }) => {
         const max = limits.max(), min = limits.min(), value = digits(months.value).trim(), idle = x => Number.isFinite(Number(x)) && Number(x) >= 0 ? Number(x) : 0;   // values of switched-off fields must not block saving
