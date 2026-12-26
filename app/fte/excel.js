@@ -1,7 +1,7 @@
 // Turns the sheets of core/export.js into an Excel file and downloads it. The library is loaded on first use only.
 window.FTEExcel = (function () {
   let library;
-  const load = () => library = library || new Promise((done, failed) => document.head.append(PSH.el('script', { src: '../salary-scale/vendor/xlsx.mini.min.js', onload: done, onerror: () => { library = null; failed(new Error('تعذر تجهيز ملف الإكسل. حاول مرة أخرى.')); } })));
+  const load = () => library = library || new Promise((done, failed) => document.head.append(PSH.el('script', { src: 'vendor/xlsx.mini.min.js', onload: done, onerror: () => { library = null; failed(new Error('تعذر تجهيز ملف الإكسل. حاول مرة أخرى.')); } })));
   function sheet({ rows, head, formats }) {
     const s = XLSX.utils.aoa_to_sheet(rows), last = rows[head].length - 1;
     for (const c in formats) for (let r = head + 1; r < rows.length; r++) { const x = s[XLSX.utils.encode_cell({ r, c: Number(c) })]; if (x && x.t === 'n') x.z = formats[c]; }
