@@ -35,9 +35,9 @@ PERPage.start(async ({ sb, study, say }) => {
       merges: [...fixed.map((_, c) => ({ s: { r: 0, c }, e: { r: 1, c } })), ...all.map((_, g) => ({ s: { r: 0, c: 5 + g * 2 }, e: { r: 0, c: 6 + g * 2 } }))]
     });
   });
-  // Printing shows every matching employee, not only the 50 on screen.
+  // Printing shows every matching employee, not only the 50 on screen, with the columns of the original.
   const paper = el('div', { class: 'paper' });
-  addEventListener('beforeprint', () => paper.replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ['الموظف', 'الرقم', 'الإدارة', 'الاكتمال', 'النتيجة النهائية', 'رد الموظف'].map(t => el('th', {}, t)))), el('tbody', {}, rows().map(r => el('tr', {}, [r.name, r.number, r.department, r.completion, score(r.finalScore), r.response].map(c => el('td', {}, c))))))));
+  addEventListener('beforeprint', () => paper.replaceChildren(el('table', {}, el('thead', {}, el('tr', {}, ['الموظف', 'الرقم الوظيفي', 'الإدارة', 'الاكتمال', 'الأهداف', 'السلوكية', 'الفنية', ...(lead ? ['القيادية'] : []), 'النتيجة النهائية', 'رد الموظف', 'الاعتراض'].map(t => el('th', {}, t)))), el('tbody', {}, rows().map(r => el('tr', {}, [r.name, r.number, r.department, r.completion, score(r.goalsScore), score(r.behavioralScore), score(r.technicalScore), ...(lead ? [score(r.leadershipScore)] : []), score(r.finalScore), r.response, r.objectionStatus === 'لا يوجد' ? '—' : r.objectionStatus].map(c => el('td', {}, c))))))));
   addEventListener('afterprint', () => paper.replaceChildren());
   const links = await PERLinks({ sb, study, say, purpose: 'employee', people: PERLinks.people('employee', db['الموظفون'], study) });
   PERPage.show(PERPage.heading('النتائج والتقارير', 'النتائج النهائية المحفوظة لهذه الدراسة.'),

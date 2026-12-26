@@ -1,11 +1,29 @@
 // Publishable key: safe in the browser; access is enforced by row level security in the database.
 window.PSH = (function () {
-  const sb = supabase.createClient('https://uraubuuuzzmorphyzwjy.supabase.co', 'sb_publishable___goeHWkzvItToV1LRUbJw_hcIA2kqo');
+  // Every tab has its own account: the platform admin in one tab, a company in another. Each account's session is stored under its own name and
+  // the tab remembers which one is its own. A new tab starts with the account used last, so a link opened from a page keeps that page's account.
+  // Signing out leaves the tab without an account: it never slides into another one.
+  // A browser that blocks storage (some respondents of the surveys) gets a memory of its own for the page, as the library itself does.
+  const memory = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } }; };
+  const open = name => { try { const s = window[name]; s.setItem('psh-try', '1'); s.removeItem('psh-try'); return s; } catch (e) { return memory(); } };
+  const localStorage = open('localStorage'), sessionStorage = open('sessionStorage');
+  const AUTH = 'sb-uraubuuuzzmorphyzwjy-auth-token', LAST = AUTH + '-last', OUT = 'out', of = id => AUTH + '-' + id;
+  const tab = { get: () => { const v = sessionStorage.getItem(LAST); return v && v !== OUT ? v : null; }, set: v => sessionStorage.setItem(LAST, v) };
+  const used = () => { const id = tab.get(); if (id && localStorage.getItem(of(id)) && localStorage.getItem(LAST) !== id) localStorage.setItem(LAST, id); };
+  const storage = {
+    getItem: k => k !== AUTH ? localStorage.getItem(k) : tab.get() ? localStorage.getItem(of(tab.get())) : null,
+    setItem: (k, v) => { if (k !== AUTH) return localStorage.setItem(k, v); const id = JSON.parse(v).user.id, fresh = tab.get() !== id; localStorage.setItem(of(id), v); if (fresh) { tab.set(id); used(); } },
+    removeItem: k => { if (k !== AUTH) return localStorage.removeItem(k); const id = tab.get(); if (id) { localStorage.removeItem(of(id)); if (localStorage.getItem(LAST) === id) localStorage.removeItem(LAST); } tab.set(OUT); }
+  };
+  try { const old = localStorage.getItem(AUTH); if (old) { localStorage.removeItem(AUTH); const id = JSON.parse(old).user.id; localStorage.setItem(of(id), old); localStorage.setItem(LAST, id); } } catch (e) { /* a session from before, unreadable: sign in again */ }
+  if (!sessionStorage.getItem(LAST) && localStorage.getItem(LAST)) tab.set(localStorage.getItem(LAST));
+  ['pointerdown', 'keydown', 'focus'].forEach(t => addEventListener(t, used, true));
+  const sb = supabase.createClient('https://uraubuuuzzmorphyzwjy.supabase.co', 'sb_publishable___goeHWkzvItToV1LRUbJw_hcIA2kqo', { auth: { storageKey: AUTH, storage } });
   const AR = [
     [/invalid login credentials/i, 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'],
     [/email not confirmed/i, 'لم يتم تأكيد البريد الإلكتروني بعد. افتح رسالة التأكيد في بريدك.'],
     [/rate limit|too many|security purposes/i, 'محاولات كثيرة خلال وقت قصير. حاول مرة أخرى بعد قليل.'],
-    [/password should|weak password|weak_password/i, 'كلمة المرور ضعيفة: 10 أحرف على الأقل، وفيها حروف وأرقام.'],
+    [/password should|weak password|weak_password/i, 'كلمة المرور ضعيفة: 10 خانات على الأقل، وفيها حروف إنجليزية وأرقام.'],
     [/different from the old/i, 'اختر كلمة مرور مختلفة عن السابقة.'],
     [/failed to fetch|network/i, 'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.'],
     [/expired|invalid.*(token|link|otp)/i, 'انتهت صلاحية الرابط. اطلب رابطاً جديداً.'],
@@ -64,5 +82,5 @@ window.PSH = (function () {
   document.addEventListener('invalid', ev => { const n = ev.target; if (n.validity.customError) return; n.setCustomValidity(wrong(n)); spoken.add(n); }, true);
   // Forgotten as soon as something changes or a button is pressed (Enter presses the form's button), so a corrected value is checked afresh.
   ['input', 'change', 'click'].forEach(t => document.addEventListener(t, quiet, true));
-  return { sb, rpc, message, busy, el, date, money };
+  return { sb, rpc, message, busy, el, date, money, tabUser: () => tab.get() };
 })();

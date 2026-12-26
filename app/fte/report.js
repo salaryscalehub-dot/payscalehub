@@ -17,11 +17,12 @@
   function draw() {
     const { study: s, summary: k } = report, done = ctx.study.status === 'مكتملة'; status.textContent = ctx.study.status; status.className = 'tag ' + (done ? 'paid' : 'trial');
     const fact = (label, v) => el('div', {}, el('span', {}, label), el('strong', {}, v)), locked = ctx.org.role === 'viewer';
+    const whole = gap(FTECore.roundedEmployees(Math.abs(k.currentGap)) ? k.currentGap : 0);   // a gap that rounds to no employees is called balanced (owner's decision)
     content.replaceChildren(
       el('div', { class: 'card factors strip' }, fact('اسم الجهة', ctx.org.name), fact('فترة الدراسة', ctx.study.period_label), fact('الدراسة', ctx.study.name), fact('عدد الوحدات التنظيمية', n(s.totalUnits)), fact('عدد الوحدات المستجيبة', n(s.respondedUnits)), fact('نسبة الاستجابة', n(s.responseRate) + '%')),
       s.respondedUnits < s.totalUnits ? el('p', { class: 'msg warn' }, 'لم تكتمل ردود جميع الوحدات التنظيمية. التقرير الحالي مبني على البيانات المستلمة حتى الآن.') : '',
       el('div', { class: 'kpis five' }, kpi('إجمالي عدد الموظفين الحاليين', n(k.totalHeadcount), '', 'موظف'), kpi('إجمالي الاحتياج الحالي', n(k.currentFte, 2), people(k.currentFte), 'بدوام كامل'),
-        kpi('الفجوة الحالية', signed(k.currentGap), people(Math.abs(k.currentGap)), '', el('span', { class: 'tag ' + gap(k.currentGap)[0] }, gap(k.currentGap)[1])), kpi('الاحتياج المستقبلي الإضافي', n(k.futureAdditionalFte, 2), people(k.futureAdditionalFte), 'بدوام كامل'),
+        kpi('الفجوة الحالية', signed(k.currentGap), people(Math.abs(k.currentGap)), '', el('span', { class: 'tag ' + whole[0] }, whole[1])), kpi('الاحتياج المستقبلي الإضافي', n(k.futureAdditionalFte, 2), people(k.futureAdditionalFte), 'بدوام كامل'),
         kpi('العدد الوظيفي المقترح', n(k.recommendedHeadcount), '', el('span', {}, 'من احتياج كلي ', ltr(n(k.futureTotalFte, 2))))),
       part('نتائج الوحدات التنظيمية', 'الاحتياج والفجوات الحالية والمستقبلية لكل وحدة تنظيمية مستجيبة.', report.units.length, table(['#', 'الوحدة التنظيمية', 'الموظفون الحاليون', 'الاحتياج الحالي', 'الفجوة الحالية', 'الاحتياج المستقبلي الإضافي', 'الفجوة المستقبلية'],
         report.units.map(u => [el('strong', {}, u.unitName), n(u.currentHeadcount), n(u.currentFte, 2), gapTag(u.currentGap), ltr(signed(u.futureAdditionalFte)), gapTag(u.futureGap)]), 'لا توجد وحدات مستجيبة لعرض نتائجها.', 'results')),

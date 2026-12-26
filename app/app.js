@@ -14,7 +14,27 @@
   function show(narrow, ...nodes) { $('loading').hidden = true; $('main').className = narrow ? 'narrow' : ''; $('view').replaceChildren(...nodes); }
   function field(label, attrs, hint) {
     const id = 'f_' + attrs.name;
-    return [el('label', { for: id }, label), el('input', { id, required: true, ...attrs }), hint && el('p', { class: 'hint' }, hint)];
+    const input = el('input', { id, required: true, ...attrs });
+    return [el('label', { for: id }, label), attrs.type === 'password' ? secret(input) : input, hint && el('p', { class: 'hint' }, hint)];
+  }
+  // Password with an eye that shows what was typed. It is hidden again on submit, so the browser still offers to save it.
+  function secret(input) {
+    const eye = el('button', { type: 'button', class: 'eye', 'aria-controls': input.id });
+    const show = on => { input.type = on ? 'text' : 'password'; const t = on ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'; eye.setAttribute('aria-label', t); eye.title = t; eye.classList.toggle('on', on); };
+    input.dir = 'ltr'; input.setAttribute('autocapitalize', 'none'); input.setAttribute('spellcheck', 'false'); show(false);
+    eye.addEventListener('click', () => { show(input.type === 'password'); input.focus(); });
+    const box = el('div', { class: 'secret' }, input, eye); setTimeout(() => input.form && input.form.addEventListener('submit', () => show(false)));
+    return box;
+  }
+  // The conditions of a new password, ticked while typing. Same rules as the server (Auth settings): length, a Latin letter, a digit 0-9.
+  const RULES = [['10 خانات على الأقل', v => v.length >= 10], ['حرف إنجليزي واحد على الأقل', v => /[a-z]/i.test(v)], ['رقم واحد على الأقل', v => /[0-9]/.test(v)]];
+  function newSecret(label) {
+    const parts = field(label, { name: 'password', type: 'password', autocomplete: 'new-password', 'aria-describedby': 'rules' }), input = parts[1].querySelector('input');
+    const items = RULES.map(([t]) => el('li', {}, t, el('span', { class: 'sr' })));
+    const check = () => { const met = RULES.map(r => r[1](input.value)); items.forEach((li, i) => { li.classList.toggle('met', met[i]); li.lastChild.textContent = met[i] ? '، مكتمل' : '، غير مكتمل'; });
+      input.setCustomValidity(input.value && met.includes(false) ? 'أكمل الشروط المكتوبة تحت كلمة المرور.' : ''); };
+    input.addEventListener('input', check); check();
+    return [parts[0], parts[1], el('ul', { class: 'rules', id: 'rules' }, items)];
   }
   // One submit path for every form: disables the button, shows errors, never submits twice.
   function form(title, lead, fields, button, wait, onSubmit, ...after) {
@@ -27,7 +47,6 @@
   }
   const swap = (text, fn) => el('button', { type: 'button', class: 'link', onclick: () => { say(''); fn(); } }, text);
   const must = ({ data, error }) => { if (error) throw error; return data; };
-  const PW = { name: 'password', type: 'password', autocomplete: 'new-password', minlength: 10 };
 
   function login() {
     show(true, form('تسجيل الدخول', null, [
@@ -63,7 +82,7 @@
   function newPassword() {
     const chosen = changing;                          // opened by the user, not by a reset link
     const leave = async () => { changing = false; history.replaceState(null, '', location.pathname); if (back) return location.replace(back); await route(); };
-    show(true, form(chosen ? 'تغيير كلمة المرور' : 'كلمة مرور جديدة', null, [field('كلمة المرور الجديدة', PW, '10 أحرف على الأقل، وفيها حروف وأرقام.')], 'حفظ كلمة المرور', 'جارٍ حفظ كلمة المرور',
+    show(true, form(chosen ? 'تغيير كلمة المرور' : 'كلمة مرور جديدة', null, [newSecret('كلمة المرور الجديدة')], 'حفظ كلمة المرور', 'جارٍ حفظ كلمة المرور',
       async v => { must(await sb.auth.updateUser(v)); recovering = false; if (chosen) await leave(); else await route(); if (!chosen || !back) say('تم تغيير كلمة المرور.', true); },
       chosen && el('div', { class: 'row' }, swap(back ? 'العودة دون تغيير' : 'إلغاء', leave))));
   }
@@ -178,6 +197,6 @@
   }
   addEventListener('hashchange', () => { if (location.hash === '#password') { changing = true; say(''); route(); } });
   $('logout').addEventListener('click', async () => { await sb.auth.signOut(); say(''); route(); });
-  sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY' && !recovering) { recovering = true; setTimeout(route, 0); } });
+  sb.auth.onAuthStateChange((ev, session) => { if (ev === 'PASSWORD_RECOVERY' && !recovering && session && session.user.id === PSH.tabUser()) { recovering = true; setTimeout(route, 0); } });
   route().then(() => { if (linkError) say(message(linkError)); });
 })();

@@ -1,4 +1,4 @@
-/* Purchase box of the company page. Values come from shared/app.css. */
+/* Purchase box and password fields of the company page. Values come from shared/app.css. */
 #buy{max-width:560px}
 .pick{display:grid;border:1px solid var(--border);border-radius:var(--radius-s);margin:0 0 12px}
 .pick label{display:flex;align-items:center;gap:10px;margin:0;padding:9px 12px;font-weight:400;cursor:pointer}.pick label+label{border-top:1px solid var(--border)}
@@ -8,3 +8,13 @@
 .bank .line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--border)}.bank .line span{color:var(--muted);font-size:12px;display:block}.bank .line b{font-weight:600;overflow-wrap:anywhere}
 .bank .line button{height:32px;min-height:32px;padding:0 12px;font-size:12px;flex:none}
 @media (pointer:coarse){.bank .line button{min-height:44px}.pick label{min-height:48px}}
+
+/* Password field: eye at the end of the line, conditions under it. */
+.secret{position:relative}.secret input{padding-right:48px}.secret input::-ms-reveal{display:none}
+.eye{position:absolute;top:0;right:0;width:44px;height:100%;padding:0;background:none;border:0;color:var(--muted)}.eye:hover{background:none;color:var(--text)}
+.eye::before{content:"";width:20px;height:20px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/contain no-repeat}
+.eye.on::before{mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M4 20 20 4'/%3E%3C/svg%3E");-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M4 20 20 4'/%3E%3C/svg%3E")}
+.rules{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;font-size:13px;color:var(--muted)}.rules li{display:flex;align-items:center;gap:8px}
+.rules li::before{content:"";width:18px;height:18px;flex:none;border:1.5px solid var(--field);border-radius:50%;display:grid;place-items:center;font:700 11px/1 Arial,sans-serif}
+.rules .met{color:var(--success-text)}.rules .met::before{content:"\2713";background:var(--success-text);border-color:var(--success-text);color:#fff}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
