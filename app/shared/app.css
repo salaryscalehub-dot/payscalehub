@@ -55,3 +55,5 @@ dialog.busy{max-width:320px;text-align:center}.busy strong{display:block;font-si
 @keyframes spin{to{transform:rotate(1turn)}}@keyframes pulse{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}.skeleton{animation:none}}
 @media (pointer:coarse){button,.btn,input,select{min-height:44px}input,select,textarea{font-size:16px}}
+/* No address and date from the browser around a printed page (owner's decision, 2026-12-26). Both boxes are needed; the margins stay as each tool sets them. */
+@page{@top-center{content:""}@bottom-center{content:""}}
