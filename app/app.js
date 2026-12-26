@@ -7,7 +7,7 @@
   let openSignup = location.hash === '#signup';   // the public site's request button lands here; used once
   // #password opens the change-password screen (tools link to it), then goes back to the page it was opened from, inside this app only.
   let changing = location.hash === '#password';
-  const appRoot = new URL('./', location.href).href, back = document.referrer.startsWith(appRoot) && ![appRoot, appRoot + 'index.html'].includes(document.referrer.split(/[?#]/)[0]) ? document.referrer : null;
+  const appRoot = new URL('./', location.href).href, back = changing && document.referrer.startsWith(appRoot) && ![appRoot, appRoot + 'index.html'].includes(document.referrer.split(/[?#]/)[0]) ? document.referrer : null;
   const linkError = new URLSearchParams(location.hash.slice(1)).get('error_description');
 
   function say(text, ok) { $('msg').replaceChildren(text ? el('p', { class: 'msg ' + (ok ? 'ok' : 'err') }, text) : ''); }
@@ -164,7 +164,7 @@
   const FEW = ['', 'واحدة', 'اثنتين', 'ثلاث', 'أربع', 'خمس', 'ست', 'سبع', 'ثماني', 'تسع', 'عشر'];
   const offerText = ({ buy, free }) => { const n = buy + free; return 'العرض: اختر ' + (n === 2 ? 'أداتين' : n <= 10 ? FEW[n] + ' أدوات' : n + ' أداة') + ' وادفع ثمن ' + FEW[buy] + '. المجانية هي الأقل سعراً.'; };
   const closeBuy = text => el('button', { type: 'button', class: 'alt', onclick: () => $('buy').close() }, text);
-  const openBuy = async (org, draw) => { say(''); try { const info = await busy('جارٍ التحميل', () => rpc('web_purchase_info', { p_org: org.id })); $('buy').replaceChildren(draw(info)); $('buy').showModal(); } catch (e) { say(message(e)); } };
+  const openBuy = async (org, draw) => { say(''); try { const info = await busy('جارٍ التحميل', () => rpc('web_purchase_info', { p_org: org.id })); $('buy').replaceChildren(draw(info)); $('buy').showModal(); $('buy').scrollTop = 0; } catch (e) { say(message(e)); } };
   // Requests already sent: the customer may come back for the bank details.
   const pendingBox = org => openBuy(org, info => el('div', {}, el('h2', { id: 'buyTitle' }, 'طلبات قيد المراجعة'), el('div', { class: 'sum' }, info.pending.map(p => el('div', {}, el('span', {}, p.tools), el('b', {}, money(p.total))))), bankBox(info.bank), closeBuy('إغلاق')));
   const buy = (org, t) => openBuy(org, info => {
@@ -173,14 +173,14 @@
     // The amount always comes from the server; an answer to an older choice is ignored.
     async function price() {
       const mine = ++turn, codes = chosen(); quote = null; btn.disabled = true; err.replaceChildren();
-      if (!codes.length) return sum.replaceChildren(el('p', { class: 'hint' }, 'اختر أداة واحدة على الأقل.'));
-      sum.replaceChildren(el('p', { class: 'hint' }, 'جارٍ حساب المبلغ...'));
+      sum.removeAttribute('aria-busy'); if (!codes.length) return sum.replaceChildren(el('p', { class: 'hint' }, 'اختر أداة واحدة على الأقل.'));
+      sum.setAttribute('aria-busy', 'true'); if (!sum.querySelector('.total')) sum.replaceChildren(el('p', { class: 'hint' }, 'جارٍ حساب المبلغ...'));   // the last amount stays, dimmed, so the box does not jump
       try {
         const q = await rpc('web_quote', { p_org: org.id, p_tools: codes }); if (mine !== turn) return;
-        quote = q; btn.disabled = false; const free = q.items.filter(x => !x.amount).map(x => x.name);
-        sum.replaceChildren(...[q.discount > 0 && el('div', {}, el('span', {}, 'السعر قبل العرض'), money(q.subtotal)), q.discount > 0 && el('div', {}, el('span', {}, 'مجاناً: ' + free.join('، ')), el('bdi', {}, '-' + money(q.discount))),
+        quote = q; btn.disabled = false; sum.removeAttribute('aria-busy'); const free = q.items.filter(x => !x.amount).map(x => x.name);
+        sum.replaceChildren(...[q.discount > 0 && el('div', {}, el('span', {}, 'السعر قبل العرض'), money(q.subtotal)), q.discount > 0 && el('div', {}, el('span', {}, 'مجاناً: ' + free.join('، ')), el('span', {}, el('bdi', { dir: 'ltr' }, '-' + Number(q.discount).toLocaleString('en-US')), ' ريال')),
           el('div', { class: 'total' }, el('span', {}, 'المجموع لسنة واحدة'), el('span', {}, money(q.total)))].filter(Boolean));
-      } catch (e) { if (mine !== turn) return; sum.replaceChildren(); err.replaceChildren(el('p', { class: 'msg err' }, message(e))); }
+      } catch (e) { if (mine !== turn) return; sum.removeAttribute('aria-busy'); sum.replaceChildren(); err.replaceChildren(el('p', { class: 'msg err' }, message(e))); }
     }
     const f = el('form', { onsubmit: async ev => {
       ev.preventDefault(); if (!quote || btn.disabled) return; btn.disabled = true; err.replaceChildren();
@@ -192,7 +192,7 @@
     } }, el('h2', { id: 'buyTitle' }, 'طلب شراء'), el('p', { class: 'lead' }, 'اختر الأدوات التي تريدها في طلب واحد. الاشتراك لسنة واحدة، بحوالة بنكية.'),
       info.offer && el('p', { class: 'msg ok' }, offerText(info.offer)), err,
       el('div', { class: 'pick', role: 'group', 'aria-label': 'الأدوات' }, info.tools.map((x, i) => el('label', {}, boxes[i], el('span', {}, el('b', {}, x.name), x.until && el('span', { class: 'hint' }, 'تجديد: تبدأ السنة الجديدة في ' + date(x.until))), el('span', {}, money(x.price))))),
-      sum, bankBox(info.bank), field('رقم مرجع الحوالة (اختياري)', { name: 'reference', maxlength: 100, required: false }), field('ملاحظة (اختياري)', { name: 'note', maxlength: 500, required: false }), el('div', { class: 'row' }, btn, closeBuy('إلغاء')));
+      sum, bankBox(info.bank), field('رقم مرجع الحوالة (اختياري)', { name: 'reference', maxlength: 100, required: false }, 'إن حوّلت المبلغ فاكتب الرقم هنا، لنجد حوالتك عند المراجعة.'), field('ملاحظة (اختياري)', { name: 'note', maxlength: 500, required: false }), el('div', { class: 'row' }, btn, closeBuy('إلغاء')));
     price(); return f;
   });
 

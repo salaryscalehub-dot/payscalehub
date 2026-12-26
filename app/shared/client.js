@@ -19,6 +19,8 @@ window.PSH = (function () {
   if (!sessionStorage.getItem(LAST) && localStorage.getItem(LAST)) tab.set(localStorage.getItem(LAST));
   ['pointerdown', 'keydown', 'focus'].forEach(t => addEventListener(t, used, true));
   const sb = supabase.createClient('https://uraubuuuzzmorphyzwjy.supabase.co', 'sb_publishable___goeHWkzvItToV1LRUbJw_hcIA2kqo', { auth: { storageKey: AUTH, storage } });
+  // The account was signed out in another tab: this one must not keep showing its data. A page with unsaved work asks first, as for any other leaving.
+  addEventListener('storage', ev => { const id = tab.get(); if (id && ev.key === of(id) && ev.newValue === null) location.reload(); });
   // Signing out ends the account in this browser only. The library's default ends it on every device, which then falls back to the sign-in screen for no visible reason.
   const signOut = sb.auth.signOut.bind(sb.auth); sb.auth.signOut = o => signOut({ scope: 'local', ...o });
   // Accounts still signed in on this browser besides this tab's: closing a tab does not sign out, so the sign-in screen names them.
