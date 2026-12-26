@@ -17,7 +17,7 @@ header{background:var(--card);border-bottom:1px solid var(--border);padding:10px
 header a{color:var(--text);text-decoration:none}header a:hover{color:var(--primary)}.brand{font-weight:700;font-size:16px}
 nav{display:flex;gap:4px 16px;align-items:center;font-size:13px;flex-wrap:wrap;color:var(--muted)}
 main{max-width:1200px;margin:0 auto;padding:24px 20px 48px}main.narrow{max-width:420px}
-h1{font-size:21px;font-weight:700;margin:0 0 2px;line-height:1.5}h2{font-size:16px;font-weight:700;margin:0 0 8px}
+h1{font-size:21px;font-weight:700;margin:0 0 2px;line-height:1.5;overflow-wrap:break-word}h2{font-size:16px;font-weight:700;margin:0 0 8px}
 .lead{color:var(--muted);margin:0 0 16px}
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))}

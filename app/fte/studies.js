@@ -23,7 +23,7 @@
   async function draw() {
     const data = await FTEData.studiesPage(ctx.sb, ctx.org.id), d = FTECore.dashboard(data.studies, data.units);
     count.set(d.summary.studyCount); units.set(d.summary.totalUnits); rate.set(d.summary.responseRate);
-    rows.replaceChildren(...(d.studies.length ? d.studies.map(row) : [el('tr', {}, el('td', { colspan: 6, class: 'empty' }, 'لا توجد دراسات بعد. اضغط "إنشاء دراسة جديدة" للبدء.'))]));
+    rows.replaceChildren(...(d.studies.length ? d.studies.map(row) : [el('tr', {}, el('td', { colspan: 6, class: 'empty' }, ctx.org.role === 'viewer' ? 'لا توجد دراسات بعد.' : 'لا توجد دراسات بعد. اضغط "إنشاء دراسة جديدة" للبدء.'))]));
   }
 
   function open() {
