@@ -49,7 +49,9 @@
   const must = ({ data, error }) => { if (error) throw error; return data; };
 
   function login() {
-    show(true, form('تسجيل الدخول', null, [
+    const open = PSH.others(), note = el('div', { class: 'msg info', id: 'others' }, el('div', {}, open.length > 1 ? 'حسابات أخرى ما زالت مفتوحة في هذا المتصفح: ' : 'حساب آخر ما زال مفتوحاً في هذا المتصفح: ', open.map((o, i) => [i ? '، ' : '', el('b', { dir: 'ltr' }, o.email)]), '.'),
+      el('button', { type: 'button', class: 'link', onclick: async () => { await busy('جارٍ تسجيل الخروج', PSH.leaveOthers); login(); say('تم الخروج من كل الحسابات في هذا المتصفح.', true); } }, 'الخروج من كل الحسابات'));
+    show(true, open.length ? note : '', form('تسجيل الدخول', null, [
       field('البريد الإلكتروني', { name: 'email', type: 'email', autocomplete: 'email' }),
       field('كلمة المرور', { name: 'password', type: 'password', autocomplete: 'current-password' })
     ], 'تسجيل الدخول', 'جارٍ تسجيل الدخول', async v => { must(await sb.auth.signInWithPassword(v)); await route(); },

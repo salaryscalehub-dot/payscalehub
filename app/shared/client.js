@@ -19,6 +19,9 @@ window.PSH = (function () {
   if (!sessionStorage.getItem(LAST) && localStorage.getItem(LAST)) tab.set(localStorage.getItem(LAST));
   ['pointerdown', 'keydown', 'focus'].forEach(t => addEventListener(t, used, true));
   const sb = supabase.createClient('https://uraubuuuzzmorphyzwjy.supabase.co', 'sb_publishable___goeHWkzvItToV1LRUbJw_hcIA2kqo', { auth: { storageKey: AUTH, storage } });
+  // Accounts still signed in on this browser besides this tab's: closing a tab does not sign out, so the sign-in screen names them.
+  const others = () => Object.keys(localStorage).filter(k => k.startsWith(AUTH + '-') && k !== of(tab.get())).map(k => { try { const s = JSON.parse(localStorage.getItem(k)); return s.user.id && { key: k, email: s.user.email, token: s.access_token }; } catch (e) { return null; } }).filter(Boolean);
+  const leaveOthers = () => Promise.all(others().map(async o => { localStorage.removeItem(o.key); try { await sb.auth.admin.signOut(o.token, 'local'); } catch (e) { /* gone from this browser anyway */ } }));
   const AR = [
     [/invalid login credentials/i, 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'],
     [/email not confirmed/i, 'لم يتم تأكيد البريد الإلكتروني بعد. افتح رسالة التأكيد في بريدك.'],
@@ -82,5 +85,5 @@ window.PSH = (function () {
   document.addEventListener('invalid', ev => { const n = ev.target; if (n.validity.customError) return; n.setCustomValidity(wrong(n)); spoken.add(n); }, true);
   // Forgotten as soon as something changes or a button is pressed (Enter presses the form's button), so a corrected value is checked afresh.
   ['input', 'change', 'click'].forEach(t => document.addEventListener(t, quiet, true));
-  return { sb, rpc, message, busy, el, date, money, tabUser: () => tab.get() };
+  return { sb, rpc, message, busy, el, date, money, tabUser: () => tab.get(), others, leaveOthers };
 })();
