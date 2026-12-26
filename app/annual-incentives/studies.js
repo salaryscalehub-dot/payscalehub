@@ -11,7 +11,13 @@ INCPage.start(async ({ sb, org, view, say }) => {
       el('td', { 'data-label': 'فترة الاستحقاق' }, period(s)),
       el('td', { 'data-label': 'الإجمالي بعد الموازنة', class: 'num' }, s.budget ? money(s.budget.totalAfter) + (s.study_type === 'Increment' ? ' شهرياً' : '') : 'لم يُحسب بعد'),
       el('td', { 'data-label': 'تاريخ الإنشاء' }, date(s.created_at)),
-      el('td', {}, el('a', { class: 'btn alt', href: `study.html?org=${org.id}&study=${s.id}` }, 'فتح الدراسة')));
+      el('td', {}, el('a', { class: 'btn alt', href: `study.html?org=${org.id}&study=${s.id}` }, 'فتح الدراسة'), org.role === 'owner' && el('button', { type: 'button', class: 'link danger', 'aria-label': `حذف الدراسة «${s.study_name}»`, onclick: () => remove(s) }, 'حذف')));
+  }
+
+  async function remove(s) {
+    if (!await INCUI.ask('حذف الدراسة نهائياً', `ستُحذف الدراسة «${s.study_name}» مع موظفيها ونتائجها، ولا يمكن استرجاعها بعد الحذف.`, 'حذف الدراسة نهائياً', 'إبقاء الدراسة')) return;
+    say('');
+    try { await busy('جارٍ حذف الدراسة', async () => { await INCData.deleteStudy(sb, s); await draw(); }); say(`حُذفت الدراسة «${s.study_name}».`, 'ok'); } catch (e) { say(message(e)); }
   }
 
   async function draw() {

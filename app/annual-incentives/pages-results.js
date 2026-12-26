@@ -5,6 +5,9 @@
   const matches = q => { const s = digits(q).trim().toLowerCase(); return e => !s || String(e.employeeId).toLowerCase().includes(s) || String(e.employeeName).toLowerCase().includes(s); };
   const words = study => study.studyType === 'Bonus' ? { many: 'الحوافز', one: 'البونص', before: 'bonusBefore', after: 'bonusAfter', unit: ' ريال' } : { many: 'الزيادات', one: 'الزيادة', before: 'incrementBefore', after: 'incrementAfter', unit: ' ريال شهرياً' };
 
+  // Entitled or not and, for an entitled employee who gets nothing, why
+  const entitled = (e, amount, why) => el('td', {}, e.eligible ? tag('مؤهل', 'paid') : tag('غير مؤهل', 'trial'), e.eligible && amount === 0 && el('small', { class: 'why' }, why(e.employeeId)));
+
   // ---------- employees ----------
   INCPages.employees = ({ sb, study, canEdit, touch, say, clear }) => {
     const isBonus = study.studyType === 'Bonus', key = checks.performanceKey(study), ref = checks.reference(study), rows = study.employees.map(e => ({ ...e })), info = new Map(); let onlyBad = false;
@@ -80,13 +83,13 @@
     const amount = el('input', { id: 'budget_amount', inputmode: 'decimal', class: 'num', autocomplete: 'off', disabled: !canEdit, value: saved && saved.amount != null ? saved.amount : '' }), field = el('div', { class: 'short' }, el('label', { for: 'budget_amount' }, 'قيمة الموازنة بالريال' + (isBonus ? '' : ' (شهرياً)')), amount);
     const mode = el('div', { class: 'choices' }, choice('budget', 'ALLOCATED', `توجد موازنة مخصصة ${isBonus ? 'للحوافز' : 'للزيادات'}`, saved && saved.mode === 'ALLOCATED'), choice('budget', 'NONE', 'لا توجد موازنة مخصصة', saved && saved.mode === 'NONE')); if (!canEdit) mode.querySelectorAll('input').forEach(i => { i.disabled = true; });
     const payload = () => { const m = mode.querySelector(':checked'); return { budgetMode: m ? m.value : '', budgetAmount: m && m.value === 'ALLOCATED' ? digits(amount.value).trim() : null }; };
-    const totals = el('div', { class: 'metrics' }), note = el('p', { class: 'hint', role: 'status' }), filter = el('select', { 'data-view': true, 'aria-label': 'عرض', onchange: () => show() }, el('option', { value: '' }, 'جميع الموظفين'), el('option', { value: 'yes' }, 'المؤهلون فقط')), search = finder('بحث بالاسم أو الرقم الوظيفي', () => show()); let factor;
-    const grid = paged(['الرقم الوظيفي', 'اسم الموظف', 'الراتب الأساسي', 'الأهلية', `${w.one} قبل العامل المصحح`, `${w.one} بعد العامل المصحح`], e => el('tr', {}, el('td', {}, e.employeeId), el('td', {}, e.employeeName), el('td', { class: 'num' }, num(e.basicSalary)), el('td', {}, e.eligible ? tag('مؤهل', 'paid') : tag('غير مؤهل', 'trial')), el('td', { class: 'num' }, num(e[w.before])), el('td', { class: 'num' }, factor === undefined ? '—' : num(e[w.before] * (factor === null ? 1 : factor)))), 'لا توجد بيانات مطابقة.');
+    const totals = el('div', { class: 'metrics' }), note = el('p', { class: 'hint', role: 'status' }), filter = el('select', { 'data-view': true, 'aria-label': 'عرض', onchange: () => show() }, el('option', { value: '' }, 'جميع الموظفين'), el('option', { value: 'yes' }, 'المؤهلون فقط')), search = finder('بحث بالاسم أو الرقم الوظيفي', () => show()); let factor, why = () => '';
+    const grid = paged(['الرقم الوظيفي', 'اسم الموظف', 'الراتب الأساسي', 'الأهلية', `${w.one} قبل العامل المصحح`, `${w.one} بعد العامل المصحح`], e => el('tr', {}, el('td', {}, e.employeeId), el('td', {}, e.employeeName), el('td', { class: 'num' }, num(e.basicSalary)), entitled(e, factor === undefined || factor === null ? e[w.before] : e[w.before] * factor, why), el('td', { class: 'num' }, num(e[w.before])), el('td', { class: 'num' }, factor === undefined ? '—' : num(e[w.before] * (factor === null ? 1 : factor)))), 'لا توجد بيانات مطابقة.');
     function show(keep) { const found = matches(search.value); grid.set(calc.employees.filter(e => found(e) && (!filter.value || e.eligible)), keep); }
     function preview() {
       const p = payload(); field.hidden = p.budgetMode !== 'ALLOCATED'; let b = null, text;
       try { const r = core.prepareBudget(study, p); b = isBonus ? r.budget : r; text = b.mode === 'NONE' ? `لا توجد موازنة مخصصة؛ تبقى ${w.many} دون تصحيح.` : b.correctionFactor < 1 ? `الموازنة أقل من الإجمالي، فتُخفض ${w.many} لتتوافق معها.` : b.correctionFactor > 1 ? `الموازنة أكبر من الإجمالي، فترتفع ${w.many} لتوزيع كامل الموازنة، وقد تتجاوز الحد الأعلى.` : `الموازنة تساوي الإجمالي، فلا تتغير ${w.many}.`; } catch (e) { text = message(e); }
-      factor = b ? b.correctionFactor : undefined; note.textContent = text;
+      factor = b ? b.correctionFactor : undefined; why = checks.zeroReasons(study, b); note.textContent = text;
       totals.replaceChildren(metric('الموظفون المؤهلون', `${num(calc.eligibleEmployees)} من ${num(calc.totalEmployees)}`), metric(`إجمالي ${w.many} قبل العامل المصحح`, num(calc.totalBefore) + w.unit), metric('العامل المصحح', !b ? '—' : b.correctionFactor === null ? 'لا يُطبق' : num(b.correctionFactor, 6)), metric(`إجمالي ${w.many} بعد العامل المصحح`, b ? num(b.totalAfter) + w.unit : '—'));
       show(true);
     }
@@ -100,10 +103,12 @@
   // ---------- final report ----------
   async function exportFile(study, data, org) {
     const isBonus = study.studyType === 'Bonus', core = isBonus ? INCCore.bonus : INCCore.increment, X = await INCUI.script('xlsx.mini.min.js', 'XLSX'), sheets = core.finalReportSheets(data, isBonus ? undefined : core.getIncrementEligibilityLimits(study));
+    const why = checks.zeroReasons(study, study.budget), after = words(study).after;   // two columns the original file does not have
+    const details = sheets.details.map((r, i) => { const e = data.employees[i - 1]; return [...r, ...(isBonus ? [] : [e ? checks.newSalary(e) : 'الراتب الأساسي الجديد']), !e ? 'سبب المبلغ الصفري' : e.eligible && e[after] === 0 ? why(e.employeeId) : '']; });
     const summary = [[sheets.summary[0][0], ''], ['اسم المنشأة', org.name], ...sheets.summary.slice(1).map(([k, v]) => [k, v === 'Increment' ? 'زيادة سنوية' : v])];
     const book = X.utils.book_new(), add = (name, rows, widths, format) => { const s = X.utils.aoa_to_sheet(rows); s['!cols'] = widths.map(wch => ({ wch })); for (const at in s) if (at[0] !== '!' && s[at].t === 'n') s[at].z = format(rows[0][X.utils.decode_cell(at).c], rows[X.utils.decode_cell(at).r][0]); X.utils.book_append_sheet(book, s, name); };
     const shape = title => /عدد|الموظفين المؤهلين/.test(title) ? '#,##0' : /معامل|العامل المصحح|عامل الأهلية|نسبة/.test(title) ? '0.00####' : '#,##0.00';
-    add('ملخص الدراسة', summary, [34, 60], (_, title) => shape(title)); add('تفاصيل الموظفين', sheets.details, sheets.details[0].map((h, i) => i === 1 ? 30 : Math.max(14, h.length + 2)), title => shape(title));
+    add('ملخص الدراسة', summary, [34, 60], (_, title) => shape(title)); add('تفاصيل الموظفين', details, details[0].map((h, i) => i === 1 ? 30 : Math.max(14, h.length + 2)), title => shape(title));
     book.Workbook = { Views: [{ RTL: true }] }; X.writeFile(book, `تقرير ${study.studyName}`.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 100) + '.xlsx');
   }
 
@@ -111,9 +116,9 @@
     const isBonus = study.studyType === 'Bonus', w = words(study), data = isBonus ? INCCore.bonus.getFinalReportData(study) : INCCore.increment.getIncrementFinalReportData(study);
     const before = isBonus ? data.budget.totalBefore : data.totalBefore, after = isBonus ? data.budget.totalAfter : data.totalAfter, factor = isBonus ? data.budget.correctionFactor : study.budget.mode === 'NONE' ? null : data.correctionFactor, salaries = data.employees.reduce((s, e) => s + e.basicSalary, 0);
     const search = finder('بحث بالاسم أو الرقم الوظيفي', () => show()), show = () => grid.set(data.employees.filter(matches(search.value)));
-    const cell = v => el('td', { class: 'num' }, v), optional = v => v == null ? '—' : num(v);
-    const grid = paged(['الرقم الوظيفي', 'اسم الموظف', 'الدرجة / الفئة', 'الراتب الأساسي الشهري', 'نسبة الاستحقاق', ...(isBonus ? ['المعامل الفردي'] : []), 'الأهلية', ...(isBonus ? [] : ['الحد الأدنى الفعلي', 'الحد الأعلى الفعلي']), `${w.one} قبل التصحيح`, `${w.one} بعد التصحيح`],
-      e => el('tr', {}, el('td', {}, e.employeeId), el('td', {}, e.employeeName), el('td', {}, e.groupCode), cell(num(e.basicSalary)), cell(percent(e.entitlementRate)), isBonus && cell(num(e.individualFactor)), el('td', {}, e.eligible ? tag('مؤهل', 'paid') : tag('غير مؤهل', 'trial')), !isBonus && [cell(optional(e.effectiveMin)), cell(optional(e.effectiveMax))], cell(num(e[w.before])), el('td', { class: 'num final' }, num(e[w.after]))), 'لا توجد نتائج مطابقة.');
+    const why = checks.zeroReasons(study, study.budget), cell = v => el('td', { class: 'num' }, v), optional = v => v == null ? '—' : num(v);
+    const grid = paged(['الرقم الوظيفي', 'اسم الموظف', 'الدرجة / الفئة', 'الراتب الأساسي الشهري', 'نسبة الاستحقاق', ...(isBonus ? ['المعامل الفردي'] : []), 'الأهلية', ...(isBonus ? [] : ['الحد الأدنى الفعلي', 'الحد الأعلى الفعلي']), `${w.one} قبل التصحيح`, `${w.one} بعد التصحيح`, ...(isBonus ? [] : ['الراتب الأساسي الجديد'])],
+      e => el('tr', {}, el('td', {}, e.employeeId), el('td', {}, e.employeeName), el('td', {}, e.groupCode), cell(num(e.basicSalary)), cell(percent(e.entitlementRate)), isBonus && cell(num(e.individualFactor)), entitled(e, e[w.after], why), !isBonus && [cell(optional(e.effectiveMin)), cell(optional(e.effectiveMax))], cell(num(e[w.before])), el('td', { class: 'num final' }, num(e[w.after])), !isBonus && el('td', { class: 'num final' }, num(checks.newSalary(e)))), 'لا توجد نتائج مطابقة.');
     show();
     const all = () => { grid.set(data.employees); grid.everything(); }, back = () => show();   // printing shows every employee
     addEventListener('beforeprint', all); addEventListener('afterprint', back);

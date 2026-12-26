@@ -106,6 +106,22 @@ function crossedLimits(study, calculated) {
   return min && max ? calculated.filter(e => e[isBonus ? 'bonusBefore' : 'incrementBefore'] > 0 && of(min, e.basicSalary) > of(max, e.basicSalary)).length : 0;
 }
 
+// Why an entitled employee gets nothing: a function of the employee's id that gives the settings that are zero, or '' for an unknown id.
+// budget: the budget shown on the page, saved or not. The caller asks only about entitled employees with a zero amount.
+function zeroReasons(study, budget) {
+  const isBonus = study.studyType === 'Bonus', ref = reference(study), key = performanceKey(study), people = new Map(study.employees.map(e => [e.employeeId, e])), l = study.limits || {}, max = isBonus ? l.maximumBonus : null;
+  const noMaximum = isBonus ? !!max && max.enabled === true && Number(max.method === 'FIXED_AMOUNT' ? max.fixedAmount : max.salaryMultiple) === 0 : l.maxEnabled === true && Number(l.maxValue) === 0;
+  return id => {
+    const e = people.get(id); if (!e) return '';
+    const level = (ref.levels.find(x => x.code === e[key]) || {}).label, rate = Number(ref.rate(e.groupCode, e[key])) === 0;
+    const why = isBonus ? [rate && 'نسبة استحقاق مجموعته صفر', Number(ref.corporateFactor) === 0 && 'معامل الأداء المؤسسي صفر', Number(ref.factor(e[key])) === 0 && 'معامل أدائه الفردي صفر'] : [rate && `نسبة الزيادة لمستوى «${level}» صفر`];
+    return [...why, noMaximum && 'الحد الأعلى صفر', !!budget && budget.mode === 'ALLOCATED' && Number(budget.amount) === 0 && 'الموازنة صفر'].filter(Boolean).join('، ');
+  };
+}
+
+// The monthly basic salary after an increment
+const newSalary = e => e.basicSalary + e.incrementAfter;
+
 // True when settings or employees changed after the budget was saved, so the saved amounts no longer follow from them.
 function isStale(study) {
   if (!study.budget) return false;
@@ -117,5 +133,5 @@ function isStale(study) {
   } catch (e) { return true; }
 }
 
-return { crossedLimits, gradeOf, firstCode, nextCode, unmatched, limitValue, incrementLimits, entitlement, corporate, individual, reference, employees, performanceKey, isStale };
+return { zeroReasons, newSalary, crossedLimits, gradeOf, firstCode, nextCode, unmatched, limitValue, incrementLimits, entitlement, corporate, individual, reference, employees, performanceKey, isStale };
 });

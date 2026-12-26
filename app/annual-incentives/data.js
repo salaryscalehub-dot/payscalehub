@@ -7,7 +7,7 @@
 const must = ({ data, error }) => { if (error) throw error; return data; };
 const riyadh = at => new Date(new Date(at).getTime() + 3 * 3600e3).toISOString();   // Riyadh has no daylight saving
 
-const listStudies = async (sb, orgId) => must(await sb.from('inc_studies').select('id,study_name,study_type,period_mode,period_start,period_end,budget,is_demo,created_at')
+const listStudies = async (sb, orgId) => must(await sb.from('inc_studies').select('id,study_name,study_type,period_mode,period_start,period_end,budget,is_demo,created_at,version')
   .eq('org_id', orgId).order('created_at', { ascending: false }).order('study_type').order('id').limit(1000));
 
 // The API returns at most 1000 rows per request, so read until a page comes back empty.
@@ -72,6 +72,9 @@ async function saveEntitlement(sb, study, payload) {
   return patch(sb, study, { entitlement, issued_ids: issuedIds });
 }
 
+// For good, with its employees and results. study: a row of listStudies.
+const deleteStudy = async (sb, study) => must(await sb.rpc('inc_delete_study', { p_study: study.id, p_version: study.version }));
+
 async function saveEmployees(sb, study, incoming) {
   const rows = study.studyType === 'Bonus' ? bonus.prepareEmployees(study, incoming) : increment.prepareEmployees(study, incoming);
   return must(await sb.rpc('inc_save_employees', { p_study: study.studyId, p_version: study.version, p_rows: rows.map(e => ({ employee_id: e.employeeId, employee_name: e.employeeName,
@@ -87,5 +90,5 @@ async function saveBudget(sb, study, payload) {
     p_results: prepared.results.map(r => ({ employee_id: r.employeeId, amount_before: r.bonusBefore, amount_after: r.bonusAfter })) }));
 }
 
-return { listStudies, load, reload, createStudy, acknowledgePolicy, saveEntitlement, saveCorporate, saveIndividual, saveLimits, saveEmployees, needsNewPassword, saveBudget };
+return { listStudies, load, reload, createStudy, deleteStudy, acknowledgePolicy, saveEntitlement, saveCorporate, saveIndividual, saveLimits, saveEmployees, needsNewPassword, saveBudget };
 });
