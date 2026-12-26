@@ -44,13 +44,21 @@ PERPage.start(async ({ sb, org, say, canEdit, go }) => {
     box.addEventListener('close', () => box.remove()); document.body.append(box); box.showModal();
   }
 
+  // Owner only, and for good. The database checks both again.
+  async function remove(x) {
+    if (!await PERPage.confirm('حذف الدراسة نهائياً', ['ستُحذف الدراسة «' + x.study_name + '» مع موظفيها وأهدافها وتقييماتها ونتائجها واعتراضاتها. تتوقف كل روابطها، وتُلغى رسائلها التي لم تُرسل بعد.', 'لا يمكن استرجاعها بعد الحذف. إن أردت نسخة من النتائج فصدّرها إلى إكسل أولاً.'], 'حذف الدراسة نهائياً', 'إبقاء الدراسة')) return;
+    say('');
+    try { await busy('جارٍ حذف الدراسة', () => rpc('per_delete_study', { p_study: x.id, p_version: x.version })); go('home', 'حُذفت الدراسة «' + x.study_name + '».'); }
+    catch (e) { say(e.code === 'PT409' ? 'لم تُحذف الدراسة «' + x.study_name + '»، لأنها عُدّلت بعد أن فتحت القائمة. حدّث الصفحة وراجع الدراسة، ثم احذفها إن أردت.' : message(e)); }
+  }
+
   body.append(...all.map(x => el('tr', { 'data-id': x.id },
     el('td', {}, el('strong', {}, x.study_name)), el('td', {}, x.cycle_name || '—'), el('td', {}, el('bdi', { dir: 'ltr' }, month(x.start_date)), ' إلى ', el('bdi', { dir: 'ltr' }, month(x.end_date))),
-    el('td', {}, badge(x.status)), el('td', {}, el('div', { class: 'foot' }, el('button', { class: 'alt', onclick: () => show(x) }, 'عرض النتائج'), el('button', { class: 'alt', onclick: () => go('settings', '', x.id) }, 'فتح الدراسة'))))));
+    el('td', {}, badge(x.status)), el('td', {}, el('div', { class: 'foot' }, el('button', { class: 'alt', onclick: () => show(x) }, 'عرض النتائج'), el('button', { class: 'alt', onclick: () => go('settings', '', x.id) }, 'فتح الدراسة'), org.role === 'owner' && el('button', { class: 'alt danger', 'aria-label': 'حذف الدراسة «' + x.study_name + '»', onclick: () => remove(x) }, 'حذف'))))));
   PERPage.show(
     el('div', { class: 'head' }, el('div', {}, el('h1', {}, 'ملخص الدراسات'), el('p', { class: 'lead' }, 'متابعة دورات الأداء ونتائجها من مكان واحد.')), canEdit && el('button', { onclick: create }, 'إنشاء دراسة')),
     el('div', { class: 'kpis three' }, kpi('إجمالي الدراسات', all.length, 'كل الدراسات المسجلة'), kpi('الدراسات النشطة', count('نشطة'), 'دورات قيد التنفيذ'), kpi('الدراسات المسودة', count('مسودة'), 'بانتظار الإعداد')),
-    all.length ? el('div', { class: 'card scroll studies' }, el('table', {}, el('thead', {}, el('tr', {}, ['الدراسة', 'دورة الأداء', 'الفترة', 'الحالة', 'الإجراءات'].map(t => el('th', { scope: 'col' }, t)))), body)) : el('div', { class: 'card' }, el('p', {}, 'لا توجد دراسات حتى الآن.')),
+    all.length ? el('div', { class: 'card scroll studies' }, el('table', {}, el('thead', {}, el('tr', {}, ['الدراسة', 'دورة الأداء', 'الفترة', 'الحالة', 'الإجراءات'].map(t => el('th', { scope: 'col' }, t)))), body)) : el('div', { class: 'card' }, el('p', {}, 'لا توجد دراسات حتى الآن.' + (canEdit ? ' اضغط على «إنشاء دراسة» للبدء.' : ''))),
     results);
   if (all.length) await show(all[all.length - 1]);
 });

@@ -53,7 +53,7 @@ window.PERUpload = function ({ sb, study, rows: old, save, say }) {
     } catch (e) { tell(message(e)); out.prepend(titled(file.name)); } finally { reading = false; }
   }
   const titled = name => el('h3', {}, 'نتيجة فحص الملف: ', el('bdi', {}, name));
-  const table = (head, items, row) => { const t = PERPage.table(head, row, ''); t.draw(items); return t.node; };
+  const table = (head, items, row) => { const t = PERPage.table(head, row, '', 10); t.draw(items); return t.node; };
   const problems = list => table(['رقم الصف', 'الرقم الوظيفي', 'الاسم', 'الملاحظة'], list, x => [String(x.line), el('bdi', {}, x.number || '—'), x.name || '—', x.why.join('. ')]);
 
   function preview(name, r, now) {

@@ -37,7 +37,10 @@
   function goalsOf(e) {
     const edit = data.open && e.direct && !e.locked, goals = e.goals.map(g => ({ ...g })), list = el('div'), total = el('strong'), note = el('span', { class: 'tag' });
     if (edit && !goals.length) goals.push({ type: 'هدف', title: '', description: '', result: '', weight: '', notes: '' });
-    const paint = () => { const t = sum(goals), good = Math.abs(t - 100) <= 0.01; total.textContent = t + '%'; note.className = 'tag ' + (good ? 'paid' : 'expired'); note.textContent = good ? 'المجموع صحيح' : 'يجب أن يكون المجموع 100%'; };
+    const paint = () => { const t = sum(goals), good = Math.abs(t - 100) <= 0.01; total.textContent = t + '%'; note.className = 'tag ' + (good ? 'paid' : 'expired'); note.textContent = good ? 'المجموع صحيح' : 'يجب أن يكون المجموع 100%'; if (warned && !wrong()) { warned = false; say(''); } };
+    let warned = false;      // the message on screen is about the goals: it goes once nothing is wrong
+    const wrong = () => !goals.length ? 'أضف هدفاً أو مهمة واحدة على الأقل قبل الحفظ.' : goals.some(g => !g.title.trim()) ? 'اكتب اسم كل هدف أو احذف السطر الفارغ.'
+      : goals.some(g => !(Number(g.weight) > 0)) ? 'وزن كل هدف يجب أن يكون رقماً أكبر من صفر.' : Math.abs(sum(goals) - 100) > 0.01 ? 'يجب أن يكون مجموع أوزان أهداف الموظف 100% قبل الحفظ.' : '';
     const draw = () => {
       list.replaceChildren(...goals.map((g, i) => {
         const bind = (key, tagName, attrs) => { const n = input(tagName, { id: key + i, disabled: !edit, ...attrs }, g[key]); n.addEventListener('input', () => { g[key] = n.value; dirty = true; paint(); }); return n; };
@@ -48,10 +51,7 @@
       })); paint();
     };
     const send = () => {
-      if (!goals.length) return say('أضف هدفاً أو مهمة واحدة على الأقل قبل الحفظ.');
-      if (goals.some(g => !g.title.trim())) return say('اكتب اسم كل هدف أو احذف السطر الفارغ.');
-      if (goals.some(g => !(Number(g.weight) > 0))) return say('وزن كل هدف يجب أن يكون رقماً أكبر من صفر.');
-      if (Math.abs(sum(goals) - 100) > 0.01) return say('يجب أن يكون مجموع أوزان أهداف الموظف 100% قبل الحفظ.');
+      warned = !!wrong(); if (warned) return say(wrong());
       save('جارٍ حفظ الأهداف', 'per_portal_save_goals', { p_number: e.number, p_seen: e.seen, p_goals: goals.map(g => ({ ...g, weight: String(Number(g.weight)) })) }, goalsList, () => 'حُفظت أهداف ' + e.name + ' واعتُمدت.');
     };
     show(el('div', { class: 'head' }, el('div', {}, heading('أهداف ' + e.name, [e.jobTitle, e.department].filter(Boolean).join('، '))), back(goalsList)), data.open && e.direct && e.locked && el('p', { class: 'msg info' }, 'أُرسل تقييم هذا الموظف، فلا يمكن تعديل أهدافه.'), goals.length ? list : el('div', { class: 'card' }, 'لم تُحدد أهداف لهذا الموظف.'),
@@ -69,7 +69,9 @@
     say(''); const items = e.items.map(i => ({ ...i })), sent = e.status === 'مكتمل', by = kind => items.filter(i => i.type === kind);
     const core = PERCore.portal(data.weights, { goals: by('هدف'), competencies: items.filter(i => i.type !== 'هدف'), isSupervisory: by('قيادية').length > 0 }), final = el('strong'), left = el('span', { class: 'hint' }), parts = {};
     const filled = i => i.score !== null && i.score !== '', valid = i => filled(i) && Number(i.score) >= 1 && Number(i.score) <= 100;
-    const paint = () => { const r = core.evaluationCalculateV2(items.map(i => valid(i) ? i : { ...i, score: null })); final.textContent = core.evaluationFormatScoreV2(r.final); Object.entries(parts).forEach(([k, n]) => { n.textContent = core.evaluationFormatScoreV2(r.sections[k]); }); const n = items.filter(i => !filled(i)).length; left.textContent = n ? 'بنود دون درجة: ' + n : 'كل البنود لها درجة'; };
+    const paint = () => { const r = core.evaluationCalculateV2(items.map(i => valid(i) ? i : { ...i, score: null })); final.textContent = core.evaluationFormatScoreV2(r.final); Object.entries(parts).forEach(([k, n]) => { n.textContent = core.evaluationFormatScoreV2(r.sections[k]); }); const n = items.filter(i => !filled(i)).length; left.textContent = n ? 'بنود دون درجة: ' + n : 'كل البنود لها درجة'; if (warned && !wrong(warned.submit)) { warned = null; say(''); } };
+    let warned = null;       // as in the goals
+    const wrong = submit => items.some(i => filled(i) && !valid(i)) ? 'يجب أن تكون كل درجة بين 1 و100.' : submit && items.some(i => !filled(i)) ? 'أدخل درجة لكل بند قبل إرسال التقييم.' : '';
     const section = kind => {
       const list = by(kind); if (!list.length) return; const key = core.evaluationSectionKeyV2(kind); parts[key] = el('strong');
       return el('section', {}, el('div', { class: 'head' }, el('h2', {}, core.evaluationSectionNameV2(kind)), el('p', { class: 'lead' }, 'وزن القسم ' + core.evaluationTypeWeightV2(kind) + '%، درجته الآن ', parts[key])), list.map(i => {
@@ -79,8 +81,7 @@
       }));
     };
     const send = async submit => {
-      say(''); if (items.some(i => filled(i) && !valid(i))) return say('يجب أن تكون كل درجة بين 1 و100.');
-      if (submit && items.some(i => !filled(i))) return say('أدخل درجة لكل بند قبل إرسال التقييم.');
+      const bad = wrong(submit); warned = bad ? { submit } : null; say(bad); if (bad) return;
       if (submit && !await confirm(sent ? 'إعادة إرسال التقييم' : 'إرسال التقييم', 'عند اكتمال تقييم كل المديرين المطلوبين تصدر النتيجة النهائية ويستطيع ' + e.name + ' الاطلاع عليها.', 'إرسال')) return;
       save(submit ? 'جارٍ إرسال التقييم' : 'جارٍ حفظ المسودة', 'per_portal_save_evaluation', { p_number: e.number, p_seen: e.seen, p_items: items.map(i => ({ id: i.id, score: filled(i) ? String(Number(i.score)) : null, notes: i.notes })), p_submit: submit }, evaluationList,
         out => !submit ? 'حُفظت مسودة تقييم ' + e.name + '. لم تُرسل بعد.' : out.finished ? 'أُرسل تقييم ' + e.name + '، وصدرت نتيجته النهائية.' : 'أُرسل تقييم ' + e.name + '. تصدر النتيجة بعد اكتمال بقية التقييمات.');
@@ -115,7 +116,7 @@
       await load();
       brand.replaceChildren(el('strong', {}, data.company), el('span', {}, [data.study.name, data.study.cycle].filter(Boolean).join('، ')), el('span', {}, data.person.name));
       ({ goals: goalsList, evaluation: evaluationList, employee: employeePage })[data.purpose]();
-    } catch (e) { view.replaceChildren(el('div', { class: 'card' }, el('h1', {}, 'تعذر فتح الصفحة'), el('p', {}, message(e)), el('button', { onclick: () => location.reload() }, 'إعادة المحاولة'))); }
+    } catch (e) { view.replaceChildren(el('div', { class: 'card' }, el('h1', {}, 'تعذر فتح الصفحة'), el('p', {}, message(e)), token && e.code !== 'P0001' && el('button', { onclick: () => location.reload() }, 'إعادة المحاولة'))); }
   }
   start();
 })();

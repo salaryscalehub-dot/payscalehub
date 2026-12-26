@@ -44,6 +44,7 @@
 .kpis{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px}.kpis.four{grid-template-columns:repeat(4,minmax(0,1fr))}.eng main .kpi{margin:0}.kpi{padding:14px 18px}.kpi-label{color:var(--muted);font-size:13px}.kpi-value{font-size:22px;font-weight:700;line-height:1.5}
 .eng .kpi .skeleton,.eng td .skeleton{min-height:32px}
 .studies td{white-space:nowrap}.studies td:first-child{white-space:normal;min-width:240px}.studies .code{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12px}.studies .btn{height:34px;min-height:34px;padding:0 12px;font-size:12px}
+button.danger{color:var(--danger-text)}dialog bdi{white-space:nowrap}button.link.danger:hover{color:var(--danger-text)}.studies .link{min-height:34px;font-size:12px}
 .studies .empty{text-align:center;color:var(--muted);padding:24px;white-space:normal}
 .pair{display:grid;gap:8px;grid-template-columns:1fr 1fr}.field-error{color:var(--danger-text);font-size:12px;margin:4px 0 0}[aria-invalid]{border-color:var(--danger)}form>div>.msg{margin:12px 0 0}
 @media (max-width:900px){.side{position:static;width:auto;padding:12px 16px}.side-head{padding:0 0 8px}.side-foot{padding:0}.side .side-title{display:none}.side nav ol{display:flex;gap:4px;overflow-x:auto}.side nav li{flex:none}.side .side-study{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:8px;margin-top:8px}[data-page=studies] .side nav{display:none}.eng main{margin:0;padding:18px 16px 32px}}

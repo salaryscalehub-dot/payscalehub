@@ -1,6 +1,6 @@
 // Studies page: figures of the question bank, the list of studies, and the dialog that creates one (Dashboard.html and Setup.html in the Google tool).
 (function () {
-  const { el, busy, message } = PSH, { view, link, badge } = EngPage, MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+  const { el, busy, message } = PSH, { view, say, link, badge } = EngPage, MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
   const HEAD = ['اسم الدراسة', 'فترة الدراسة', 'الحالة', 'الإجراء'], cell = (i, ...x) => el('td', { 'data-label': HEAD[i] }, x);   // the label shows on phones
   const wait = () => el('div', { class: 'skeleton' });
   const fact = label => { const v = el('div', { class: 'kpi-value' }, wait()); return { node: el('div', { class: 'card kpi' }, el('div', { class: 'kpi-label' }, label), v), set: x => v.replaceChildren(String(x)) }; };
@@ -17,11 +17,28 @@
   const row = s => el('tr', {},
     cell(0, el('strong', {}, s.name), el('div', { class: 'code' }, el('bdi', {}, s.code), s.is_demo && el('span', { class: 'tag info' }, 'بيانات تجريبية'))),
     cell(1, EngCore.periodLabel(s.period)), cell(2, badge(s.status)),
-    cell(3, el('div', { class: 'foot' }, go('builder', s, 'فتح الدراسة'), s.status !== 'draft' && go('participation', s, 'متابعة المشاركة'))));
+    cell(3, el('div', { class: 'foot' }, go('builder', s, 'فتح الدراسة'), s.status !== 'draft' && go('participation', s, 'متابعة المشاركة'),
+      ctx.org.role === 'owner' && el('button', { type: 'button', class: 'link danger', 'aria-label': `حذف الدراسة «${s.name}»`, onclick: () => remove(s) }, 'حذف'))));
   async function draw() {
     const d = await EngData.studiesPage(ctx.sb, ctx.org.id);
     axes.set(d.axisCount); questions.set(d.questionCount); count.set(d.studies.length);
     rows.replaceChildren(...(d.studies.length ? d.studies.map(row) : [el('tr', {}, el('td', { colspan: HEAD.length, class: 'empty' }, ctx.org.role === 'viewer' ? 'لا توجد دراسات بعد. تظهر هنا عندما ينشئها من له صلاحية التعديل.' : 'لا توجد دراسات بعد. اضغط "إنشاء دراسة جديدة" للبدء.'))]));
+  }
+
+  const number = n => Number(n).toLocaleString('en-US');
+  async function remove(s) {
+    say(''); let has;
+    try { has = await busy('جارٍ تجهيز بيانات الدراسة', () => EngData.studyContent(s.id)); } catch (e) { await draw().catch(() => 0); return say(message(e)); }
+    const box = el('dialog', { 'aria-labelledby': 'delTitle', onclose: () => box.remove() }, el('h2', { id: 'delTitle' }, 'حذف الدراسة نهائياً'),
+      el('p', {}, 'ستُحذف الدراسة ', el('strong', {}, s.name), ' (', el('bdi', {}, s.code), ') مع أسئلتها ونتائجها.'),
+      el('ul', {}, el('li', {}, `عدد الإجابات التي ستُحذف: ${number(has.answers)}`), has.invites > 0 && el('li', {}, `عدد المدعوين الذين ستُحذف دعواتهم: ${number(has.invites)}`), s.status === 'published' && el('li', {}, 'يتوقف رابط الاستبيان وروابط الدعوات فوراً، ولا تصل أي إجابة جديدة.')),
+      el('p', { class: 'msg warn' }, 'لا يمكن استرجاع الدراسة بعد الحذف.' + (has.answers > 0 ? ' صدّر النتائج والإجابات أولاً إن كنت تحتاجها.' : '')),
+      el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => box.close() }, 'إبقاء الدراسة'), el('button', { type: 'button', class: 'alt danger', id: 'confirmDelete', onclick: async () => {
+        box.close(); let error;
+        try { await busy('جارٍ حذف الدراسة', () => EngData.deleteStudy(s.id)); } catch (e) { error = message(e); }
+        await draw().catch(() => 0); say(error || `حُذفت الدراسة «${s.name}».`, error ? 'err' : 'ok');
+      } }, 'حذف الدراسة نهائياً')));
+    document.body.append(box); box.showModal();
   }
 
   function open() {

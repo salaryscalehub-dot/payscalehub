@@ -34,6 +34,8 @@ window.EngData = (function () {
   }
   const explained = r => ({ ...r, initiatives: r.initiatives.map(x => ({ ...x, rationale: EngRationale.text(x) })) });
   const createStudy = (orgId, s) => rpc('eng_create_study', { p_org: orgId, p_period: s.period, p_contact_name: s.contactName, p_contact_email: s.contactEmail });
+  const studyContent = id => rpc('eng_study_content', { p_study: id });
+  const deleteStudy = id => rpc('eng_delete_study', { p_study: id });
   const saveQuestions = (id, active) => rpc('eng_save_questions', { p_study: id, p_active: active });
   const addQuestion = (id, axis, text, type) => rpc('eng_add_question', { p_study: id, p_axis: axis, p_text: text, p_type: type });
   const saveStart = (id, title, intro, fields) => rpc('eng_save_start', { p_study: id, p_title: title, p_intro: intro, p_fields: fields });
@@ -41,5 +43,5 @@ window.EngData = (function () {
   const replaceLink = id => rpc('eng_replace_link', { p_study: id });
   const saveRecommendation = (id, question, text) => rpc('eng_save_recommendation', { p_study: id, p_question: question, p_text: text });
   const surveyLink = token => new URL('survey.html#' + token, location.href.split(/[?#]/)[0]).href;
-  return { studiesPage, readStudy, questions, results, answers, analysis, createStudy, saveQuestions, addQuestion, saveStart, setStatus, replaceLink, saveRecommendation, surveyLink, inviteList, inviteTotals, addInvites, removeInvite, saveInviteNote, sendInvites, rateText };
+  return { studiesPage, studyContent, deleteStudy, readStudy, questions, results, answers, analysis, createStudy, saveQuestions, addQuestion, saveStart, setStatus, replaceLink, saveRecommendation, surveyLink, inviteList, inviteTotals, addInvites, removeInvite, saveInviteNote, sendInvites, rateText };
 })();

@@ -6,7 +6,8 @@ PERPage.start(async ({ sb, study, say, canEdit, go }) => {
   const kpis = Object.keys(NAMES).map(k => ({ k, node: PERPage.kpi(NAMES[k], 0, data.active[k] ? 'مفعّلة في الإعدادات' : 'غير مفعّلة في الإعدادات') }));
   const count = k => k === 'technical' ? families.reduce((n, f) => n + f.competencies.filter(c => c.name.trim()).length, 0) : lists[k].filter(c => c.selected && c.name.trim()).length;
   const totals = () => kpis.forEach(x => { x.node.querySelector('strong').textContent = count(x.k); });
-  const touch = () => { dirty = true; totals(); };
+  let short = '';          // the section named in the message on screen: the message goes once it has a competency
+  const touch = () => { dirty = true; totals(); if (short && count(short)) { short = ''; say(''); } };
   const cell = (item, key, label) => { const n = el(key === 'name' ? 'input' : 'textarea', { 'aria-label': label, maxlength: key === 'name' ? 200 : 2000, rows: key === 'name' ? false : 2, disabled: !canEdit, oninput: () => { item[key] = n.value; touch(); } }); n.value = item[key]; return n; };
   // One editable list. selectable: each item is switched on or off for this study.
   function editor(items, selectable) {
@@ -24,7 +25,7 @@ PERPage.start(async ({ sb, study, say, canEdit, go }) => {
   async function save(next) {
     say('');
     const missing = Object.keys(NAMES).find(k => data.active[k] && !count(k));
-    if (missing) return say('يجب اختيار جدارة واحدة على الأقل في قسم ' + NAMES[missing] + '.');
+    short = missing || ''; if (missing) return say('يجب اختيار جدارة واحدة على الأقل في قسم ' + NAMES[missing] + '.');
     if (!dirty) return next && go('goals');
     try {
       await busy('جارٍ حفظ الجدارات', () => rpc('per_save_competencies', { p_study: study.id, p_version: study.version, p_data: { behavioral: lists.behavioral, leadership: lists.leadership, technical: families.flatMap(f => f.competencies.map(c => ({ ...c, family: f.family }))) } }));

@@ -56,8 +56,8 @@ window.PERPage = (function () {
   const options = (all, list, value) => [el('option', { value: '' }, all), ...list.map(x => { const [v, t] = [].concat(x); return el('option', { value: v, selected: v === value }, t || v); })];
 
   // A table that draws 50 rows at a time. head: titles; draw(rows) shows a new list; row(item) returns the cells of one item.
-  function table(head, row, empty) {
-    const SIZE = 50, body = el('tbody'), count = el('span', { class: 'hint' }), prev = el('button', { class: 'alt', type: 'button', onclick: () => show(at - SIZE) }, 'السابق'), next = el('button', { class: 'alt', type: 'button', onclick: () => show(at + SIZE) }, 'التالي'), foot = el('div', { class: 'pager' }, prev, count, next);
+  function table(head, row, empty, SIZE = 50) {
+    const body = el('tbody'), count = el('span', { class: 'hint' }), prev = el('button', { class: 'alt', type: 'button', onclick: () => show(at - SIZE) }, 'السابق'), next = el('button', { class: 'alt', type: 'button', onclick: () => show(at + SIZE) }, 'التالي'), foot = el('div', { class: 'pager' }, prev, count, next);
     const scroll = el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, head.map(h => el('th', { scope: 'col' }, h)))), body));
     let items = [], at = 0;
     function show(from) {

@@ -24,15 +24,17 @@ PERPage.start(async ({ study, say, canEdit, go }) => {
   const direct = number('w_direct', study.weight_direct, 'وزن المدير المباشر'), second = number('w_second', study.weight_second, 'وزن المدير الثاني');
   direct.addEventListener('input', check); second.addEventListener('input', check);
   const axesTotal = total(), managersTotal = total(), method = () => methods.find(m => m.input.checked).input.value;
+  let warned = false;     // the message about weights is on screen: it goes once they are right
   function check() {
     axes.forEach(a => { a.weight.disabled = !canEdit || !a.on.checked; a.row.classList.toggle('is-off', !a.on.checked); });
     direct.disabled = second.disabled = !canEdit || method() === ONE;
     const a = paint(axesTotal, axes.reduce((s, x) => s + (x.on.checked ? +x.weight.value : 0), 0)), b = paint(managersTotal, +direct.value + +second.value);
-    return a && b;
+    const good = a && b && form.checkValidity(); if (warned && good) { warned = false; say(''); }
+    return good;
   }
   const form = el('form', { novalidate: true, onsubmit: async ev => {
     ev.preventDefault(); say('');
-    if (!check() || !form.checkValidity()) return say('راجع الأوزان: كل وزن بين 0 و100، ومجموع كل قسم 100%.');
+    warned = !check(); if (warned) return say('راجع الأوزان: كل وزن بين 0 و100، ومجموع كل قسم 100%.');
     const settings = { method: method(), direct: +direct.value, second: +second.value };
     axes.forEach(a => { settings[a.key] = a.on.checked ? +a.weight.value : null; });
     try { await busy('جارٍ حفظ الإعدادات', () => rpc('per_save_settings', { p_study: study.id, p_version: study.version, p_settings: settings })); go('employees', 'تم حفظ الإعدادات.'); }

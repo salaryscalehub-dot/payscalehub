@@ -23,7 +23,7 @@ a.side-item:hover{background:rgba(255,255,255,.07)}.side-item.is-active{backgrou
 @media (max-width:600px){.portal .head{margin-bottom:12px}.sum{position:static}.portal thead{display:none}.portal table,.portal tbody,.portal tr,.portal td{display:block}.portal tr{padding:10px 0;border-bottom:1px solid var(--border)}.portal td{border:0;padding:4px 14px}.portal td[data-label]:not(:first-child):not([data-label="الإجراءات"])::before{content:attr(data-label) ": ";color:var(--muted)}.portal td .long{display:inline;min-width:0}.portal td button{width:100%;height:40px;min-height:40px}}
 /* employee file */
 .drop{display:grid;justify-items:center;gap:6px;margin:12px 0;padding:24px 16px;border:2px dashed var(--border);border-radius:var(--radius-s);background:var(--bg);text-align:center;font-weight:400;color:var(--muted);cursor:pointer}.drop strong{color:var(--text)}.drop:hover,.drop.over{border-color:var(--primary)}.drop:focus-within{outline:2px solid var(--primary);outline-offset:2px}.drop input{position:absolute;width:1px;height:1px;min-height:0;opacity:0;pointer-events:none}
-.wide .list .scroll{max-height:260px}.wide .kpis strong{font-size:20px}.wide details{margin:12px 0}.wide summary{cursor:pointer;font-weight:600;margin-bottom:8px}.wide h3{margin-top:14px}.msg ul{margin:6px 0;padding-inline-start:20px}
+.lines{margin-bottom:8px}.wide .scroll{max-height:none}.wide .kpis strong{font-size:20px}.wide details{margin:12px 0}.wide summary{cursor:pointer;font-weight:600;margin-bottom:8px}.wide h3{margin-top:14px}.msg ul{margin:6px 0;padding-inline-start:20px}
 /* pages of one study */
 .pick{margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pick label{margin:0}.pick select{width:auto;max-width:300px}
 .row.end{justify-content:flex-end;align-items:center}.tag[hidden],.pager[hidden]{display:none}.gap{margin-top:12px}.per-app form>.card+.card,.per-app .guide+.kpis{margin-top:12px}
@@ -41,7 +41,7 @@ button.pickable{height:auto;min-height:0;text-align:start;background:var(--card)
 .family+.family{margin-top:18px}.family h3{margin:8px 0}.guide summary{cursor:pointer;font-weight:600}.guide h3{margin:16px 0 4px}.guide ul{margin:0;padding-inline-start:20px}
 .per-app dialog.wide{max-width:900px}.fields,.pair{display:grid;gap:0 12px;grid-template-columns:repeat(2,minmax(0,1fr))}.quote{padding:10px 12px;background:var(--bg);border-radius:var(--radius-s);white-space:pre-wrap;overflow-wrap:anywhere}
 .head .foot{display:flex;gap:8px;flex-wrap:wrap}.kpis+.charts{margin-top:0}.charts.three{grid-template-columns:repeat(3,minmax(0,1fr))}.per-app .charts+section,.per-app .inline+section,.per-app .list+section{margin-top:24px}.kpis+.inline{margin-top:0}
-.say{scroll-margin:16px}.say:not(main>*)>.msg{margin-top:12px}
+button.alt.danger{color:var(--danger-text)}.say{scroll-margin:16px}.say:not(main>*)>.msg{margin-top:12px}
 .paper{display:none}
 @media print{.side,.noprint,.filters,.list,.pick select,.pick label,main>[role=alert],.say{display:none!important}.per-app main{margin:0;padding:0}.paper{display:block}.per-app .card{box-shadow:none;break-inside:avoid}.paper th{position:static}.paper tr{break-inside:avoid}.paper table{width:100%;font-size:9px}.paper th,.paper td{font-size:9px;padding:4px 5px;white-space:normal}.track i{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.charts,.charts.three{grid-template-columns:minmax(0,1fr)}}
