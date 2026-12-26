@@ -12,16 +12,24 @@ window.EngData = (function () {
   const readStudy = async (sb, orgId, id) => /^[0-9a-f-]{36}$/.test(id || '') ? must(await sb.from('eng_studies').select('*').eq('org_id', orgId).eq('id', id).maybeSingle()) : null;
   const questions = async (sb, studyId) => must(await sb.from('eng_questions').select('*').eq('study_id', studyId).order('axis_number').order('question_number')).map(toQuestion);
   const results = studyId => rpc('eng_results', { p_study: studyId });
+  const inviteList = id => rpc('eng_invite_list', { p_study: id });
+  const inviteTotals = id => rpc('eng_invite_totals', { p_study: id });
+  const addInvites = (id, emails) => rpc('eng_add_invites', { p_study: id, p_emails: emails });
+  const removeInvite = (id, person) => rpc('eng_remove_invite', { p_study: id, p_id: person });
+  const saveInviteNote = (id, note) => rpc('eng_save_invite_note', { p_study: id, p_note: note });
+  const sendInvites = (id, people, note) => rpc('eng_send_invites', { p_study: id, p_ids: people, p_note: note });
+  // Share of the invited people who answered through their own link. Under 5 answers the server gives no number.
+  const rateText = t => !t.invited ? 'لا تُحسب للرابط العام' : t.answered === null ? 'تظهر بعد 5 إجابات من المدعوين' : EngCore.participationRate(t.answered, t.invited) + '% من المدعوين';
   async function answers(studyId) {   // one object per person, read 1000 at a time
     const all = [];
     for (;;) { const part = await rpc('eng_export_answers', { p_study: studyId, p_from: all.length }); all.push(...part); if (part.length < 1000) return all; }
   }
   // Figures of the results, gaps, initiatives and report pages. ready: false until enough people have answered.
   async function analysis(sb, study) {
-    const [list, res, bank, catalog] = await Promise.all([questions(sb, study.id), results(study.id), sb.from('eng_bank_questions').select('question_id,gap_statement,recommendation,initiative_id').eq('is_active', true).then(must), sb.from('eng_bank_initiatives').select('*').then(must)]);
+    const [list, res, bank, catalog, invites] = await Promise.all([questions(sb, study.id), results(study.id), sb.from('eng_bank_questions').select('question_id,gap_statement,recommendation,initiative_id').eq('is_active', true).then(must), sb.from('eng_bank_initiatives').select('*').then(must), inviteTotals(study.id)]);
     const active = list.filter(q => q.active), counts = res.counts || {}, axes = EngCore.questionResults(list, counts), hidden = new Set(res.hidden);
     const gaps = EngCore.gaps(axes, Object.fromEntries(bank.map(b => [b.question_id, { gapStatement: b.gap_statement, recommendation: b.recommendation, initiativeId: b.initiative_id }])), Object.fromEntries(list.filter(q => q.recommendation).map(q => [q.questionId, q.recommendation])));
-    return { ready: !!res.counts, completed: res.completed, minimum: res.minimum, hidden, axes, questionCount: active.length, satisfaction: EngCore.satisfaction(list, counts), gaps,
+    return { rate: rateText(invites), invited: invites.invited, ready: !!res.counts, completed: res.completed, minimum: res.minimum, hidden, axes, questionCount: active.length, satisfaction: EngCore.satisfaction(list, counts), gaps,
       initiatives: EngCore.initiatives(gaps, catalog.map(i => ({ initiativeId: i.initiative_id, initiativeName: i.name, rationale: i.rationale }))) };
   }
   const createStudy = (orgId, s) => rpc('eng_create_study', { p_org: orgId, p_period: s.period, p_contact_name: s.contactName, p_contact_email: s.contactEmail });
@@ -32,5 +40,5 @@ window.EngData = (function () {
   const replaceLink = id => rpc('eng_replace_link', { p_study: id });
   const saveRecommendation = (id, question, text) => rpc('eng_save_recommendation', { p_study: id, p_question: question, p_text: text });
   const surveyLink = token => new URL('survey.html#' + token, location.href.split(/[?#]/)[0]).href;
-  return { studiesPage, readStudy, questions, results, answers, analysis, createStudy, saveQuestions, addQuestion, saveStart, setStatus, replaceLink, saveRecommendation, surveyLink };
+  return { studiesPage, readStudy, questions, results, answers, analysis, createStudy, saveQuestions, addQuestion, saveStart, setStatus, replaceLink, saveRecommendation, surveyLink, inviteList, inviteTotals, addInvites, removeInvite, saveInviteNote, sendInvites, rateText };
 })();

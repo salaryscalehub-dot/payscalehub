@@ -15,9 +15,10 @@ EngPage.start(async ({ sb, org, view, say, study, canEdit, go }) => {
     }));
   }
   async function draw() {
-    const [list, res] = await Promise.all([EngData.questions(sb, study.id), EngData.results(study.id)]), active = list.filter(q => q.active), days = study.published_at ? Math.max(0, Math.round((riyadh(Date.now()) - riyadh(study.published_at)) / DAY)) : 0;
+    const [list, res, invites] = await Promise.all([EngData.questions(sb, study.id), EngData.results(study.id), EngData.inviteTotals(study.id)]), active = list.filter(q => q.active), days = study.published_at ? Math.max(0, Math.round((riyadh(Date.now()) - riyadh(study.published_at)) / DAY)) : 0;
     cells.replaceChildren(fact('المشاركات المكتملة', res.completed, 'الردود التي أُرسلت كاملة'), fact('تاريخ النشر', date(study.published_at) || '-', 'أول نشر للاستبيان'), fact('الأيام منذ النشر', days, 'المدة منذ إتاحة الاستبيان'),
-      fact('عدد المحاور', new Set(active.map(q => q.axisNumber)).size, 'المحاور المفعلة'), fact('عدد الأسئلة', active.length, 'الأسئلة المتاحة للموظفين'), fact('طريقة التوزيع', 'رابط عام', 'لا تُحسب معه نسبة المشاركة'));
+      fact('عدد المحاور', new Set(active.map(q => q.axisNumber)).size, 'المحاور المفعلة'), fact('عدد الأسئلة', active.length, 'الأسئلة المتاحة للموظفين'), ...(invites.invited ? [fact('المدعوون بالبريد', invites.invited, 'من أُنشئت لهم دعوة، وصلتهم أو لم تصل'), fact('أجابوا من المدعوين', invites.answered ?? 'أقل من 5', 'من روابطهم الخاصة'), fact('نسبة مشاركة المدعوين', invites.answered === null ? '-' : EngCore.participationRate(invites.answered, invites.invited) + '%', 'لا تشمل من أجاب من الرابط العام')]
+        : [fact('طريقة التوزيع', 'رابط عام', 'لا تُحسب معه نسبة المشاركة')]));
     chart.replaceChildren(bars(res.daily)); buttons();
   }
   const refresh = async () => { say(''); try { await busy('جارٍ تحديث البيانات', async () => { study = await EngData.readStudy(sb, org.id, study.id); await draw(); }); EngPage.drawStudy(org.id, study); } catch (e) { say(message(e)); } };
@@ -30,7 +31,7 @@ EngPage.start(async ({ sb, org, view, say, study, canEdit, go }) => {
   const copy = async () => { try { await navigator.clipboard.writeText(EngData.surveyLink(study.link_token)); say('نُسخ رابط الاستبيان.', 'ok'); } catch { say('تعذر النسخ تلقائياً. انسخ الرابط من صفحة التوزيع.', 'warn'); } };
   function buttons() {
     const closed = study.status === 'closed';
-    actions.replaceChildren(el('button', { class: 'alt', onclick: refresh }, 'تحديث البيانات'), ...(closed ? [] : [el('button', { class: 'alt', onclick: copy }, 'نسخ رابط الاستبيان')]), ...(canEdit ? [el('button', { class: 'alt', id: 'status', onclick: () => change(closed ? 'published' : 'closed') }, closed ? 'إعادة فتح الدراسة' : 'إغلاق الدراسة')] : []));
+    actions.replaceChildren(el('button', { class: 'alt', onclick: refresh }, 'تحديث البيانات'), ...(closed ? [] : [el('button', { class: 'alt', onclick: copy }, 'نسخ رابط الاستبيان')]), ...(canEdit && !closed ? [el('a', { class: 'btn alt', href: go('distribution') + '#invites' }, 'الدعوات بالبريد')] : []), ...(canEdit ? [el('button', { class: 'alt', id: 'status', onclick: () => change(closed ? 'published' : 'closed') }, closed ? 'إعادة فتح الدراسة' : 'إغلاق الدراسة')] : []));
   }
   await draw();
   view.replaceChildren(el('div', { class: 'page-head' }, el('div', {}, el('h1', {}, 'متابعة المشاركة'), el('p', { class: 'lead' }, 'تابع حجم المشاركة وتطور الاستجابات، وأدر إجراءات الدراسة.')), actions), cells,

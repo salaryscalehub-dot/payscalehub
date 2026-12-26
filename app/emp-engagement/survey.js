@@ -29,7 +29,7 @@
     const next = () => { const i = study.fields.findIndex(f => f.required && nothing(fields[f.id])); if (i >= 0) { say('يرجى تعبئة الحقل: ' + study.fields[i].label); const n = document.getElementById('f' + i); return (n.querySelector('input') || n).focus({ preventScroll: true }); } axis(0); };
     let again = false; try { again = !preview && !!localStorage.getItem(DONE + token.slice(0, 16)); } catch { /* storage is off: no reminder */ }
     show(el('section', { class: 'card' }, el('p', { class: 'hint' }, study.company), el('h1', {}, study.title), el('p', { class: 'intro' }, study.intro), again && el('p', { class: 'msg warn' }, 'سبق إرسال إجابة من هذا الجهاز. لا ترسل مرة أخرى إلا إذا كان الجهاز مشتركاً.'),
-      el('p', { class: 'msg info' }, 'تستطيع الجهة المشرفة على الاستبيان الاطلاع على إجاباتك كاملة، ومعها البيانات التي تدخلها في هذه الصفحة وتاريخ الإرسال.')),
+      el('p', { class: 'msg info' }, 'تستطيع الجهة المشرفة على الاستبيان الاطلاع على إجاباتك كاملة، ومعها البيانات التي تدخلها في هذه الصفحة وتاريخ الإرسال.', study.invited && ' رابط الدعوة خاص بك ويُستعمل مرة واحدة، ولا يُحفظ بريدك مع إجابتك.')),
       study.fields.length > 0 && el('section', { class: 'card' }, el('h2', {}, 'قبل البدء'), el('div', { class: 'grid2' }, study.fields.map(fieldInput))), el('div', { class: 'moves' }, el('button', { onclick: next }, 'بدء الاستبيان')));
   }
 

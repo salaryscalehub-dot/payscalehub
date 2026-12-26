@@ -3,7 +3,7 @@ window.EngParts = (function () {
   const { el, date } = PSH, LABELS = ['موافق بشدة', 'موافق', 'محايد', 'غير موافق', 'غير موافق بشدة'];
   const pct = x => (Math.round((Number(x) || 0) * 10) / 10) + '%', number = x => Number(x || 0).toLocaleString('en-US');
   const facts = (items, cls) => el('dl', { class: 'facts ' + (cls || '') }, items.map(([label, value, note]) => el('div', {}, el('dt', {}, label), el('dd', {}, String(value)), note && el('small', {}, note))));
-  const studyFacts = (org, study, a) => facts([['اسم الدراسة', study.name], ['اسم الجهة', org.name], ['فترة الدراسة', EngCore.periodLabel(study.period)], ['المشاركات المكتملة', number(a.completed)], ['نسبة المشاركة', 'لا تُحسب للرابط العام']]);
+  const studyFacts = (org, study, a) => facts([['اسم الدراسة', study.name], ['اسم الجهة', org.name], ['فترة الدراسة', EngCore.periodLabel(study.period)], ['المشاركات المكتملة', number(a.completed)], ['نسبة المشاركة', a.rate]]);
   // An axis without five-level answers has no satisfaction figure (the original report prints 0%, Q9)
   const axisSatisfaction = axis => axis.questions.some(q => q.questionType === 'LIKERT' && q.responseCount) ? pct(EngCore.axisSatisfaction(axis)) : 'لا ينطبق';
   const bullets = text => { const list = String(text).split(/(?:\r?\n)+|•/).map(x => x.trim()).filter(Boolean); return el('ul', { class: 'points' }, list.map(x => el('li', {}, x))); };
