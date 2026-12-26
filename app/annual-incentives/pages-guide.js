@@ -22,7 +22,7 @@
       save: ({ sb }) => { if (!box.checked) throw new Error('ضع علامة على الاطلاع على السياسات للمتابعة.'); return INCData.acknowledgePolicy(sb, study); } };
   };
 
-  const equation = (...parts) => el('div', { class: 'equation' }, parts.map(p => p.length < 3 ? el('b', {}, p) : el('span', {}, p)));
+  const equation = (...parts) => { const result = parts[1] === '=' ? 0 : parts.length - 1; return el('div', { class: 'equation' }, parts.map((p, i) => p.length < 3 ? el('b', {}, p) : el('span', { class: i === result && 'result' }, p))); };
   INCPages.formula = () => ({ lead: 'كيف يُحسب البونص السنوي، والعوامل التي تدخل في المعادلة.', body: [
     el('section', { class: 'card' }, el('h2', {}, 'المعادلة الأساسية'), equation('الراتب الأساسي السنوي (آخر شهر × 12)', '×', 'نسبة الاستحقاق', '×', 'معامل الأداء المؤسسي', '×', 'معامل الأداء الفردي', '=', 'البونص الأولي')),
     el('section', { class: 'card' }, el('h2', {}, 'من البونص الأولي إلى النهائي'), el('ol', {}, ['تطبيق محدد مدة الخدمة والأهلية، إذا كان مفعلاً.', 'تطبيق الحد الأدنى والأعلى للبونص وفق الإعدادات المعتمدة.', 'تطبيق العامل المصحح للموازنة، فينتج البونص النهائي لكل موظف.'].map(t => el('li', {}, t))),

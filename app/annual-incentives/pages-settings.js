@@ -33,19 +33,19 @@
     const box = el('div'), summary = el('p', { class: 'hint', role: 'status' }), moved = el('p', { class: 'msg warn', role: 'status', hidden: true });
     function describe() {
       const rows = sets[mode], values = rows.flatMap(r => isBonus ? [r.rate] : LEVELS.map(p => r[p.key])).filter(v => String(v).trim() !== '' && Number.isFinite(Number(v))).map(Number);
-      summary.textContent = `عدد ${mode === 'grade' ? 'المجموعات' : 'الفئات'}: ${rows.length}` + (values.length ? `، والنسب من ${num(Math.min(...values))}% إلى ${num(Math.max(...values))}%.` : '.');
+      summary.textContent = `عدد ${mode === 'grade' ? 'المجموعات' : 'الفئات'}: ${rows.length}` + (values.length ? `، والنسب من ${percent(Math.min(...values))} إلى ${percent(Math.max(...values))}.` : '.');
       const codes = new Set(rows.map(r => r[key])), lost = study.employees.filter(e => !codes.has(e.groupCode)).length; moved.hidden = !lost; moved.textContent = `عدد الموظفين الذين حُذفت مجموعتهم أو تغيّرت: ${num(lost)}. بعد الحفظ ستختار لهم مجموعة في صفحة بيانات الموظفين.`;
     }
     function draw() {
       const grade = mode === 'grade', rate = isBonus ? [{ key: 'rate', title: 'نسبة الاستحقاق %', num: true }] : LEVELS.map(p => ({ key: p.key, title: p.label + ' %', num: true }));
       const columns = isBonus ? [{ key: 'name', title: grade ? 'اسم المجموعة' : 'الفئة الوظيفية', wide: true }, ...(grade ? [{ key: 'from', title: 'من درجة', num: true }, { key: 'to', title: 'إلى درجة', num: true }] : [])] : grade ? [{ key: 'gradeFrom', title: 'من درجة', num: true }, { key: 'gradeTo', title: 'إلى درجة', num: true }] : [{ key: 'categoryName', title: 'اسم الفئة', wide: true }];
       box.replaceChildren(editor(sets[mode], [...columns, ...rate], { code: r => r[key], add: grade ? 'إضافة مجموعة' : 'إضافة فئة', changed: describe,
-        blank: () => isBonus ? { code: next(mode), name: grade ? 'المجموعة ' + (sets[mode].length + 1) : 'فئة جديدة', from: '', to: '', rate: '' } : { categoryId: next(mode), gradeFrom: '', gradeTo: '', categoryName: '', ...Object.fromEntries(LEVELS.map(p => [p.key, '0'])) } }));
+        blank: () => isBonus ? { code: next(mode), name: grade ? 'المجموعة ' + Number(next(mode).slice(1)) : 'فئة جديدة', from: '', to: '', rate: '' } : { categoryId: next(mode), gradeFrom: '', gradeTo: '', categoryName: '', ...Object.fromEntries(LEVELS.map(p => [p.key, '0'])) } }));
       describe();
     }
     draw();
     return { form: true, lead: isBonus ? 'النسبة المستهدفة للبونص من الراتب الأساسي السنوي، لكل مجموعة درجات أو فئة وظيفية.' : 'نسبة الزيادة بحسب مستوى تقييم الأداء الفردي والدرجة أو الفئة الوظيفية.', body: [
-      isBonus ? help('ما المقصود بنسبة الاستحقاق؟', 'هي النسبة المستهدفة للبونص التي تطبق على الراتب الأساسي السنوي للموظف، وقد تختلف بحسب مستوى الوظيفة أو درجتها. ويراعى أن ترتفع النسبة عادةً كلما ارتفع المستوى الوظيفي، بما يعكس زيادة نطاق المسؤولية.', 'مثال: راتب أساسي 10,000 ريال × 12 × نسبة استحقاق 10% = 12,000 ريال، قبل بقية العوامل.')
+      isBonus ? help('ما المقصود بنسبة الاستحقاق؟', 'هي النسبة المستهدفة للبونص التي تطبق على الراتب الأساسي السنوي للموظف، وقد تختلف بحسب مستوى الوظيفة أو درجتها. ويراعى أن ترتفع النسبة عادةً كلما ارتفع المستوى الوظيفي، بما يعكس زيادة نطاق المسؤولية.', 'مثال: راتب أساسي 10,000 ريال × 12 × نسبة استحقاق \u206610%\u2069 = 12,000 ريال، قبل بقية العوامل.')
         : help('إرشادات تحديد النسب', 'ينبغي أن تتدرج نسب الزيادة تصاعدياً مع ارتفاع مستوى تقييم الأداء الفردي. الصفر مسموح، والقيم السالبة ممنوعة. النسب الظاهرة أول مرة استرشادية ويمكن تعديلها بما يناسب سياسة المنشأة.'),
       el('section', { class: 'card' }, el('h2', {}, 'طريقة تحديد الشرائح'), el('div', { class: 'choices', onchange: ev => { mode = ev.target.value; draw(); } },
         choice('mode', 'grade', 'حسب الدرجات الوظيفية', mode === 'grade', 'عندما يكون لكل موظف درجة وظيفية معتمدة.'), choice('mode', 'category', 'حسب الفئات الوظيفية', mode === 'category', 'عندما يكون التصنيف مثل مدراء ورؤساء أقسام وموظفين.'))),
@@ -119,6 +119,7 @@
       saved: 'حُفظت محددات الاستحقاق والحدود.',
       save: ({ sb }) => {
         const max = limits.max(), min = limits.min(), value = digits(months.value).trim(), idle = x => Number.isFinite(Number(x)) && Number(x) >= 0 ? Number(x) : 0;   // values of switched-off fields must not block saving
+        for (const [x, title] of [[max, 'الحد الأعلى'], [min, 'الحد الأدنى']]) if (x.enabled) checks.limitValue(x.isFixed ? x.fixed : x.multiple, x.isFixed ? 'المبلغ بالريال' : 'عدد مرات الراتب الأساسي', title);
         if (!isBonus) { const kind = x => x.isFixed ? 'fixed' : 'multiplier', amount = x => x.isFixed ? x.fixed : x.multiple; const p = { serviceEnabled: service.checked, serviceValue: value, serviceUnit: unit.value.toLowerCase(), minEnabled: min.enabled, minType: kind(min), minValue: amount(min), maxEnabled: max.enabled, maxType: kind(max), maxValue: amount(max) }; checks.incrementLimits(p); return INCData.saveLimits(sb, study, p); }
         const limit = x => ({ enabled: x.enabled, method: x.isFixed ? 'FIXED_AMOUNT' : 'SALARY_MULTIPLE', salaryMultiple: x.enabled && !x.isFixed ? x.multiple.trim() : idle(x.multiple), fixedAmount: x.enabled && x.isFixed ? x.fixed.trim() : idle(x.fixed) });
         return INCData.saveLimits(sb, study, { service: { enabled: service.checked, minimumValue: service.checked ? value : Math.round(idle(value)), minimumUnit: unit.value }, maximumBonus: limit(max), minimumBonus: limit(min) });
@@ -134,7 +135,7 @@
     return { lead: 'راجع الإعدادات المحفوظة قبل الانتقال إلى بيانات الموظفين.', body: [el('div', { class: 'cols' },
       card('نسبة الاستحقاق', 'entitlement', undefined, table(['الرمز', r.targetBonus.classificationMode === 'GRADES' ? 'الدرجات' : 'الفئة', 'النسبة'], rows(r.targetBonus.rows.map(x => [x.id, x.groupLabel.replace(/^(.+) – (.+)$/, 'من $1 إلى $2'), percent(x.entitlementRate)])))),
       card('معامل الأداء الفردي', 'individual', undefined, table(['الرمز', 'الأهداف ومؤشرات الأداء', 'التقييم', 'المعامل'], rows(r.individualPerformance.rows.map(x => [x.id, x.goalsKPIs || '—', x.performanceRating || '—', num(x.factor)])))),
-      card('معامل الأداء المؤسسي', 'corporate', corporate.enabled, el('p', {}, corporate.enabled ? `المستوى المعتمد: ${corporate.rows[0].label}، والمعامل ${num(corporate.rows[0].factor)}.` : 'يُحسب البونص بمعامل محايد قدره 1.')),
+      card('معامل الأداء المؤسسي', 'corporate', corporate.enabled, el('p', {}, corporate.enabled ? `المستوى المعتمد: ${(CORPORATE.find(l => l[0] === corporate.rows[0].id) || [0, corporate.rows[0].label])[1]}، والمعامل ${num(corporate.rows[0].factor)}.` : 'يُحسب البونص بمعامل محايد قدره 1.')),
       card('المحددات والحدود', 'limits', undefined, table(['المحدد', 'القيمة'], rows([['الحد الأدنى لمدة الخدمة', service.enabled ? num(service.minimumValue) + (service.minimumUnit === 'DAYS' ? ' يوماً' : ' أشهر') : 'غير مطبق'], ['الحد الأعلى للبونص', limit(maximumBonus)], ['الحد الأدنى للبونص', limit(minimumBonus)]])))),
       el('p', { class: 'msg info' }, 'لا يُستخدم الحد الأدنى لمنح بونص لموظف غير مؤهل، أو كانت نتيجة أحد معاملات الاحتساب له صفراً. وقد يؤثر العامل المصحح للموازنة على القيمة النهائية.')] };
   };

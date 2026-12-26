@@ -1,12 +1,12 @@
 // Employees, budget and final report pages.
 (function () {
-  const { el, date, busy, message } = PSH, { num, percent, digits, tag, table, metric, choice, paged, ask, period, TYPES } = INCUI, checks = INCCore.checks;
+  const { el, date, busy, message } = PSH, { num, percent, people, digits, tag, table, metric, choice, paged, ask, period, TYPES } = INCUI, checks = INCCore.checks;
   const finder = (placeholder, onsearch) => el('input', { type: 'search', placeholder, 'aria-label': placeholder, 'data-view': true, autocomplete: 'off', oninput: onsearch });
   const matches = q => { const s = digits(q).trim().toLowerCase(); return e => !s || String(e.employeeId).toLowerCase().includes(s) || String(e.employeeName).toLowerCase().includes(s); };
   const words = study => study.studyType === 'Bonus' ? { many: 'الحوافز', one: 'البونص', before: 'bonusBefore', after: 'bonusAfter', unit: ' ريال' } : { many: 'الزيادات', one: 'الزيادة', before: 'incrementBefore', after: 'incrementAfter', unit: ' ريال شهرياً' };
 
   // ---------- employees ----------
-  INCPages.employees = ({ sb, study, canEdit, touch, say }) => {
+  INCPages.employees = ({ sb, study, canEdit, touch, say, clear }) => {
     const isBonus = study.studyType === 'Bonus', key = checks.performanceKey(study), ref = checks.reference(study), rows = study.employees.map(e => ({ ...e })), info = new Map(); let onlyBad = false;
     const search = finder('بحث بالاسم أو الرقم الوظيفي', () => show()), bad = el('button', { type: 'button', class: 'alt', 'aria-pressed': 'false', onclick: () => { onlyBad = !onlyBad; show(); } }), counts = el('p', { class: 'counts' }), reason = el('p', { class: 'reason', id: 'reason', role: 'status' });
     const select = (r, field, options) => { const known = options.some(o => o.code === r[field]); return el('select', { 'data-field': field, disabled: !canEdit }, el('option', { value: '', selected: !r[field] }, 'اختر'), r[field] && !known && el('option', { value: r[field], selected: true }, r[field] + ' (غير معتمد)'), options.map(o => el('option', { value: o.code, selected: o.code === r[field] }, isBonus || field === 'groupCode' ? `${o.code}، ${o.label}` : o.label))); };
@@ -17,7 +17,7 @@
     function mark(r, tr) {
       const x = info.get(r), cells = tr.querySelectorAll('[data-out]');
       tr.querySelectorAll('[data-field]').forEach(f => { const e = x.errors[f.dataset.field]; f.setAttribute('aria-invalid', String(!!e)); f.title = e || ''; e ? f.setAttribute('aria-describedby', 'reason') : f.removeAttribute('aria-describedby'); });
-      const values = { rate: percent(x.rate), factor: num(x.factor), eligible: x.eligible === null ? '—' : x.eligible ? tag(`مؤهل ${num(x.fraction * 100, 0)}%`, 'paid') : tag('غير مؤهل', 'trial') };
+      const values = { rate: percent(x.rate), factor: num(x.factor), eligible: x.eligible === null ? '—' : x.eligible ? tag(`مؤهل ${percent(x.fraction * 100, 0)}`, 'paid') : tag('غير مؤهل', 'trial') };
       cells.forEach(c => c.replaceChildren(values[c.dataset.out]));
     }
     // The table stays compact: a wrong cell is red, and its reason shows in one line above when it is selected.
@@ -30,7 +30,7 @@
         canEdit && el('td', {}, el('button', { type: 'button', class: 'link danger', 'aria-label': 'حذف ' + (r.employeeName || 'الصف'), onclick: () => remove(r) }, 'حذف')));
       shown.push([r, tr]); mark(r, tr); return tr;
     }
-    const grid = paged(head, row, 'لا يوجد موظفون مطابقون.');
+    const grid = paged(head, row, () => rows.length ? 'لا يوجد موظفون مطابقون.' : 'لا يوجد موظفون بعد.');
     function check() {
       const result = checks.employees(study, ref, rows); rows.forEach((r, i) => info.set(r, result[i]));
       const wrong = result.filter(x => Object.keys(x.errors).length).length;
@@ -38,7 +38,7 @@
       bad.textContent = onlyBad ? 'عرض كل السجلات' : 'عرض السجلات المخالفة فقط'; bad.setAttribute('aria-pressed', String(onlyBad)); bad.hidden = !wrong && !onlyBad;
       return wrong;
     }
-    function show(keep) { check(); shown.length = 0; const found = matches(search.value); grid.set(rows.filter(r => found(r) && (!onlyBad || Object.keys(info.get(r).errors).length)), keep); }
+    function show(keep) { if (!check() && onlyBad) { onlyBad = false; check(); } shown.length = 0; const found = matches(search.value); grid.set(rows.filter(r => found(r) && (!onlyBad || Object.keys(info.get(r).errors).length)), keep); }
     async function remove(r) { if (await ask('حذف موظف', `سيُحذف «${r.employeeName || r.employeeId || 'سجل جديد'}» من هذه الدراسة عند حفظ الصفحة.`, 'حذف الموظف')) { rows.splice(rows.indexOf(r), 1); touch(); show(true); } }
     function add() { rows.unshift({ employeeId: '', employeeName: '', groupCode: '', basicSalary: '', joiningDate: '', [key]: '' }); search.value = ''; onlyBad = false; touch(); show(); shown[0][1].querySelector('input').focus(); }
 
@@ -46,14 +46,14 @@
     function take(result, source) {
       if (result.rows.length > 10000) throw new Error('الحد الأقصى هو 10,000 موظف لكل دراسة.');
       rows.splice(0, rows.length, ...result.rows); search.value = ''; onlyBad = false; touch(); show(); const wrong = check();
-      say([`${source}: أضيف ${num(result.added)} وحُدّث ${num(result.updated)}.`, result.absent && `بقي ${num(result.absent)} من موظفي الدراسة ليسوا في القائمة، واحذفهم إن لزم.`, wrong && `يحتاج ${num(wrong)} سجلاً إلى إكمال، مثل مستوى الأداء.`, 'لم تُحفظ الصفحة بعد.'].filter(Boolean).join(' '), 'info');
+      say([`${source}: أضيف ${num(result.added)} وحُدّث ${num(result.updated)}.`, result.absent && `بقي ${num(result.absent)} من موظفي الدراسة ليسوا في القائمة، واحذفهم إن لزم.`, wrong && `سجلات تحتاج إلى إكمال: ${num(wrong)}.`, 'لم تُحفظ الصفحة بعد.'].filter(Boolean).join(' '), 'info');
     }
     const slot = el('div'), closeUpload = () => { slot.replaceChildren(); opener.hidden = false; }, opener = el('button', { type: 'button', onclick: () => { openUpload(); slot.scrollIntoView({ block: 'nearest' }); } }, 'رفع ملف موظفين');
     function openUpload() {
       opener.hidden = true;
-      slot.replaceChildren(INCUI.upload({ sb, study, rows: () => rows, close: closeUpload, accept(list, name) {
+      slot.replaceChildren(INCUI.upload({ sb, study, rows: () => rows, close: closeUpload, clear, accept(list, name) {
         rows.splice(0, rows.length, ...list); search.value = ''; onlyBad = false; closeUpload(); touch(); const wrong = check(); onlyBad = wrong > 0; show(); scrollTo(0, 0);
-        say([`انتقل إلى الجدول ${num(list.length)} موظفاً من الملف «${name}».`, wrong && `يحتاج ${num(wrong)} منهم إلى تصحيح، ويظهرون الآن وحدهم.`, 'لم تُحفظ الصفحة بعد: اضغط زر الحفظ في أسفلها.'].filter(Boolean).join(' '), 'info');
+        say([`انتقل إلى الجدول ${people(list.length)} من الملف «${name}».`, wrong && `يحتاج ${num(wrong)} منهم إلى تصحيح، ويظهرون الآن وحدهم.`, 'لم تُحفظ الصفحة بعد: اضغط زر الحفظ في أسفلها.'].filter(Boolean).join(' '), 'info');
       } }));
     }
     if (canEdit && !rows.length) openUpload();
@@ -68,7 +68,7 @@
       document.body.append(box); box.showModal();
     }
     show();
-    return { lead: 'موظفو هذه الدراسة ودرجاتهم ورواتبهم ومستويات أدائهم. ارفعهم من ملف، أو أدخلهم في الجدول.', body: [study.unmatched > 0 && el('p', { class: 'msg warn' }, `تغيّرت الإعدادات، ويحتاج ${num(study.unmatched)} موظفاً إلى مجموعة أو مستوى أداء معتمد.`), slot,
+    return { lead: 'موظفو هذه الدراسة ودرجاتهم ورواتبهم ومستويات أدائهم. ارفعهم من ملف، أو أدخلهم في الجدول.', body: [study.unmatched > 0 && el('p', { class: 'msg warn' }, `تغيّرت الإعدادات، ويحتاج ${people(study.unmatched)} إلى مجموعة أو مستوى أداء معتمد.`), slot,
       el('section', { class: 'card flush people' }, el('div', { class: 'bar' }, search, bad, canEdit && opener, canEdit && el('button', { type: 'button', class: 'alt', onclick: add }, 'إضافة موظف'), canEdit && el('button', { type: 'button', class: 'alt', onclick: pasteBox }, 'إدخال جماعي من إكسل')), counts, reason, grid.node)],
       invalid: () => rows.length > 0 && check() > 0, saved: 'حُفظت بيانات الموظفين.', full: true,
       save: ({ sb }) => { const wrong = check(); if (wrong) { onlyBad = true; search.value = ''; show(); throw new Error(`صحح السجلات المخالفة قبل الحفظ، وعددها ${num(wrong)}. تظهر الآن في الجدول وحدها.`); } return INCData.saveEmployees(sb, study, rows); } };
@@ -123,7 +123,7 @@
       body: [el('p', { class: 'print-only' }, `${org.name} · ${study.studyName} · ${TYPES[study.studyType]} · ${period(study.periodMode, study.periodStart, study.periodEnd)} · تاريخ الطباعة ${date(Date.now())}`),
         el('div', { class: 'metrics' }, metric(`إجمالي ${w.many} النهائي`, num(after) + w.unit), metric(`إجمالي ${w.many} قبل التصحيح`, num(before) + w.unit), metric('العامل المصحح', factor === null ? 'لا يُطبق' : num(factor, 6), factor === null ? 'لا توجد موازنة مخصصة' : 'وفق الموازنة المحفوظة'), metric('الموظفون المؤهلون', `${num(data.eligibleEmployees)} من ${num(data.totalEmployees)}`),
           metric('إجمالي الرواتب الأساسية الشهرية', num(salaries) + ' ريال'), isBonus && metric('معامل الأداء المؤسسي', num(data.corporateFactor), 'موحد لجميع الموظفين')),
-        el('section', { class: 'card flush' }, el('div', { class: 'bar no-print' }, search), grid.node),
+        el('section', { class: 'card flush final-last' }, el('div', { class: 'bar no-print' }, search), grid.node),
         el('p', { class: 'hint' }, 'المبالغ معروضة بخانتين عشريتين، والملف المفصل يحتفظ بها دون تقريب ومعها جميع عوامل الاحتساب.')] };
   };
 })();

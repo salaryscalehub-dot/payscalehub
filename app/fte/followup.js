@@ -14,7 +14,7 @@
     el('div', { class: 'card factors strip' }, item('الجهة', company), item('فترة الدراسة', period), item('حالة الدراسة', status)), el('div', { class: 'kpis four' }, facts.map(f => f.node)), feedback,
     el('div', { class: 'card part' }, el('div', { class: 'part-head' }, el('div', {}, el('h2', {}, 'حالة الردود والتدقيق'), waiting), exportAll), el('div', { class: 'frame' }, el('table', { class: 'stack lines' }, el('thead', {}, el('tr', {}, HEAD.map(t => el('th', { scope: 'col' }, t)))), body))),
     el('div', { class: 'actions' }, next, back));
-  const say = (t, kind) => { feedback.replaceChildren(el('p', { class: 'msg ' + kind }, t)); feedback.scrollIntoView({ block: 'nearest' }); }, info = () => ({ org: ctx.org.name, code: ctx.study.code, period_label: ctx.study.period_label });
+  const tell = node => { feedback.replaceChildren(node); feedback.scrollIntoView({ block: 'nearest' }); }, say = (t, kind) => tell(el('p', { class: 'msg ' + kind }, t)), info = () => ({ org: ctx.org.name, code: ctx.study.code, period_label: ctx.study.period_label });
   async function excel(make) { feedback.replaceChildren(); try { await FTEExcel.save(make()); say('تم إنشاء ملف الإكسل.', 'ok'); } catch (e) { say(message(e), 'err'); } }
 
   async function draw() {
@@ -40,7 +40,7 @@
     try {
       const made = await busy('جارٍ إعادة الإرسال', async () => { const x = await FTEData.sendSurveys(ctx, [u], true, how === 'mail'); await draw().catch(() => {}); return x; }), { items } = made;
       if (!items.length) return say('تم استلام رد هذه الوحدة بالفعل، لذلك لم تُرسل من جديد.', 'info');
-      if (made.mail) return feedback.replaceChildren(FTELinks.sent('أُنشئ رابط جديد لوحدة ' + u.name + '، وتوقف السابق.', made, 'رابط استبانة ' + u.name));
+      if (made.mail) return tell(FTELinks.sent('أُنشئ رابط جديد لوحدة ' + u.name + '، وتوقف السابق.', made, 'رابط استبانة ' + u.name));
       say('أُنشئ رابط جديد لوحدة ' + u.name + '، وتوقف السابق.', 'ok'); await FTELinks.show('رابط استبانة ' + u.name, items);
     } catch (e) { say(message(e), 'err'); }
   }
@@ -59,7 +59,7 @@
       HINT[mode] && el('p', { class: 'lead' }, HINT[mode]), el('div', { class: 'factors' }, [['عدد الموظفين الحاليين', d.currentHeadcount], ['عدد الأعمال الحالية', d.currentTaskCount], ['الأعمال المستقبلية', d.futureTaskCount], ['إجمالي الساعات السنوية الحالية', num(d.totalCurrentAnnualHours)]].map(([l, v]) => item(l, el('strong', {}, String(v))))),
       el('h3', {}, 'الأعمال والإجراءات الحالية'), table(CURRENT, d.currentTasks, t => [t.taskName, ...freq(t)], 'لا توجد أعمال حالية مسجلة.'),
       el('h3', {}, 'المبادرات والأعمال المستقبلية'), table(FUTURE, d.futureTasks, t => [t.impactTypeLabel, t.taskName, t.linkedTaskName || '—', t.expectedStart || '—', ...freq(t)], 'لا توجد أعمال أو مبادرات مستقبلية مسجلة.'),
-      history, noted && [email && [el('label', { for: 'd_email' }, 'بريد المدقق'), email], msg, el('div', { class: 'actions' }, el('button', { onclick: () => go(true) }, 'إرسال بالبريد'), el('button', { class: 'alt', onclick: () => go(false) }, mode === 'review' ? 'إنشاء رابط التدقيق ونسخه' : 'إنشاء رابط التعديل ونسخه'))]);
+      history, noted && [mode === 'edit' && el('p', {}, 'المستلم: ', el('strong', {}, u.manager_name), ' ', el('bdi', {}, u.manager_email)), email && [el('label', { for: 'd_email' }, 'بريد المدقق'), email], msg, el('div', { class: 'actions' }, el('button', { onclick: () => go(true) }, 'إرسال بالبريد'), el('button', { class: 'alt', onclick: () => go(false) }, mode === 'review' ? 'إنشاء رابط التدقيق ونسخه' : 'إنشاء رابط التعديل ونسخه'))]);
     box.addEventListener('close', () => box.remove()); document.body.append(box); box.showModal();
     FTEData.readReviews(ctx.sb, u).then(list => list.length && history.replaceChildren(el('h3', {}, 'سجل التدقيق'), ...list.map(r => el('div', { class: 'review-log' }, el('span', { class: 'tag ' + REVIEW[r.decision] }, r.decision), ' ', date(r.created_at), ' ', el('bdi', {}, r.reviewer_email),
       r.notes.length ? el('ul', {}, r.notes.map(n => el('li', {}, el('strong', {}, n.task + ': '), n.note))) : el('div', { class: 'hint' }, 'دون ملاحظات')))), e => history.replaceChildren(el('p', { class: 'msg err' }, 'تعذر تحميل سجل التدقيق. ' + message(e))));
@@ -70,7 +70,7 @@
       if (mode === 'edit' && !list.some(n => n.note)) { wrong('يرجى كتابة ملاحظة على صف واحد على الأقل.'); return notes[0]?.[1].focus(); }
       let made; try { made = await busy(mail ? 'جارٍ الإرسال' : 'جارٍ إنشاء الرابط', () => FTEData.sendAnswer(ctx, u, mode, email ? email.value.trim() : '', list, mail)); } catch (e) { return wrong(message(e)); }
       box.close(); await draw().catch(() => {});   // the link cannot be shown again, so a failed refresh must not hide it
-      const title = (mode === 'review' ? 'رابط تدقيق ' : 'رابط تعديل ') + u.name; if (mail) return feedback.replaceChildren(FTELinks.sent(mode === 'review' ? 'أصبحت الوحدة قيد التدقيق.' : 'أُعيدت الاستبانة للتعديل.', made, title));
+      const title = (mode === 'review' ? 'رابط تدقيق ' : 'رابط تعديل ') + u.name; if (mail) return tell(FTELinks.sent(mode === 'review' ? 'أصبحت الوحدة قيد التدقيق.' : 'أُعيدت الاستبانة للتعديل.', made, title));
       say(mode === 'review' ? 'أصبحت الوحدة قيد التدقيق. أرسل الرابط إلى المدقق.' : 'أُعيدت الاستبانة للتعديل. أرسل الرابط إلى مسؤول الوحدة.', 'ok');
       await FTELinks.show(title, made.items);
     }

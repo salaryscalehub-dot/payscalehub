@@ -41,7 +41,7 @@ INCPage.start(async ({ sb, org, view, say, nav }) => {
     const step = Math.max(0, indexOf(key)); if (page && page.close) page.close();
     at = open(step) ? step : steps.findIndex((s, i) => s.done && !s.done(study) && open(i)); dirty = false; page = null; say(note || '', 'ok'); problem.replaceChildren();
     const s = steps[at]; document.title = s.title + ' | الحوافز السنوية'; sidebar();
-    try { page = INCPages[s.key]({ sb, org, study, canEdit, go, touch, say }); }
+    try { page = INCPages[s.key]({ sb, org, study, canEdit, go, touch, say, clear: () => problem.replaceChildren() }); }
     catch (e) { page = { body: el('p', { class: 'msg err' }, message(e)) }; }   // the calculation refused the saved data and says why
     const content = page.form ? el('fieldset', { class: 'plain', disabled: !canEdit }, page.body) : el('div', {}, page.body);
     // search boxes and filters do not count as changes
@@ -53,7 +53,7 @@ INCPage.start(async ({ sb, org, view, say, nav }) => {
     label(); scrollTo(0, 0);
   }
 
-  const leave = () => !dirty || ask('تعديلات غير محفوظة', 'في هذه الصفحة تعديلات لم تُحفظ. إذا غادرتها الآن فستفقدها.', 'مغادرة دون حفظ');
+  const leave = () => !dirty || ask('تعديلات غير محفوظة', 'في هذه الصفحة تعديلات لم تُحفظ. إذا غادرتها الآن فستفقدها.', 'مغادرة دون حفظ', 'البقاء في الصفحة');
   async function go(key, note) { if (!await leave()) return; show(key, note); history.pushState(null, '', href(steps[at].key)); view.querySelector('h1').focus({ preventScroll: true }); }
 
   primary.onclick = async () => {

@@ -31,7 +31,7 @@ INCPage.start(async ({ sb, org, view, say }) => {
     const year = new Date().getFullYear(), error = el('div', { role: 'alert' });
     const years = el('div', {}, el('label', { for: 'f_year' }, 'سنة الاستحقاق'), el('select', { id: 'f_year', name: 'entitlementYear' }, Array.from({ length: 7 }, (_, i) => year + 1 - i).map(y => el('option', { value: y, selected: y === year }, String(y)))));
     const range = el('div', { class: 'pair', hidden: true }, el('div', {}, el('label', { for: 'f_start' }, 'بداية الفترة'), el('input', { id: 'f_start', name: 'periodStart', type: 'date' })), el('div', {}, el('label', { for: 'f_end' }, 'نهاية الفترة'), el('input', { id: 'f_end', name: 'periodEnd', type: 'date' })));
-    const form = el('form', { novalidate: true, onsubmit: save },
+    const form = el('form', { novalidate: true, onsubmit: save, oninput: () => error.replaceChildren(), onchange: () => error.replaceChildren() },
       el('h2', { id: 'f_title' }, 'إنشاء دراسة جديدة'),
       el('label', { for: 'f_name' }, 'اسم الدراسة'), el('input', { id: 'f_name', name: 'studyName', maxlength: 200, autocomplete: 'off' }),
       el('fieldset', {}, el('legend', {}, 'نوع الحافز'), el('div', { class: 'choices' }, radio('studyType', 'Bonus', TYPES.Bonus), radio('studyType', 'Increment', TYPES.Increment))),

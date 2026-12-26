@@ -1,6 +1,6 @@
 // "Upload your employees' file" on the employees page. The file is read and checked in the browser, and nothing is stored before the page is saved.
-// ctx: { sb, study, rows(): the rows in the table now, accept(rows, name), close() }
-INCUI.upload = function ({ sb, study, rows, accept, close }) {
+// ctx: { sb, study, rows(): the rows in the table now, accept(rows, name), close(), clear(): removes the page's last error }
+INCUI.upload = function ({ sb, study, rows, accept, close, clear }) {
   const { el, busy, message } = PSH, { num, script } = INCUI, people = INCCore.people, checks = INCCore.checks, isBonus = study.studyType === 'Bonus', ref = checks.reference(study), key = checks.performanceKey(study), MB = 10;
   const titles = Object.values(people.FIELDS).map(f => f[0]), feedback = el('div', { class: 'feedback', role: 'alert' }), result = el('div', { class: 'file-result' }); let reading = false;
   const say = (text, kind, ...more) => feedback.replaceChildren(text ? el('div', { class: 'msg ' + (kind || 'err') }, text, more) : '');
@@ -19,7 +19,7 @@ INCUI.upload = function ({ sb, study, rows, accept, close }) {
     try { return (await readXlsx(new Blob([bytes]))).map(s => s.data); } catch (e) { throw new Error('تعذرت قراءة ملف إكسل. افتحه في إكسل واحفظه من جديد بصيغة xlsx، ثم ارفعه.'); }
   }
   async function read(file) {
-    if (reading) return; reading = true; say(''); result.replaceChildren();
+    if (reading) return; reading = true; say(''); clear(); result.replaceChildren();
     try {
       if (await INCData.needsNewPassword(sb)) return say('لحماية بيانات موظفيك، غيّر كلمة المرور الأولى مرة واحدة قبل رفع الملف، ثم عد إلى هذه الصفحة. ', 'info', el('a', { href: '../#password' }, 'تغيير كلمة المرور'));
       const r = await busy('جارٍ قراءة الملف وفحصه', async () => people.fromFile(study, await tablesOf(file)));
@@ -32,13 +32,13 @@ INCUI.upload = function ({ sb, study, rows, accept, close }) {
     const spread = (options, field) => options.map(o => [o, good.filter(x => x.row[field] === o.code).length]).filter(x => x[1]).map(([o, n]) => `${o.label} (${num(n)})`).join('، ');
     const put = (label, chosen, cls) => el('button', { type: 'button', class: cls, onclick: () => accept(chosen.map(x => x.row), name) }, label), diff = people.compare(list.map(x => x.row), now, key);
     result.replaceChildren(...[el('h3', {}, 'نتيجة فحص الملف'), el('p', { class: 'hint' }, 'الملف: ', el('bdi', {}, name)),
-      el('div', { class: 'file-counts' }, count('سجل في الملف', list.length), count('سجل سليم', good.length, 'ok'), count('سجل يحتاج تصحيحاً', bad.length, bad.length ? 'bad' : ''), count('موظف في الجدول الآن', now.length)),
+      el('div', { class: 'file-counts' }, count('سجل في الملف', list.length), count('سجل سليم', good.length, 'ok'), count('سجل يحتاج تصحيحاً', bad.length, bad.length ? 'bad' : ''), count('في الجدول الآن', now.length)),
       notes.length > 0 && el('ul', { class: 'msg warn file-notes' }, notes.map(t => el('li', {}, t))),
       good.length > 0 && el('dl', { class: 'spread' }, el('dt', {}, 'الدرجات أو الفئات'), el('dd', {}, spread(ref.groups, 'groupCode')), el('dt', {}, 'مستويات الأداء'), el('dd', {}, spread(ref.levels, key))),
       bad.length > 0 && [el('h3', {}, 'السجلات التي تحتاج تصحيحاً'), el('p', { class: 'hint' }, 'صحّحها في ملفك وارفعه من جديد، أو انقلها إلى الجدول وصحّحها هناك.' + (bad.length > 200 ? ` نعرض أول 200 من ${num(bad.length)}.` : '')),
-        el('div', { class: 'scroll wrong-rows' }, INCUI.table(['رقم الصف', 'الرقم الوظيفي', 'اسم الموظف', 'السبب'], el('tbody', {}, bad.slice(0, 200).map(x => el('tr', {}, el('td', {}, String(x.line)), el('td', {}, el('bdi', {}, x.row.employeeId || '-')), el('td', {}, el('bdi', {}, x.row.employeeName || '-')), el('td', {}, x.why.join('، ').replace(/-?\d[\d.,/-]*\d|-\d/g, '\u2066$&\u2069')))))))],
+        el('div', { class: 'scroll wrong-rows' }, INCUI.table(['رقم الصف', 'الرقم الوظيفي', 'اسم الموظف', 'السبب'], el('tbody', {}, bad.slice(0, 200).map(x => el('tr', {}, el('td', {}, String(x.line)), el('td', {}, el('bdi', {}, x.row.employeeId || '-')), el('td', {}, el('bdi', {}, x.row.employeeName || '-')), el('td', {}, x.why.join('، ').replace(/-?[A-Za-z]*\d(?:[\dA-Za-z.,/-]*[\dA-Za-z])?/g, '\u2066$&\u2069')))))))],
       el('p', {}, now.length ? `سيحل الملف محل الموظفين في الجدول: إضافة ${num(diff.added)}، وتغيير ${num(diff.changed)}، وحذف ${num(diff.removed)} غير موجودين في الملف.` : 'سينتقل موظفو الملف إلى الجدول.', ' ولا يُحفظ شيء قبل أن تحفظ الصفحة.'),
-      el('div', { class: 'row' }, put(bad.length ? `نقل كل السجلات (${num(list.length)}) وتصحيحها في الجدول` : `اعتماد ${num(good.length)} موظفاً`, list), bad.length > 0 && good.length > 0 && put(`نقل السليمة فقط (${num(good.length)})`, good, 'alt'))].flat().filter(Boolean));
+      el('div', { class: 'row' }, put(bad.length ? `نقل كل السجلات (${num(list.length)}) وتصحيحها في الجدول` : `اعتماد ${INCUI.people(good.length, true)}`, list), bad.length > 0 && good.length > 0 && put(`نقل السليمة فقط (${num(good.length)})`, good, 'alt'))].flat().filter(Boolean));
   }
 
   async function template() {

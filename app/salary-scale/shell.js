@@ -17,11 +17,11 @@ window.SSPage = (function () {
   const orgName = el('span'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), steps = el('div');
   const MARKET = 5;   // the pages from here on need market values and have their own heading
 
-  function drawSteps(org) {
-    const at = PAGES.findIndex(p => p.id === current);
+  // done: ids of the steps with saved proof (ss_steps_done); pages that only show figures never get the green mark (SAL-031)
+  function drawSteps(org, done = []) {
     const items = PAGES.map((p, i) => el('li', {}, el(p.file ? 'a' : 'span', {
-      class: 'sidebar-item ' + (i < at ? 'is-complete' : i > at ? 'is-future' : 'is-active'), href: p.file && link(p, org), 'aria-current': p.id === current && 'page', title: p.file ? null : 'قيد التجهيز'
-    }, el('i', { 'aria-hidden': 'true' }, i < at ? '✓' : ''), el('b', {}, String(i + 1)), el('span', {}, p.title))));
+      class: 'sidebar-item ' + (p.id === current ? 'is-active' : done.includes(p.id) ? 'is-complete' : 'is-future'), href: p.file && link(p, org), 'aria-current': p.id === current && 'page', title: p.file ? null : 'قيد التجهيز', 'aria-label': p.id !== current && done.includes(p.id) ? p.title + '، أُنجزت' : null
+    }, el('i', { 'aria-hidden': 'true' }, p.id !== current && done.includes(p.id) ? '✓' : ''), el('b', {}, String(i + 1)), el('span', {}, p.title))));
     steps.replaceChildren(el('ol', {}, items.slice(0, MARKET)), el('div', { class: 'sidebar-section-title market-title' }, 'المقارنة السوقية'), el('ol', { start: MARKET + 1 }, items.slice(MARKET)));
   }
   function say(text, kind) { msg.replaceChildren(text ? el('p', { class: 'msg ' + (kind || 'err') }, text) : ''); }
@@ -53,6 +53,7 @@ window.SSPage = (function () {
       if (org.suspended) return stop('حساب الشركة موقوف', 'الأدوات مقفلة حالياً، وبياناتك محفوظة. تواصل مع إدارة المنصة لإعادة التفعيل.', home('العودة إلى لوحة الشركة'));
       const tool = org.tools.find(t => t.code === 'SALARY_SCALE');
       if (tool.state !== 'trial' && tool.state !== 'paid') return stop('سلم الرواتب مقفل حالياً', 'انتهت المدة، وبياناتك محفوظة. اشترِ الأداة من لوحة الشركة لفتحها من جديد.', home('الانتقال إلى لوحة الشركة'));
+      rpc('ss_steps_done', { p_org: org.id }).then(done => drawSteps(org.id, done || []), () => {});   // a mark only: the page does not wait for it
       await render({ sb, org, view, say });
     } catch (e) { stop('تعذر تحميل البيانات', message(e), el('button', { onclick: () => location.reload() }, 'إعادة المحاولة')); }
   }

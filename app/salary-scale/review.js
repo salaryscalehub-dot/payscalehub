@@ -34,6 +34,9 @@
     el('div', { class: 'panel table-card' }, lock, el('div', { class: 'table-head' }, el('h2', {}, 'قاعدة بيانات الموظفين'), el('div', { class: 'table-actions' }, add, save)), feedback,
       el('div', { class: 'search' }, el('span', { 'aria-hidden': 'true' }, '⌕'), search), el('p', { class: 'search-note' }, 'يمكنك البحث السريع قبل التعديل أو الحذف أو الإضافة.'), table, more));
 
+  // The code and the name stay in view while the table scrolls sideways (SAL-031); the name sits right after the code, whatever its width.
+  const codeHead = table.querySelector('th'), grid = table.querySelector('table'); new ResizeObserver(() => grid.style.setProperty('--code', codeHead.offsetWidth + 'px')).observe(codeHead);
+
   function say(text, kind) { feedback.replaceChildren(text ? el('p', { class: kind || 'err' }, text) : ''); }
   const dropped = r => r._isNew && r._markedForDelete;   // added, then removed before any save: it never existed
   function dirty(r) {

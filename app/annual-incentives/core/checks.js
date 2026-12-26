@@ -20,6 +20,8 @@ function unmatched(study) {
   try { const ref = reference(study), key = performanceKey(study), groups = new Set(ref.groups.map(g => g.code)), levels = new Set(ref.levels.map(p => p.code)); return study.employees.filter(e => !groups.has(e.groupCode) || !levels.has(e[key])).length; } catch (e) { return 0; }
 }
 
+// Names the field as the page does
+function limitValue(v, field, title) { if (badNumber(v)) throw new Error(`أدخل رقماً صحيحاً، صفراً أو أكبر، في حقل «${field}» ضمن ${title}.`); }
 function incrementLimits(p) { if (p.serviceEnabled && !/^\d+$/.test(text(p.serviceValue))) throw new Error('مدة الخدمة يجب أن تكون عدداً صحيحاً دون كسور.'); }
 
 // Bonus entitlement page. Unlike the original, ranges with letters are checked too, and "from" may not exceed "to".
@@ -115,5 +117,5 @@ function isStale(study) {
   } catch (e) { return true; }
 }
 
-return { crossedLimits, gradeOf, firstCode, nextCode, unmatched, incrementLimits, entitlement, corporate, individual, reference, employees, performanceKey, isStale };
+return { crossedLimits, gradeOf, firstCode, nextCode, unmatched, limitValue, incrementLimits, entitlement, corporate, individual, reference, employees, performanceKey, isStale };
 });

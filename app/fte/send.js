@@ -12,7 +12,7 @@
     el('div', { class: 'card part' }, el('div', { class: 'part-head' }, el('div', {}, el('h2', {}, 'الوحدات التنظيمية'), el('p', { class: 'lead' }, 'كل رابط خاص بوحدة واحدة، ويعمل 90 يوماً، ويُستعمل مرة واحدة.'), waiting), all),
       el('div', { class: 'frame' }, el('table', { class: 'stack lines' }, el('thead', {}, el('tr', {}, HEAD.map(t => el('th', { scope: 'col' }, t)))), body))),
     el('div', { class: 'actions' }, next, back));
-  const say = (t, kind) => { feedback.replaceChildren(el('p', { class: 'msg ' + kind }, t)); feedback.scrollIntoView({ block: 'nearest' }); };
+  const tell = node => { feedback.replaceChildren(node); feedback.scrollIntoView({ block: 'nearest' }); }, say = (t, kind) => tell(el('p', { class: 'msg ' + kind }, t));
 
   async function draw() {
     let mails, stopped; [units, mails, stopped] = await Promise.all([FTEData.readUnits(ctx.sb, ctx.study), FTEData.mailStatus(ctx.study), FTEData.stoppedLinks(ctx.study)]); const state = FTECore.followup(units), unsent = state.units.filter(u => !u.sent).length, locked = ctx.org.role === 'viewer';
@@ -32,7 +32,7 @@
       const { items } = made, title = items.length === 1 ? 'رابط استبانة ' + items[0].unit : 'روابط الاستبانة';
       if (!items.length) return say('أُرسلت الاستبانة إلى هذه الوحدات من قبل. تمكن إعادة الإرسال من صفحة متابعة الردود.', 'info');
       ctx.study.status = 'قيد الجمع'; FTEPage.drawCard(ctx.study);
-      if (mail) return feedback.replaceChildren(FTELinks.sent('جُهزت رسائل الاستبانة.', made, title));
+      if (mail) return tell(FTELinks.sent('جُهزت رسائل الاستبانة.', made, title));
       say(items.length === 1 ? 'أُنشئ رابط وحدة ' + items[0].unit + '.' : 'أُنشئت روابط ' + items.length + ' من الوحدات التنظيمية.', 'ok'); await FTELinks.show(title, items);
     } catch (e) { say(message(e), 'err'); }
   }

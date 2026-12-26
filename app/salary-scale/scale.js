@@ -44,7 +44,7 @@
   function drawImpact() {
     const all = session.getImpact();
     Object.entries(rows).forEach(([family, r]) => { r.count.textContent = num(all.byFamily[family].belowMinCount); r.amount.textContent = sar(all.byFamily[family].belowMinImpact); });
-    set('belowMinCount', num(all.belowMinCount)); set('belowMinImpact', sar(all.belowMinImpact)); set('aboveMaxCount', num(all.aboveMaxCount)); set('aboveMaxAmount', sar(all.aboveMaxAmount));
+    set('belowMinCount', num(all.belowMinCount)); set('belowMinImpact', num(all.belowMinImpact)); set('aboveMaxCount', num(all.aboveMaxCount)); set('aboveMaxAmount', num(all.aboveMaxAmount));
   }
   function drawFamilies() {
     const positioning = session.getPositioning(); rows = {};
