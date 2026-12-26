@@ -8,7 +8,9 @@
   const card = (title, ...rest) => el('div', { class: 'panel' }, el('h2', {}, title), rest);
   const badge = el('span', { class: 'tag info', hidden: true }, 'بيانات تجريبية');
   const print = el('button', { type: 'button', class: 'alt', disabled: true, onclick: () => window.print() }, 'طباعة سلالم الرواتب'), save = el('button', { type: 'button', disabled: true, onclick: exportAll }, 'تصدير سلالم الرواتب والأثر المالي');
-  const spread = el('input', { id: 'spreadPercent', type: 'number', value: 20, min: 1, max: 50, disabled: true, oninput: () => { session.setSpreadPercent(spread.value); refresh(); keep(600); }, onchange: () => keep(0) });
+  // Only 1 to 50 is calculated and saved, as the field itself says (SAL-024); anything else goes back to the last usable value.
+  const usable = v => v !== '' && Number(v) >= 1 && Number(v) <= 50; let good = '20';
+  const spread = el('input', { id: 'spreadPercent', type: 'number', value: 20, min: 1, max: 50, disabled: true, oninput: () => { if (!usable(spread.value)) return; good = spread.value; session.setSpreadPercent(good); refresh(); keep(600); }, onchange: () => { spread.value = good; keep(0); } });
   const steps = el('select', { id: 'stepCount', disabled: true, onchange: () => { session.setStepCount(steps.value); refresh(); keep(0); } }, [3, 5, 7, 9].map(n => el('option', { value: n, selected: n === 5 }, n + ' قفزات')));
   const families = el('tbody', { id: 'positioningTableBody' }, el('tr', {}, el('td', { colspan: 6 }, wait())));
 
@@ -58,7 +60,7 @@
   // Settings are saved shortly after each change, one request at a time. A viewer can try values, but nothing is saved.
   let timer, dirty = false, saving = null;
   function keep(delay) { if (!store || !dirty && !changed()) return; dirty = true; clearTimeout(timer); timer = setTimeout(send, delay); }
-  const state = () => ({ spread: spread.value, steps: steps.value, positioning: Object.assign({}, chosen) }); let last;
+  const state = () => ({ spread: good, steps: steps.value, positioning: Object.assign({}, chosen) }); let last;
   const changed = () => JSON.stringify(state()) !== last;
   function send() { clearTimeout(timer); return saving = saving || run().finally(() => { saving = null; }); }
   async function run() {
@@ -96,7 +98,7 @@
     badge.hidden = !(loaded && loaded.study.is_demo);
     session = core.createScaleSession(server.getSalaryScaleData(benchmark), benchmark.data);
     const kept = loaded ? loaded.study.scale_settings : {};
-    if (kept.spread) { spread.value = kept.spread; session.setSpreadPercent(spread.value); }
+    if (usable(kept.spread || '')) { good = spread.value = String(kept.spread); session.setSpreadPercent(spread.value); }
     if (kept.steps) { steps.value = kept.steps; session.setStepCount(steps.value); }
     session.getFamilies().forEach(f => { const p = (kept.positioning || {})[f.family]; if (p) { chosen[f.family] = p; session.setPositioning(f.family, p); } });
     session.updateImpact(); last = JSON.stringify(state());

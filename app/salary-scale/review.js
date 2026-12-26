@@ -35,7 +35,9 @@
       el('div', { class: 'search' }, el('span', { 'aria-hidden': 'true' }, '⌕'), search), el('p', { class: 'search-note' }, 'يمكنك البحث السريع قبل التعديل أو الحذف أو الإضافة.'), table, more));
 
   function say(text, kind) { feedback.replaceChildren(text ? el('p', { class: kind || 'err' }, text) : ''); }
+  const dropped = r => r._isNew && r._markedForDelete;   // added, then removed before any save: it never existed
   function dirty(r) {
+    if (dropped(r)) return false;
     const o = r._original;
     return r._isNew || r._markedForDelete || ['jobTitle', 'jobFamily', 'nationality', 'grade'].some(k => String(r[k] || '') !== String(o[k] || '')) || salary(r.currentSalary) !== salary(o.currentSalary);
   }
@@ -124,7 +126,7 @@
     save.addEventListener('click', async () => {
       const wrong = problem();
       if (wrong) { if (wrong.row) goTo(wrong.row, wrong.field); return say(wrong.text); }
-      const rows = state.rows.map(r => ({ _clientKey: r._clientKey, _isNew: r._isNew, _markedForDelete: r._markedForDelete, employeeId: str(r.employeeId), employeeName: str(r.employeeName), jobTitle: str(r.jobTitle),
+      const rows = state.rows.filter(r => !dropped(r)).map(r => ({ _clientKey: r._clientKey, _isNew: r._isNew, _markedForDelete: r._markedForDelete, employeeId: str(r.employeeId), employeeName: str(r.employeeName), jobTitle: str(r.jobTitle),
         jobFamily: str(r.jobFamily), nationality: str(r.nationality), grade: str(r.grade), currentSalary: salary(r.currentSalary) }));
       say(''); saving = true; enable();
       try {
