@@ -1,5 +1,5 @@
 // Invitations by email: the list, the message, its preview, sending and sending again (the "sent by the system" part of Distribution.html in the Google tool).
-// Every person gets a personal link that works once. This page never learns who answered.
+// Every person gets a personal link that works once. The server never says who answered, but a total that grows by one after a single invitation can suggest it, and the page says so.
 window.EngInvites = (function () {
   const { el, busy, message } = PSH, SHOWN = 100, VALID = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]{2,}$/;
   const STATUS = { new: ['لم تُرسل', ''], waiting: ['بالانتظار', 'info'], sent: ['أُرسلت', 'paid'], failed: ['تعذر الإرسال', 'expired'], cancelled: ['أُلغيت', 'trial'], skipped: ['بريد تجريبي لا يُرسل إليه', ''] };
@@ -58,7 +58,7 @@ window.EngInvites = (function () {
     }
 
     count(); draw();
-    const node = el('section', { class: 'card', id: 'invites' }, el('h2', {}, 'الدعوات بالبريد'), el('p', { class: 'hint' }, 'تصل كل موظف رسالة فيها رابط خاص به، يُستعمل مرة واحدة. تُعرف نسبة المشاركة، ولا يُعرف من أجاب ومن لم يُجب.'),
+    const node = el('section', { class: 'card', id: 'invites' }, el('h2', {}, 'الدعوات بالبريد'), el('p', { class: 'hint' }, 'تصل كل موظف رسالة فيها رابط خاص به، يُستعمل مرة واحدة. تُحسب نسبة المشاركة، ولا تعرض الأداة من أجاب ومن لم يُجب. إذا دعوت عدداً قليلاً، أو زادت الإجابات واحدة بعد دعوة شخص، فقد تُعرف إجابته. الأفضل دعوة الجميع دفعة واحدة، وتصدير الإجابات بعد إغلاق الدراسة.'),
       el('div', { class: 'invites' }, el('div', {}, el('label', { for: 'i_emails' }, 'عناوين البريد'), emails, check, wrong, add), el('div', {}, el('label', { for: 'i_note' }, 'نص الرسالة'), note, el('p', { class: 'hint' }, 'تُحذف الروابط من النص، ويُضاف زر الاستبيان تلقائياً. عنوان الرسالة ثابت.'), el('button', { type: 'button', class: 'alt', onclick: preview }, 'معاينة الرسالة'))),
       msg, el('div', { class: 'axis-head' }, totals, refresh), filter, people, !live && el('p', { class: 'hint' }, study.status === 'draft' ? 'جهّز القائمة الآن، وأرسل الدعوات بعد نشر الاستبيان.' : 'الدراسة مغلقة. أعد فتحها لإرسال الدعوات.'), el('div', { class: 'row' }, sendAll));
     return { node, pending, settled: () => saved };

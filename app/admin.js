@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const say = (t, ok) => $('msg').replaceChildren(t ? el('p', { class: 'msg ' + (ok ? 'ok' : 'err') }, t) : '');
   const STATUS = { pending: ['trial', 'بانتظار المراجعة'], approved: ['paid', 'مفعّل'], rejected: ['expired', 'مرفوض'] };
-  const ACTION = { ORG_CREATED_WITH_TRIAL: 'تسجيل شركة جديدة', PURCHASE_REQUESTED: 'إرسال طلب شراء', PURCHASE_APPROVED: 'تفعيل اشتراك', PURCHASE_REJECTED: 'رفض طلب شراء', ACCOUNT_CREATED: 'إنشاء حساب شركة', ACCESS_EMAIL_SENT: 'إرسال بيانات الدخول بالإيميل', ACCESS_EMAIL_FAILED: 'تعذر إرسال بيانات الدخول بالإيميل', ACTIVATION_EMAIL_SENT: 'إرسال إيميل تفعيل الاشتراك', ACTIVATION_EMAIL_FAILED: 'تعذر إرسال إيميل تفعيل الاشتراك', TOOL_MAIL_QUEUED: 'إرسال دعوات من أداة', TRIAL_EMAIL_SENT: 'إرسال تنبيه قرب انتهاء التجربة', TRIAL_EMAIL_FAILED: 'تعذر إرسال تنبيه قرب انتهاء التجربة', TRIAL_STARTED: 'أول دخول وبدء التجربة', SEED_FAILED: 'تعذر تجهيز البيانات التجريبية', TRIAL_EXTENDED: 'تمديد التجربة', TOOL_ACTIVATED: 'تفعيل أداة دون طلب', ORG_SUSPENDED: 'إيقاف حساب شركة', ORG_REACTIVATED: 'إعادة تفعيل حساب شركة', TOOL_UPDATED: 'تعديل سعر أداة أو وصفها', PLATFORM_ADMIN_GRANTED: 'منح صلاحية إدارة المنصة' };
+  const ACTION = { ORG_CREATED_WITH_TRIAL: 'تسجيل شركة جديدة', PURCHASE_REQUESTED: 'إرسال طلب شراء', PURCHASE_APPROVED: 'تفعيل اشتراك', PURCHASE_REJECTED: 'رفض طلب شراء', ACCOUNT_CREATED: 'إنشاء حساب شركة', ACCESS_EMAIL_SENT: 'إرسال بيانات الدخول بالإيميل', ACCESS_EMAIL_FAILED: 'تعذر إرسال بيانات الدخول بالإيميل', ACTIVATION_EMAIL_SENT: 'إرسال إيميل تفعيل الاشتراك', ACTIVATION_EMAIL_FAILED: 'تعذر إرسال إيميل تفعيل الاشتراك', TOOL_MAIL_QUEUED: 'إرسال دعوات من أداة', TRIAL_EMAIL_SENT: 'إرسال تنبيه قرب انتهاء التجربة', TRIAL_EMAIL_FAILED: 'تعذر إرسال تنبيه قرب انتهاء التجربة', TRIAL_STARTED: 'أول دخول وبدء التجربة', SEED_FAILED: 'تعذر تجهيز البيانات التجريبية', TRIAL_EXTENDED: 'تمديد التجربة', TOOL_ACTIVATED: 'تفعيل أداة دون طلب', ORG_SUSPENDED: 'إيقاف حساب شركة', ORG_REACTIVATED: 'إعادة تفعيل حساب شركة', TOOL_UPDATED: 'تعديل سعر أداة أو وصفها', BANK_UPDATED: 'تعديل الحساب البنكي', OFFER_UPDATED: 'تعديل عرض الشراء', PLATFORM_ADMIN_GRANTED: 'منح صلاحية إدارة المنصة' };
   const STATE = { trial: ['trial', 'تجربة'], paid: ['paid', 'مشترك'], expired: ['expired', 'منتهية'], none: ['', 'غير مفعّلة'] };
   const WAITING = ['', 'لم يدخل بعد'];
   const SUSPENDED = ['expired', 'موقوفة'];
@@ -33,9 +33,9 @@
   const periodField = () => [el('label', { for: 'period' }, 'مدة الاشتراك'), el('select', { id: 'period', name: 'period' }, el('option', { value: 'year' }, 'سنة واحدة'), el('option', { value: 'lifetime' }, 'دون تاريخ انتهاء'))];
   const need = (v, text) => { if (!v) throw new Error(text); return v; };
 
-  const decide = (r, approve) => ask({ title: (approve ? 'تفعيل ' : 'رفض طلب ') + r.tool_name, lead: r.org_name + '، ' + money(r.amount_sar),
+  const decide = (r, approve) => ask({ title: (approve ? 'تفعيل ' : 'رفض طلب ') + r.tool_name, lead: r.org_name + '، ' + money(r.amount_sar) + (r.tool_codes.length > 1 ? '. يشمل القرار كل أدوات الطلب (' + r.tool_codes.length + ').' : ''),
     fields: approve ? [periodField(), noteField('ملاحظة (اختياري)')] : noteField('سبب الرفض'), ok: approve ? 'تأكيد التفعيل' : 'تأكيد الرفض',
-    wait: approve ? 'جارٍ تفعيل الأداة' : 'جارٍ حفظ القرار', done: approve ? 'تم تفعيل الأداة للشركة.' : 'تم رفض الطلب.',
+    wait: approve ? 'جارٍ التفعيل' : 'جارٍ حفظ القرار', done: !approve ? 'تم رفض الطلب.' : r.tool_codes.length > 1 ? 'تم تفعيل أدوات الطلب للشركة.' : 'تم تفعيل الأداة للشركة.',
     work: v => rpc('admin_decide_request', { p_request: r.id, p_approve: approve, p_period: approve ? v.period : null, p_note: (approve ? v.note : need(v.note, 'اكتب سبب الرفض قبل التأكيد.')) || null }) });
   const activate = (o, t) => ask({ title: 'تفعيل ' + t.name, lead: o.name + '، دون طلب شراء.' + (t.state === 'paid' ? ' تُضاف السنة بعد نهاية الاشتراك الحالي.' : ''),
     fields: [periodField(), noteField('ملاحظة (اختياري)')], ok: 'تأكيد التفعيل', wait: 'جارٍ تفعيل الأداة', done: 'تم تفعيل الأداة للشركة.',
@@ -84,14 +84,16 @@
     } });
 
   const HEADS = ['الشركة', 'الأداة', 'المبلغ', 'مرجع الحوالة', 'التاريخ', 'الحالة', 'الإجراء'];
+  const approveText = r => r.tool_codes.length > 1 ? 'تفعيل الأدوات' : 'تفعيل الأداة';
   const requestRow = r => el('tr', {},
     td(r.org_name, hint(r.contact_name && r.contact_name + '، ', el('bdi', {}, r.requested_by || '')), r.contact_phone && hint(el('bdi', {}, r.contact_phone))),
-    td(r.tool_name), td(money(r.amount_sar)), td(r.transfer_reference || 'لم يُذكر', r.note && hint(r.note)), td(date(r.requested_at)), td(tag(STATUS[r.status])),
-    td(r.status === 'pending' ? el('div', { class: 'foot' }, el('button', { onclick: () => decide(r, true) }, 'تفعيل الأداة'), el('button', { class: 'alt', onclick: () => decide(r, false) }, 'رفض الطلب')) : (r.decision_note || '')));
+    td(r.tool_name), td(money(r.amount_sar), r.discount > 0 && hint('بعد خصم العرض: ' + money(r.discount))), td(r.transfer_reference || 'لم يُذكر', r.note && hint(r.note)), td(date(r.requested_at)), td(tag(STATUS[r.status])),
+    td(r.status === 'pending' ? el('div', { class: 'foot' }, el('button', { onclick: () => decide(r, true) }, approveText(r)), el('button', { class: 'alt', onclick: () => decide(r, false) }, 'رفض الطلب')) : (r.decision_note || '')));
 
   function home(d) {
     const c = d.counts;
     return [
+      d.bank_missing && el('p', { class: 'msg warn' }, 'بيانات الحساب البنكي غير مكتملة، فلا يعرف العميل أين يحوّل. ', el('a', { href: '#settings' }, 'إضافة البيانات')),
       el('section', { class: 'kpis' }, [['إجمالي الشركات', c.orgs, 'orgs', ''], ['شركات في التجربة', c.trial, 'orgs', 'info', 'trial'], ['شركات مشتركة', c.paid, 'orgs', 'ok', 'paid'], ['شركات تنتهي خلال 30 يوماً', c.expiring, 'orgs', 'warn', 'soon'], ['طلبات تنتظر المراجعة', c.pending, 'requests', 'warn']]
         .map(([t, n, to, cls, state]) => el('a', { class: 'card ' + cls, href: '#' + to, onclick: () => { if (to === 'orgs') Object.assign(orgList, { q: '', sector: '', page: 1, state: state || '' }); else Object.assign(requestList, { q: '', tool: '', page: 1, status: 'pending' }); } }, el('b', {}, String(n)), el('span', {}, t)))),
       el('section', {}, el('h2', {}, 'طلبات تنتظر المراجعة'), table(HEADS, d.pending.map(requestRow), 'لا توجد طلبات تنتظر المراجعة.'),
@@ -130,7 +132,7 @@
   const requests = d => listing(requestList, { rows: d.requests, total: d.total, search: 'ابحث باسم الشركة أو البريد أو مرجع الحوالة', heads: HEADS, row: requestRow, none: 'لا توجد طلبات شراء.',
     words: r => [r.org_name, r.requested_by, r.contact_name, r.contact_phone, r.transfer_reference],
     filters: [{ key: 'status', label: 'الحالة', options: [['', 'كل الحالات'], ...Object.entries(STATUS).map(([k, v]) => [k, v[1]])], test: (r, v) => r.status === v },
-      { key: 'tool', label: 'الأداة', options: [['', 'كل الأدوات'], ...distinct(d.requests, r => r.tool_code, r => r.tool_name)], test: (r, v) => r.tool_code === v }] });
+      { key: 'tool', label: 'الأداة', options: [['', 'كل الأدوات'], ...distinct(d.requests.flatMap(r => r.tool_codes.map((code, i) => ({ code, name: r.tool_name.split('، ')[i] }))), x => x.code, x => x.name)], test: (r, v) => r.tool_codes.includes(v) }] });
 
   const until = x => x.state === 'none' ? '' : !x.ends_at ? 'دون تاريخ انتهاء' : [date(x.ends_at), hint(x.days_left == null ? 'انتهت' : left(x.days_left))];
   const soon = x => x.days_left != null && x.days_left <= 30;
@@ -158,7 +160,7 @@
           kv('الجوال', owner.phone && el('bdi', {}, owner.phone)), kv('تاريخ التسجيل', date(o.created_at)), kv('آخر دخول', last && time(last)))),
         el('div', {}, el('h2', {}, 'الأدوات والاشتراك'), table(['الأداة', 'الحالة', 'تاريخ الانتهاء', 'الإجراء'], d.tools.map(t => el('tr', {}, td(t.name),
           td(tag(t.state === 'none' && !t.available ? ['', 'قريباً'] : STATE[t.state])), td(o.waiting && t.available && t.state === 'none' ? hint('تبدأ من أول دخول') : until(t)),
-          td(t.request ? [hint('مرجع الحوالة: ' + (t.request.transfer_reference || 'لم يُذكر')), el('div', { class: 'foot' }, el('button', { onclick: () => decide(t.request, true) }, 'تفعيل الأداة'), el('button', { class: 'alt', onclick: () => decide(t.request, false) }, 'رفض الطلب'))] : el('div', { class: 'foot' }, t.available && !(t.state === 'paid' && !t.ends_at) && el('button', { class: 'alt', onclick: () => activate(o, t) }, t.state === 'paid' ? 'تجديد الاشتراك' : 'تفعيل دون طلب')),
+          td(t.request ? [hint('مرجع الحوالة: ' + (t.request.transfer_reference || 'لم يُذكر') + (t.request.tool_codes.length > 1 ? '. ضمن طلب من ' + (t.request.tool_codes.length === 2 ? 'أداتين' : t.request.tool_codes.length + ' أدوات') : '')), el('div', { class: 'foot' }, el('button', { onclick: () => decide(t.request, true) }, approveText(t.request)), el('button', { class: 'alt', onclick: () => decide(t.request, false) }, 'رفض الطلب'))] : el('div', { class: 'foot' }, t.available && !(t.state === 'paid' && !t.ends_at) && el('button', { class: 'alt', onclick: () => activate(o, t) }, t.state === 'paid' ? 'تجديد الاشتراك' : 'تفعيل دون طلب')),
             t.has_trial && t.state !== 'paid' && el('div', { class: 'foot' }, el('button', { class: 'alt', onclick: () => extend(o, t) }, 'تمديد التجربة'))))), 'لا توجد أدوات.')),
         el('div', {}, el('h2', {}, 'المستخدمون'), table(['الاسم', 'البريد', 'الدور', 'آخر دخول'], d.members.map(m => el('tr', {}, td(m.name || 'غير مسجّل'), td(el('bdi', {}, m.email)), td(ROLE[m.role]), td(m.last_sign_in_at ? time(m.last_sign_in_at) : 'لم يدخل بعد'))), 'لا يوجد مستخدمون.'))),
       el('div', { class: 'stack' }, el('a', { class: 'btn alt', href: '#preview/' + o.id }, 'معاينة بوابة العميل'),
@@ -178,6 +180,22 @@
   const tools = d => [table(['الأداة', 'السعر السنوي', 'شركات في التجربة', 'شركات مشتركة', 'الحالة', 'الإجراء'], d.tools.map(t => el('tr', {}, td(t.name, hint(t.description || 'لا يوجد وصف')), td(money(t.price)), td(String(t.trial || 0)), td(String(t.paid || 0)),
     td(tag(t.available ? ['paid', 'متاحة للعملاء'] : ['', 'قريباً'])), td(el('button', { class: 'alt', onclick: () => editTool(t) }, 'تعديل السعر والوصف')))), 'لا توجد أدوات.')];
 
+  // Two forms on one page. A saved message appears inside the form that was saved.
+  function settings(s) {
+    const form = (title, lead, fields, ok, work) => { const box = el('div', { role: 'alert' }), b = el('button', { type: 'submit' }, ok);
+      const f = el('form', { class: 'card', onsubmit: async ev => { ev.preventDefault(); b.disabled = true; box.replaceChildren(); let text = 'تم الحفظ.', good = true;
+        try { await busy('جارٍ الحفظ', () => work(Object.fromEntries(new FormData(f)))); } catch (e) { text = message(e); good = false; } b.disabled = false; box.replaceChildren(el('p', { class: 'msg ' + (good ? 'ok' : 'err') }, text)); } },
+        el('h2', {}, title), hint(lead), fields, el('div', { class: 'row' }, b), box); return f; };
+    const text = (label, name, value, o = {}) => input(label, name, { required: false, maxlength: 120, value: value || '', ...o }), on = el('select', { id: 'on', name: 'on' }, el('option', { value: '' }, 'متوقف'), el('option', { value: '1' }, 'مفعّل')); on.value = s.offer_on ? '1' : '';
+    return [el('div', { class: 'pair' },
+      form('الحساب البنكي', s.iban ? 'يظهر للعميل في مربع الشراء.' : 'غير مضاف. تظهر للعميل عبارة "سنتواصل معك ببيانات التحويل".', [text('اسم المستفيد', 'beneficiary', s.beneficiary), text('اسم البنك', 'bank', s.bank),
+        text('رقم الآيبان', 'iban', s.iban, { dir: 'ltr', maxlength: 45, autocomplete: 'off' }), text('رقم الحساب (اختياري)', 'account', s.account_number, { dir: 'ltr', maxlength: 40, autocomplete: 'off' })], 'حفظ الحساب البنكي',
+        v => rpc('web_admin_save_bank', { p_beneficiary: v.beneficiary, p_bank: v.bank, p_iban: v.iban, p_account: v.account })),
+      form('عرض شراء أكثر من أداة', 'مثال: 2 مدفوعة و1 مجانية تعني أن الأداة الثالثة مجاناً، والسادسة أيضاً. المجانية هي الأقل سعراً.', [el('label', { for: 'on' }, 'حالة العرض'), on,
+        input('عدد الأدوات المدفوعة', 'buy', { type: 'number', min: 1, max: 10, step: 1, value: s.offer_buy }), input('عدد الأدوات المجانية', 'free', { type: 'number', min: 1, max: 10, step: 1, value: s.offer_free })], 'حفظ العرض',
+        v => rpc('web_admin_save_offer', { p_on: !!v.on, p_buy: Number(v.buy), p_free: Number(v.free) })))];
+  }
+
   const logList = {};
   const log = d => listing(logList, { rows: d.log, total: d.total, search: 'ابحث باسم الشركة أو بريد المنفّذ', none: 'لا توجد عمليات مسجلة.', heads: ['العملية', 'الشركة', 'المنفّذ', 'التفاصيل', 'الوقت'],
     words: x => [x.org_name, x.actor],
@@ -193,7 +211,7 @@
       ? el('div', { class: 'card' }, el('h2', {}, 'حساب الشركة موقوف'), el('p', {}, 'الأدوات مقفلة حالياً، وبياناتك محفوظة. تواصل مع إدارة المنصة لإعادة التفعيل.'))
       : el('div', { class: 'grid' }, d.tools.map(t => { const on = t.state === 'trial' || t.state === 'paid'; return el('article', { class: 'card tool' },
         el('div', { class: 'top' }, el('h2', {}, t.name), tag(t.state === 'none' ? ['', t.available ? (d.org.waiting ? 'تبدأ من أول دخول' : 'غير مفعّلة') : 'قريباً'] : t.state === 'trial' ? ['trial', 'تجربة مجانية: ' + left(t.days_left)] : t.state === 'paid' ? ['paid', t.ends_at ? 'مشترك حتى ' + date(t.ends_at) : 'مشترك'] : ['expired', 'انتهت المدة'])),
-        el('div', { class: 'foot' }, on && t.available && el('button', { disabled: true }, 'فتح الأداة'), t.request ? hint('طلب الشراء قيد المراجعة.') : t.available && t.state !== 'paid' && el('button', { class: 'alt', disabled: true }, 'شراء'))); }))];
+        el('div', { class: 'foot' }, on && t.available && el('button', { disabled: true }, 'فتح الأداة'), t.request ? hint('طلب الشراء قيد المراجعة.') : t.available && (t.state !== 'paid' || soon(t)) && el('button', { class: 'alt', disabled: true }, t.state === 'paid' ? 'تجديد' : 'شراء'))); }))];
 
   const SCREENS = {
     home: ['نظرة عامة', 'ملخص المنصة وما يحتاج إلى إجراء منك.', 'web_admin_home', home, d => d.counts.pending],
@@ -202,6 +220,7 @@
     org: ['تفاصيل الشركة', '', 'web_admin_org', company, d => d.pending],
     tools: ['الأدوات', 'أسعار الأدوات ووصفها وعدد الشركات في كل أداة.', 'web_admin_tools', tools, d => d.pending],
     preview: ['معاينة بوابة العميل', 'اختر شركة لترى صفحتها كما يراها العميل.', 'web_admin_orgs', preview, d => d.pending],
+    settings: ['الإعدادات', 'الحساب البنكي وعرض الشراء.', 'web_admin_settings', settings, d => d.pending],
     log: ['سجل العمليات', 'أحدث العمليات في المنصة ومن نفّذها.', 'web_admin_log', log, d => d.pending]
   };
   let turn = 0;

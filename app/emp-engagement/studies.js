@@ -21,7 +21,7 @@
   async function draw() {
     const d = await EngData.studiesPage(ctx.sb, ctx.org.id);
     axes.set(d.axisCount); questions.set(d.questionCount); count.set(d.studies.length);
-    rows.replaceChildren(...(d.studies.length ? d.studies.map(row) : [el('tr', {}, el('td', { colspan: HEAD.length, class: 'empty' }, 'لا توجد دراسات بعد. اضغط "إنشاء دراسة جديدة" للبدء.'))]));
+    rows.replaceChildren(...(d.studies.length ? d.studies.map(row) : [el('tr', {}, el('td', { colspan: HEAD.length, class: 'empty' }, ctx.org.role === 'viewer' ? 'لا توجد دراسات بعد. تظهر هنا عندما ينشئها من له صلاحية التعديل.' : 'لا توجد دراسات بعد. اضغط "إنشاء دراسة جديدة" للبدء.'))]));
   }
 
   function open() {

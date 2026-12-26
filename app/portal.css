@@ -1,0 +1,10 @@
+/* Purchase box of the company page. Values come from shared/app.css. */
+#buy{max-width:560px}
+.pick{display:grid;border:1px solid var(--border);border-radius:var(--radius-s);margin:0 0 12px}
+.pick label{display:flex;align-items:center;gap:10px;margin:0;padding:9px 12px;font-weight:400;cursor:pointer}.pick label+label{border-top:1px solid var(--border)}
+.pick input{width:18px;height:18px;min-height:0;flex:none;accent-color:var(--primary)}.pick b{display:block;font-weight:600}.pick label>span:last-child{margin-inline-start:auto;white-space:nowrap}
+.sum{display:grid;gap:4px;margin:0 0 16px}.sum div{display:flex;justify-content:space-between;gap:12px}.sum .total{font-weight:700;font-size:16px;border-top:1px solid var(--border);padding-top:8px;margin-top:4px}
+.bank{border:1px solid var(--border);border-radius:var(--radius-s);background:var(--bg);padding:12px;margin:0 0 12px}.bank h3{font-size:14px;margin:0 0 4px}
+.bank .line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--border)}.bank .line span{color:var(--muted);font-size:12px;display:block}.bank .line b{font-weight:600;overflow-wrap:anywhere}
+.bank .line button{height:32px;min-height:32px;padding:0 12px;font-size:12px;flex:none}
+@media (pointer:coarse){.bank .line button{min-height:44px}.pick label{min-height:48px}}

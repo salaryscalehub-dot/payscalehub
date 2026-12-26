@@ -41,7 +41,7 @@ window.EngParts = (function () {
     if (hidden.has(q.questionId)) return el('p', { class: 'hint' }, 'أقل من 5 إجابات، فلا تُعرض النتيجة.');
     if (!q.responseCount) return el('p', { class: 'hint' }, 'لا توجد إجابات متاحة لهذا السؤال.');
     const count = el('span', { class: 'hint' }, 'عدد الإجابات: ' + number(q.responseCount)), d = q.distribution;
-    if (q.questionType === 'LIKERT') { const s = likert(d); return [bar(s), key(s), el('p', { class: 'answer-line' }, count, brief ? el('strong', {}, 'رضا السؤال: ' + pct(d.stronglyAgree + d.agree)) : el('strong', {}, 'المتوسط: ' + EngCore.likertAverage(d).toFixed(1) + ' من 5'))]; }
+    if (q.questionType === 'LIKERT') { const s = likert(d); return [bar(s), key(s), el('p', { class: 'answer-line' }, count, brief ? el('strong', {}, 'رضا السؤال: ' + pct(d.stronglyAgree + d.agree)) : el('strong', {}, 'المتوسط: ' + EngCore.likertAverage(d).toFixed(2) + ' من 5'))]; }
     if (q.questionType === 'YES_NO') { const s = [{ label: 'نعم', share: d.yes, cls: 'l5' }, { label: 'لا', share: d.no, cls: 'l1' }]; return [bar(s), key(s), count]; }
     if (q.questionType !== 'TEXT') return [scale(q), count];
     return brief ? el('p', { class: 'hint' }, 'إجابة كتابية. تُعرض النصوص كاملة في قسم الإجابات الكتابية.') : [count, texts(q)];

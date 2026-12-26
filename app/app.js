@@ -109,8 +109,8 @@
       t.state === 'expired' && el('p', {}, 'الأداة مقفلة حالياً، وبياناتك محفوظة. اشترِ الأداة لفتحها من جديد.'),
       el('div', { class: 'foot' },
         open && (t.available && TOOL_URL[t.code] ? el('a', { class: 'btn', href: TOOL_URL[t.code] + '?org=' + org.id }, 'فتح الأداة') : el('span', { class: 'hint' }, 'الأداة قيد التجهيز وستُفتح هنا.')),
-        t.available && t.state !== 'paid' && (t.pending_request ? el('span', { class: 'hint' }, 'طلب الشراء قيد المراجعة.')
-          : org.role === 'owner' && el('button', { class: open ? 'alt' : '', onclick: () => buy(org, t) }, 'شراء: ' + money(t.price) + ' سنوياً'))));
+        t.available && (t.pending_request ? el('span', { class: 'hint' }, 'طلب الشراء قيد المراجعة. ', org.role === 'owner' && el('button', { type: 'button', class: 'link', onclick: () => pendingBox(org) }, 'بيانات التحويل'))
+          : (t.state !== 'paid' || t.can_renew) && org.role === 'owner' && el('button', { class: open ? 'alt' : '', onclick: () => buy(org, t) }, (t.can_renew ? 'تجديد: ' : 'شراء: ') + money(t.price) + ' سنوياً'))));
   }
   function dashboard(ws, info) {
     const openInfo = o => async () => { say(''); try { await busy('جارٍ التحميل', () => profile(o)); } catch (e) { say(message(e)); } };
@@ -120,21 +120,43 @@
       : [el('p', { class: 'lead' }, 'أدوات شركتك وحالة اشتراكها. ', o.role === 'owner' && el('button', { type: 'button', class: 'link', onclick: openInfo(o) }, 'معلومات الشركة')),
         missing(o) && el('p', { class: 'hint', id: 'remind' }, 'معلومات الشركة غير مكتملة. ', el('button', { type: 'button', class: 'link', onclick: openInfo(o) }, 'إكمالها الآن')), el('div', { class: 'grid' }, o.tools.map(t => toolCard(o, t)))])));
   }
-  function buy(org, t) {
-    const err = el('div', { role: 'alert' }), btn = el('button', { type: 'submit' }, 'إرسال طلب الشراء');
-    const f = el('form', { onsubmit: async ev => {
-      ev.preventDefault(); btn.disabled = true; err.replaceChildren();
-      const v = Object.fromEntries(new FormData(f));
+  const copyButton = (text, label) => { const b = el('button', { type: 'button', class: 'alt', 'aria-label': 'نسخ ' + label, onclick: async () => {
+    try { await navigator.clipboard.writeText(text); b.textContent = 'تم النسخ'; } catch { b.textContent = 'تعذر النسخ'; } setTimeout(() => { b.textContent = 'نسخ'; }, 1500); } }, 'نسخ'); return b; };
+  const bankBox = b => b ? el('div', { class: 'bank' }, el('h3', {}, 'حوّل المبلغ إلى هذا الحساب'), [['اسم المستفيد', b.beneficiary], ['البنك', b.bank], ['رقم الآيبان', b.iban, true], ['رقم الحساب', b.account_number, true]].filter(x => x[1])
+    .map(([k, v, ltr]) => el('div', { class: 'line' }, el('div', {}, el('span', {}, k), el('b', {}, ltr ? el('bdi', {}, k === 'رقم الآيبان' ? v.replace(/(.{4})(?=.)/g, '$1 ') : v) : v)), copyButton(v, k)))) : el('p', { class: 'msg info' }, 'سنتواصل معك ببيانات التحويل.');
+  const count = n => n === 1 ? 'أداة واحدة' : n === 2 ? 'أداتين' : n + (n <= 10 ? ' أدوات' : ' أداة');
+  const closeBuy = text => el('button', { type: 'button', class: 'alt', onclick: () => $('buy').close() }, text);
+  const openBuy = async (org, draw) => { say(''); try { const info = await busy('جارٍ التحميل', () => rpc('web_purchase_info', { p_org: org.id })); $('buy').replaceChildren(draw(info)); $('buy').showModal(); } catch (e) { say(message(e)); } };
+  // Requests already sent: the customer may come back for the bank details.
+  const pendingBox = org => openBuy(org, info => el('div', {}, el('h2', { id: 'buyTitle' }, 'طلبات قيد المراجعة'), el('div', { class: 'sum' }, info.pending.map(p => el('div', {}, el('span', {}, p.tools), el('b', {}, money(p.total))))), bankBox(info.bank), closeBuy('إغلاق')));
+  const buy = (org, t) => openBuy(org, info => {
+    const err = el('div', { role: 'alert' }), btn = el('button', { type: 'submit', disabled: true }, 'إرسال طلب الشراء'), sum = el('div', { class: 'sum', 'aria-live': 'polite' }); let quote = null, turn = 0;
+    const boxes = info.tools.map(x => el('input', { type: 'checkbox', value: x.code, checked: x.code === t.code, onchange: () => price() })), chosen = () => boxes.filter(b => b.checked).map(b => b.value);
+    // The amount always comes from the server; an answer to an older choice is ignored.
+    async function price() {
+      const mine = ++turn, codes = chosen(); quote = null; btn.disabled = true; err.replaceChildren();
+      if (!codes.length) return sum.replaceChildren(el('p', { class: 'hint' }, 'اختر أداة واحدة على الأقل.'));
+      sum.replaceChildren(el('p', { class: 'hint' }, 'جارٍ حساب المبلغ...'));
       try {
-        await busy('جارٍ إرسال طلب الشراء', () => rpc('request_purchase', { p_org: org.id, p_tool: t.code, p_reference: v.reference || null, p_note: v.note || null }));
-        $('buy').close(); await route(); say('وصل طلبك. نراجعه ونفعّل الأداة بعد تأكيد الحوالة.', true);
-      } catch (e) { err.replaceChildren(el('p', { class: 'msg err' }, message(e))); btn.disabled = false; }
-    } }, el('h2', { id: 'buyTitle' }, 'شراء ' + t.name), el('p', {}, 'المبلغ: ' + money(t.price) + ' لاشتراك سنة واحدة، بحوالة بنكية. تُفعّل الأداة بعد تأكيد الحوالة.'), err,
-      field('رقم مرجع الحوالة (اختياري)', { name: 'reference', maxlength: 100, required: false }),
-      field('ملاحظة (اختياري)', { name: 'note', maxlength: 500, required: false }),
-      el('div', { class: 'row' }, btn, el('button', { type: 'button', class: 'alt', onclick: () => $('buy').close() }, 'إلغاء')));
-    $('buy').replaceChildren(f); $('buy').showModal();
-  }
+        const q = await rpc('web_quote', { p_org: org.id, p_tools: codes }); if (mine !== turn) return;
+        quote = q; btn.disabled = false; const free = q.items.filter(x => !x.amount).map(x => x.name);
+        sum.replaceChildren(...[q.discount > 0 && el('div', {}, el('span', {}, 'السعر قبل العرض'), money(q.subtotal)), q.discount > 0 && el('div', {}, el('span', {}, 'مجاناً: ' + free.join('، ')), el('bdi', {}, '-' + money(q.discount))),
+          el('div', { class: 'total' }, el('span', {}, 'المجموع لسنة واحدة'), el('span', {}, money(q.total)))].filter(Boolean));
+      } catch (e) { if (mine !== turn) return; sum.replaceChildren(); err.replaceChildren(el('p', { class: 'msg err' }, message(e))); }
+    }
+    const f = el('form', { onsubmit: async ev => {
+      ev.preventDefault(); if (!quote || btn.disabled) return; btn.disabled = true; err.replaceChildren();
+      const v = Object.fromEntries(new FormData(f)), lock = on => boxes.forEach(b => { b.disabled = on; }); lock(true);
+      try {
+        await busy('جارٍ إرسال طلب الشراء', () => rpc('web_request_purchase', { p_org: org.id, p_tools: quote.items.map(x => x.code), p_reference: v.reference || null, p_note: v.note || null, p_total: quote.total }));
+        $('buy').close(); await route(); say(info.bank ? 'وصل طلبك. نراجعه ونفعّل الأدوات بعد تأكيد الحوالة.' : 'وصل طلبك. سنتواصل معك ببيانات التحويل.', true);
+      } catch (e) { const text = message(e); lock(false); await price(); err.replaceChildren(el('p', { class: 'msg err' }, text)); }
+    } }, el('h2', { id: 'buyTitle' }, 'طلب شراء'), el('p', { class: 'lead' }, 'اختر الأدوات التي تريدها في طلب واحد. الاشتراك لسنة واحدة، بحوالة بنكية.'),
+      info.offer && el('p', { class: 'msg ok' }, 'العرض: عند شراء ' + count(info.offer.buy) + ' تحصل على ' + count(info.offer.free) + ' مجاناً، وهي الأقل سعراً.'), err,
+      el('div', { class: 'pick', role: 'group', 'aria-label': 'الأدوات' }, info.tools.map((x, i) => el('label', {}, boxes[i], el('span', {}, el('b', {}, x.name), x.until && el('span', { class: 'hint' }, 'تجديد: تبدأ السنة الجديدة في ' + date(x.until))), el('span', {}, money(x.price))))),
+      sum, bankBox(info.bank), field('رقم مرجع الحوالة (اختياري)', { name: 'reference', maxlength: 100, required: false }), field('ملاحظة (اختياري)', { name: 'note', maxlength: 500, required: false }), el('div', { class: 'row' }, btn, closeBuy('إلغاء')));
+    price(); return f;
+  });
 
   async function route() {
     const { data: { session } } = await sb.auth.getSession();
