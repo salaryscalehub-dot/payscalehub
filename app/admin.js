@@ -55,7 +55,7 @@
     const { data, error } = await sb.functions.invoke(name, { body });
     if (!error) return data;
     const reply = await (error.context && error.context.json ? error.context.json().catch(() => null) : null);
-    throw new Error((reply && reply.error) || error.message);
+    throw new Error((reply && reply.error) || (error.context && error.context.message) || error.message);
   }
   // wa.me needs the international number without signs. A local Saudi mobile (05 or 5) gets 966.
   const waNumber = v => { const n = (v || '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/\D/g, '').replace(/^00/, ''); return /^0?5\d{8}$/.test(n) ? '966' + n.replace(/^0/, '') : n; };

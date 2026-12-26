@@ -18,7 +18,9 @@ window.PSH = (function () {
   try { const old = localStorage.getItem(AUTH); if (old) { localStorage.removeItem(AUTH); const id = JSON.parse(old).user.id; localStorage.setItem(of(id), old); localStorage.setItem(LAST, id); } } catch (e) { /* a session from before, unreadable: sign in again */ }
   if (!sessionStorage.getItem(LAST) && localStorage.getItem(LAST)) tab.set(localStorage.getItem(LAST));
   ['pointerdown', 'keydown', 'focus'].forEach(t => addEventListener(t, used, true));
-  const sb = supabase.createClient('https://uraubuuuzzmorphyzwjy.supabase.co', 'sb_publishable___goeHWkzvItToV1LRUbJw_hcIA2kqo', { auth: { storageKey: AUTH, storage } });
+  // A server that is down may never answer, and the waiting window would stay for ever. The longest save allowed by the database is 30 seconds. The name AbortError stops the library from repeating the request three times.
+  const limited = (url, o = {}) => { if (o.signal) return fetch(url, o); const c = new AbortController(); setTimeout(() => c.abort(new DOMException('request timed out', 'AbortError')), 60000); return fetch(url, { ...o, signal: c.signal }); };
+  const sb = supabase.createClient('https://uraubuuuzzmorphyzwjy.supabase.co', 'sb_publishable___goeHWkzvItToV1LRUbJw_hcIA2kqo', { auth: { storageKey: AUTH, storage }, global: { fetch: limited } });
   // The account was signed out in another tab: this one must not keep showing its data. A page with unsaved work asks first, as for any other leaving.
   addEventListener('storage', ev => { const id = tab.get(); if (id && ev.key === of(id) && ev.newValue === null) location.reload(); });
   // Signing out ends the account in this browser only. The library's default ends it on every device, which then falls back to the sign-in screen for no visible reason.
@@ -34,7 +36,8 @@ window.PSH = (function () {
     [/rate limit|too many|security purposes/i, 'محاولات كثيرة خلال وقت قصير. حاول مرة أخرى بعد قليل.'],
     [/password should|weak password|weak_password/i, 'كلمة المرور ضعيفة: 10 خانات على الأقل، وفيها حروف إنجليزية وأرقام.'],
     [/different from the old/i, 'اختر كلمة مرور مختلفة عن السابقة.'],
-    [/failed to fetch|network/i, 'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.'],
+    [/timed out|timeout|aborted/i, 'الخادم لا يستجيب الآن، وقد لا تكون العملية اكتملت. انتظر بضع دقائق، ثم حدّث الصفحة وتأكد قبل إعادة المحاولة.'],
+    [/failed to fetch|failed to send a request|network/i, 'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.'],
     [/expired|invalid.*(token|link|otp)/i, 'انتهت صلاحية الرابط. اطلب رابطاً جديداً.'],
     [/not authorized|sending.*email/i, 'تعذر إرسال رسالة البريد. تواصل مع الدعم.']
   ];

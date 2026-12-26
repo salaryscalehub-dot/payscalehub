@@ -68,7 +68,7 @@
       if (v.company.trim().length < 2) throw new Error('اكتب اسم الشركة.');
       if (v.name.trim().length < 2) throw new Error('اكتب اسمك الكامل.');
       const { data, error } = await sb.functions.invoke('create-account', { body: v });
-      if (error) { const reply = await (error.context && error.context.json ? error.context.json().catch(() => null) : null); throw new Error((reply && reply.error) || error.message); }
+      if (error) { const reply = await (error.context && error.context.json ? error.context.json().catch(() => null) : null); throw new Error((reply && reply.error) || (error.context && error.context.message) || error.message); }
       must(await sb.auth.signInWithPassword({ email: data.email, password: data.password }));
       await route(); say('حسابك جاهز. كلمة المرور الأولى: ' + data.password + '، ويمكنك تغييرها من الرابط أعلى الصفحة.', true);
     }, el('div', { class: 'row' }, swap('لدي حساب بالفعل', login))));
@@ -189,7 +189,7 @@
         await busy('جارٍ إرسال طلب الشراء', () => rpc('web_request_purchase', { p_org: org.id, p_tools: quote.items.map(x => x.code), p_reference: v.reference || null, p_note: v.note || null, p_total: quote.total }));
         $('buy').close(); await route(); say(info.bank ? 'وصل طلبك. نراجعه ونفعّل الأدوات بعد تأكيد الحوالة.' : 'وصل طلبك. سنتواصل معك ببيانات التحويل.', true);
       } catch (e) { const text = message(e); lock(false); await price(); err.replaceChildren(el('p', { class: 'msg err' }, text)); }
-    } }, el('h2', { id: 'buyTitle' }, 'طلب شراء'), el('p', { class: 'lead' }, 'اختر الأدوات التي تريدها في طلب واحد. الاشتراك لسنة واحدة، بحوالة بنكية.'),
+    } }, el('h2', { id: 'buyTitle' }, 'طلب شراء'), el('p', { class: 'lead' }, 'اختر الأدوات التي تريدها في طلب واحد. الاشتراك لسنة واحدة، بحوالة بنكية. السعر شامل ضريبة القيمة المضافة، وتُفتح الأدوات فور موافقتنا على الطلب.'),
       info.offer && el('p', { class: 'msg ok' }, offerText(info.offer)), err,
       el('div', { class: 'pick', role: 'group', 'aria-label': 'الأدوات' }, info.tools.map((x, i) => el('label', {}, boxes[i], el('span', {}, el('b', {}, x.name), x.until && el('span', { class: 'hint' }, 'تجديد: تبدأ السنة الجديدة في ' + date(x.until))), el('span', {}, money(x.price))))),
       sum, bankBox(info.bank), field('رقم مرجع الحوالة (اختياري)', { name: 'reference', maxlength: 100, required: false }, 'إن حوّلت المبلغ فاكتب الرقم هنا، لنجد حوالتك عند المراجعة.'), field('ملاحظة (اختياري)', { name: 'note', maxlength: 500, required: false }), el('div', { class: 'row' }, btn, closeBuy('إلغاء')));
