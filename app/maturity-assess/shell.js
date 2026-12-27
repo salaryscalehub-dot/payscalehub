@@ -59,7 +59,7 @@ window.MATPage = (function () {
     document.body.classList.add('mat-app');
     document.body.append(
       el('aside', { class: 'mat-side' },
-        el('a', { class: 'mat-brand', href: HOME }, el('strong', {}, 'PayScale Hub'), el('span', {}, 'تقييم النضج التشغيلي')), steps,
+        el('a', { class: 'mat-brand', href: HOME }, el('strong', {}, 'PayScale Hub'), el('span', {}, 'تقييم النضج التشغيلي')), el('a', { class: 'all-tools', href: HOME }, el('i', { 'aria-hidden': true }), 'كل الأدوات'), steps,
         el('div', { class: 'mat-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { if (!await mayLeave()) return; await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
       el('main', {}, msg, view));
     if (!view.childNodes.length) view.append(el('div', { class: 'skeleton', role: 'status', 'aria-label': 'جارٍ التحميل' }));

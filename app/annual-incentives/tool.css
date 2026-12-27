@@ -9,8 +9,6 @@ main{max-width:none;width:100%;margin:0;padding:24px 28px 40px}
 .side{background:var(--side);color:var(--side-text);padding:18px 14px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh;overflow:auto;font-size:13px}
 .side a{color:inherit;text-decoration:none}.side :focus-visible{outline-color:var(--side-text)}
 .side-brand{display:flex;gap:10px;align-items:center}.side-brand b{flex:none;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--primary);font-size:18px;line-height:1}.side-brand strong{display:block;font-size:15px;line-height:1.5}.side-brand span,.side-foot{color:var(--side-muted);font-size:12px}
-.side a.all-tools{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:8px 12px;border-radius:var(--radius-s);background:rgba(255,255,255,.14);font-weight:700;font-size:14px}.side a.all-tools:hover{background:rgba(255,255,255,.24);color:var(--side-text)}
-.all-tools i{width:16px;height:16px;flex:none;background:conic-gradient(from 0deg at 7px 7px,transparent 270deg,currentColor 0) 0 0/9px 9px}
 .side nav{display:block;color:var(--side-text)}.side nav a{display:block;padding:8px 12px;border-radius:var(--radius-s)}.side nav a:hover{background:rgba(255,255,255,.1);color:var(--side-text)}.side nav a[aria-current]{font-weight:700;background:var(--primary)}.side nav a.back{border:1px solid rgba(255,255,255,.35);text-align:center;font-weight:600}
 .side-foot{margin-top:auto;border-top:1px solid rgba(255,255,255,.15);padding-top:12px;overflow-wrap:anywhere}.side-foot>*{display:block}
 .side-foot [dir=ltr]{text-align:right}

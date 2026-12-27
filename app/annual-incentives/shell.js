@@ -15,7 +15,7 @@ window.INCPage = (function () {
     document.body.append(
       el('aside', { class: 'side' },
         el('div', { class: 'side-brand' }, el('b', { 'aria-hidden': true }, 'ح'), el('div', {}, el('strong', {}, 'الحوافز السنوية'), el('span', {}, 'دراسات البونص والزيادة السنوية'))),
-        el('a', { class: 'all-tools', href: HOME }, el('i', { 'aria-hidden': true }), 'كل الأدوات'),   // owner's request, 2026-12-27: tried here first, then in every tool
+        el('a', { class: 'all-tools', href: HOME }, el('i', { 'aria-hidden': true }), 'كل الأدوات'),
         nav,
         el('div', { class: 'side-foot' }, orgName, who, el('div', { class: 'links' }, el('a', { href: HOME }, 'لوحة الشركة'),
           el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),

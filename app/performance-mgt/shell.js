@@ -108,6 +108,7 @@ window.PERPage = (function () {
     document.body.append(
       el('aside', { class: 'side' },
         el('a', { class: 'side-head', href: HOME }, el('i', { 'aria-hidden': 'true' }, 'أ'), el('strong', {}, 'إدارة الأداء'), el('span', {}, 'PayScale Hub')),
+        el('a', { class: 'all-tools', href: HOME }, el('i', { 'aria-hidden': true }), 'كل الأدوات'),
         el('p', { class: 'side-title' }, 'مراحل الدراسة'), current !== 'home' && back,
         el('nav', { 'aria-label': 'مراحل الدراسة' }, steps),
         el('div', { class: 'side-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
