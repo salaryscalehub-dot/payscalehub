@@ -41,14 +41,11 @@ INCUI.upload = function ({ sb, study, rows, accept, close, clear }) {
       el('div', { class: 'row' }, put(bad.length ? `نقل كل السجلات (${num(list.length)}) وتصحيحها في الجدول` : `اعتماد ${INCUI.people(good.length, true)}`, list), bad.length > 0 && good.length > 0 && put(`نقل السليمة فقط (${num(good.length)})`, good, 'alt'))].flat().filter(Boolean));
   }
 
-  async function template() {
+  function template() {
+    say('');
     try {
-      const X = await busy('جارٍ تجهيز النموذج', () => script('xlsx.mini.min.js', 'XLSX')), book = X.utils.book_new(), sheet = X.utils.aoa_to_sheet([titles]), sample = [ref.groups[0].code, ref.levels[0]];
-      const help = X.utils.aoa_to_sheet([['العمود', 'المطلوب', 'مثال'], [titles[0], 'لازم، ولا يتكرر', '1001'], [titles[1], 'لازم', 'موظف 1'], [titles[2], 'لازم: كود من القائمة أدناه', sample[0]], [titles[3], 'لازم: الراتب الشهري بالريال، أكبر من صفر', '9500'],
-        [titles[4], 'لازم: سنة ثم شهر ثم يوم بالميلادي', '2020-03-25'], [titles[5], 'لازم: ' + (isBonus ? 'رمز' : 'مستوى') + ' من القائمة أدناه', isBonus ? sample[1].code : sample[1].label], [],
-        ['الدرجات أو الفئات المعتمدة في هذه الدراسة', 'الوصف'], ...ref.groups.map(g => [g.code, g.label]), [], ['مستويات الأداء المعتمدة في هذه الدراسة', 'الوصف'], ...ref.levels.map(p => isBonus ? [p.code, p.label] : [p.label, ''])]);
-      sheet['!cols'] = titles.map((t, i) => ({ wch: i === 1 ? 30 : 20 })); help['!cols'] = [{ wch: 42 }, { wch: 44 }, { wch: 16 }];
-      book.Workbook = { Views: [{ RTL: true }] }; X.utils.book_append_sheet(book, sheet, 'الموظفون'); X.utils.book_append_sheet(book, help, 'تعليمات'); X.writeFile(book, isBonus ? 'نموذج_موظفي_البونص.xlsx' : 'نموذج_موظفي_الزيادة.xlsx');
+      const url = URL.createObjectURL(new Blob([INCCore.template.build(study)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), a = el('a', { href: url, download: isBonus ? 'نموذج_موظفي_البونص.xlsx' : 'نموذج_موظفي_الزيادة.xlsx' });
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (e) { say(message(e)); }
   }
 
