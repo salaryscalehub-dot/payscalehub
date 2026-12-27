@@ -102,7 +102,7 @@
         el('div', { class: 'ask k-blue' }, el('span', { class: 'tile' }, icon('question')), 'هل لدى الموظف أهداف معتمدة؟'),
         el('div', { class: 'box k-red' }, el('span', { class: 'pill' }, 'الطريقة البديلة'), el('h3', {}, 'نتيجة تقييم الأداء'), el('p', {}, 'إذا لم تتوفر أهداف أو مؤشرات معتمدة، يُعتمد على نتيجة تقييم الأداء السنوي.'))), el('p', { class: 'strip k-blue' }, 'في الحالتين يحمل كل موظف رمز مستوى واحداً فقط.')),
       panel({ kind: 'blue', icon: 'table', title: 'مستويات الأداء الفردي ومعاملاتها', hint: 'يمكن تعديل المستويات والمعاملات بما يناسب سياسة المنشأة.' }, editor(rows, [{ key: 'id', title: 'رمز المستوى' }, { key: 'goals', title: 'تحقيق الأهداف ومؤشرات الأداء', wide: true }, { key: 'rating', title: 'نتيجة تقييم الأداء' }, { key: 'factor', title: 'المعامل', num: true }], { add: 'إضافة مستوى', blank: () => ({ id: nextId(), goals: '', factor: '1.00', rating: '' }), changed() {} })),
-      note('amber', 'info', 'ملاحظات مهمة', list(['يُستخدم رمز المستوى نفسه في بيانات الموظفين.', 'إذا كان رمز الموظف غير موجود في هذا الجدول، يظهر خطأً ويجب تصحيحه قبل إتمام الاحتساب.']))],
+      note('blue', 'info', 'ملاحظات مهمة', list(['يُستخدم رمز المستوى نفسه في بيانات الموظفين.', 'إذا كان رمز الموظف غير موجود في هذا الجدول، يظهر خطأً ويجب تصحيحه قبل إتمام الاحتساب.']))],
       saved: 'حُفظت مستويات الأداء الفردي.',
       save: ({ sb }) => { checks.individual(rows); return INCData.saveIndividual(sb, study, { rows }); } };
   };
@@ -168,6 +168,6 @@
         card('purple', 'user', 'معامل الأداء الفردي', 'individual', undefined, table(['الرمز', 'الأهداف ومؤشرات الأداء', 'التقييم', 'المعامل'], rows(r.individualPerformance.rows.map(x => [x.id, x.goalsKPIs || '—', x.performanceRating || '—', num(x.factor)])))),
         card('amber', 'clock', 'مدة الخدمة والأهلية', 'limits', service.enabled, table(['المحدد', 'القيمة'], rows([['الحد الأدنى للخدمة', service.enabled ? num(service.minimumValue) + (service.minimumUnit === 'DAYS' ? ' يوماً' : ' أشهر') : 'غير مطبق'], ['طريقة الاحتساب', 'بنسبة أيام الخدمة الفعلية']])))),
       card('red', 'limits', 'حدود البونص', 'limits', undefined, el('div', { class: 'cols' }, bound('green', 'up', 'الحد الأعلى للبونص', maximumBonus), bound('red', 'down', 'الحد الأدنى للبونص', minimumBonus))),
-      note('amber', 'info', 'ملاحظة', 'لا يُستخدم الحد الأدنى لمنح بونص لموظف غير مؤهل، أو كانت نتيجة أحد معاملات الاحتساب له صفراً. وقد يؤثر العامل المصحح للموازنة على القيمة النهائية.')] };
+      note('blue', 'info', 'ملاحظة', 'لا يُستخدم الحد الأدنى لمنح بونص لموظف غير مؤهل، أو كانت نتيجة أحد معاملات الاحتساب له صفراً. وقد يؤثر العامل المصحح للموازنة على القيمة النهائية.')] };
   };
 })();

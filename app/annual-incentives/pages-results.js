@@ -101,7 +101,7 @@
       el('div', { class: 'cols' }, el('div', { class: 'card choose k-green', oninput: preview }, el('h2', {}, icon('wallet'), 'الموازنة المخصصة'), mode, field, note),
         el('div', { class: 'card' }, el('h2', {}, 'كيف يُحسب العامل المصحح؟'), equation({ t: 'العامل المصحح', k: 'blue' }, '=', { t: 'الموازنة', k: 'plain' }, '÷', { t: 'الإجمالي قبل التصحيح', k: 'plain' }),
           el('ul', {}, [['أقل من 1', 'تُخفض المبالغ لتتوافق مع الموازنة.'], ['يساوي 1', 'لا تتغير المبالغ.'], ['أكبر من 1', 'ترتفع المبالغ لتوزيع كامل الموازنة.'], ['دون موازنة', 'لا يُطبق عامل تصحيح.']].map(([t, x]) => el('li', {}, el('strong', {}, t), ': ' + x))))),
-      remark('amber', 'alert', null, 'يُطبق الحد الأدنى والأعلى قبل العامل المصحح ولا يُعاد تطبيقهما بعده، فقد ينزل المبلغ النهائي عن الحد الأدنى المعتمد.'),
+      remark('blue', 'alert', null, 'يُطبق الحد الأدنى والأعلى قبل العامل المصحح ولا يُعاد تطبيقهما بعده، فقد ينزل المبلغ النهائي عن الحد الأدنى المعتمد.'),
       el('section', { class: 'card flush' }, el('div', { class: 'bar' }, el('h2', {}, icon('users'), `تفاصيل ${w.many} للموظفين`), search, filter), grid.node)], saved: 'حُفظت الموازنة ونتائج الاحتساب.', full: true,
       invalid: () => study.stale, save: ({ sb }) => INCData.saveBudget(sb, study, payload()) };
   };
