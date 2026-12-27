@@ -41,7 +41,7 @@ window.EngInvites = (function () {
     }
     async function addAll() {
       const p = parse(emails.value), x = await act('جارٍ حفظ القائمة', () => EngData.addInvites(study.id, p.valid)); if (!x) return;
-      emails.value = ''; count(); tell(`أُضيف إلى القائمة: ${x.r}` + (p.valid.length > x.r ? `، وموجود من قبل: ${p.valid.length - x.r}` : '') + '.', 'ok');
+      emails.value = ''; count(); say(''); tell(`أُضيف إلى القائمة: ${x.r}` + (p.valid.length > x.r ? `، وموجود من قبل: ${p.valid.length - x.r}` : '') + '.', 'ok');
     }
     // The wording of the mail service (EMP_ENGAGEMENT:survey in send-mail/index.ts), with a button that leads nowhere
     const LINK = /(?:https?:\/\/|www\.)\S+/gi, sent = () => note.value.replace(LINK, '').trim();   // as plain() there

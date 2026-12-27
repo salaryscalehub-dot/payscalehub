@@ -14,11 +14,12 @@ EngPage.start(async ({ sb, org, view, say, study, canEdit, go }) => {
       return el('li', { title: `${day}: ${c}`, tabindex: 0, 'aria-label': `يوم ${day}، عدد المشاركات ${c}` }, el('b', {}, n <= 31 && c ? String(c) : ''), bar, el('span', {}, i % step ? '' : day));
     }));
   }
+  const mailed = () => study.distribution === 'email';   // one way per study: the actions and figures of the other are not shown
   async function draw() {
     const [list, res, invites] = await Promise.all([EngData.questions(sb, study.id), EngData.results(study.id), EngData.inviteTotals(study.id)]), active = list.filter(q => q.active), days = study.published_at ? Math.max(0, Math.round((riyadh(Date.now()) - riyadh(study.published_at)) / DAY)) : 0;
     cells.replaceChildren(fact('المشاركات المكتملة', res.completed, 'الردود التي أُرسلت كاملة', 'check', 'green'), fact('تاريخ النشر', date(study.published_at) || '-', 'أول نشر للاستبيان', 'calendar', 'cyan'), fact('الأيام منذ النشر', days, 'المدة منذ إتاحة الاستبيان', 'clock', 'amber'),
       fact('عدد المحاور', new Set(active.map(q => q.axisNumber)).size, 'المحاور المفعلة', 'layers', 'blue'), fact('عدد الأسئلة', active.length, 'الأسئلة المتاحة للموظفين', 'question', 'violet'), ...(invites.invited ? [fact('المدعوون بالبريد', invites.invited, 'من أُنشئت لهم دعوة، وصلتهم أو لم تصل', 'mail', 'violet'), fact('أجابوا من المدعوين', invites.answered ?? 'أقل من 5', 'من روابطهم الخاصة', 'users', 'green'), fact('نسبة مشاركة المدعوين', invites.answered === null ? '-' : EngCore.participationRate(invites.answered, invites.invited) + '%', 'لا تشمل من أجاب من الرابط العام', 'percent', 'blue')]
-        : [fact('طريقة التوزيع', 'رابط عام', 'لا تُحسب معه نسبة المشاركة', 'link', 'blue')]));
+        : [mailed() ? fact('طريقة التوزيع', 'إرسال بواسطة النظام', 'لم تُرسل الدعوات بعد', 'mail', 'violet') : fact('طريقة التوزيع', 'رابط عام', 'لا تُحسب معه نسبة المشاركة', 'link', 'blue')]));
     total.textContent = res.completed; chart.replaceChildren(bars(res.daily)); buttons();
   }
   const refresh = async () => { say(''); try { await busy('جارٍ تحديث البيانات', async () => { study = await EngData.readStudy(sb, org.id, study.id); await draw(); }); EngPage.drawStudy(org.id, study); } catch (e) { say(message(e)); } };
@@ -32,8 +33,8 @@ EngPage.start(async ({ sb, org, view, say, study, canEdit, go }) => {
   function buttons() {
     const closed = study.status === 'closed', card = (tone, name, title, text, act, attrs) => el(attrs.href ? 'a' : 'button', { class: 'action ' + tone, ...attrs }, tile(name, tone), el('strong', {}, title), el('span', {}, text), el('b', {}, act + ' ←'));
     chip.replaceChildren(EngPage.badge(study.status));
-    actions.replaceChildren(card('blue', 'refresh', 'تحديث البيانات', 'تحميل أحدث المشاركات والمؤشرات المسجلة.', 'تحديث الآن', { onclick: refresh }), ...(closed ? [] : [card('cyan', 'link', 'نسخ رابط الاستبيان', 'نسخ الرابط العام لمشاركته مع الموظفين.', 'نسخ الرابط', { onclick: copy })]),
-      ...(canEdit && !closed ? [card('violet', 'mail', 'الدعوات بالبريد', 'إرسال دعوات خاصة إلى الموظفين ومتابعة حالتها.', 'فتح الدعوات', { href: go('distribution') + '#invites' })] : []),
+    actions.replaceChildren(card('blue', 'refresh', 'تحديث البيانات', 'تحميل أحدث المشاركات والمؤشرات المسجلة.', 'تحديث الآن', { onclick: refresh }), ...(closed || mailed() ? [] : [card('cyan', 'link', 'نسخ رابط الاستبيان', 'نسخ الرابط العام لمشاركته مع الموظفين.', 'نسخ الرابط', { onclick: copy })]),
+      ...(canEdit && !closed && mailed() ? [card('violet', 'mail', 'الدعوات بالبريد', 'إرسال دعوات خاصة إلى الموظفين ومتابعة حالتها.', 'فتح الدعوات', { href: go('distribution') + '#invites' })] : []),
       ...(!canEdit ? [] : [closed ? card('green', 'play', 'إعادة فتح الدراسة', 'العودة إلى استقبال مشاركات جديدة من الرابط نفسه.', 'إعادة الفتح', { id: 'status', onclick: () => change('published') }) : card('red', 'stop', 'إغلاق الدراسة', 'إيقاف استقبال مشاركات جديدة مع الاحتفاظ بجميع البيانات.', 'إغلاق الدراسة', { id: 'status', onclick: () => change('closed') })]));
   }
   await draw();
