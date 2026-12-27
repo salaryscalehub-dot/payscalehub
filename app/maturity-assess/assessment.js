@@ -1,5 +1,5 @@
 // The 19 criteria, one axis at a time, in the table of the Google tool (owner's request, 2026-12-27). Every choice is saved at once; a failed save is shown and taken back.
-MATPage.startStudy(async ({ sb, org, canEdit, view, study, answers, to, lockBar }) => {
+MATPage.startStudy(async ({ sb, org, canEdit, view, study, answers, to }) => {
   const { el, busy, message } = PSH, { AXES } = MATCore.content, { missingCriteria } = MATCore.calc;
   const TOTAL = AXES.reduce((n, a) => n + a.criteria.length, 0), ORDINAL = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس'];
   const saved = { ...answers }, last = {}, queue = {}, failed = {};   // failed: criterion -> message, until it is saved. Pressing the answer that came back keeps it and clears the message.
@@ -27,7 +27,7 @@ MATPage.startStudy(async ({ sb, org, canEdit, view, study, answers, to, lockBar 
       try { if (turn === last[c]) { await MATData.saveResponse(sb, study.id, c, score); saved[c] = score; delete failed[c]; showFailed(c); } }
       catch (e) {
         if (turn === last[c]) { if (saved[c]) answers[c] = saved[c]; else delete answers[c]; mark(c);
-          const why = message(e); failed[c] = `لم تُحفظ إجابة المعيار ${c}. ` + (why.includes('مقفلة') ? 'أُكملت الدراسة من نافذة أخرى فأصبحت مقفلة. حدّث الصفحة.' : why.includes('حدّث الصفحة') ? why : why + ' اخترها مرة أخرى.'); showFailed(c); }
+          const why = message(e); failed[c] = `لم تُحفظ إجابة المعيار ${c}. ` + (why.includes('حدّث الصفحة') ? why : why + ' اخترها مرة أخرى.'); showFailed(c); }
       } finally { waiting--; progress(); MATPage.markSteps(org, answers); }
     });
   }
@@ -50,7 +50,7 @@ MATPage.startStudy(async ({ sb, org, canEdit, view, study, answers, to, lockBar 
       next ? el('button', { class: 'mat-next', onclick: () => { if (!canEdit || check(axis)) go(i + 1); } }, 'التالي')
         : !canEdit ? el('a', { class: 'btn mat-next', href: to('results') }, 'عرض النتيجة العامة') : el('button', { class: 'mat-next', onclick: finish }, 'إنهاء التقييم وعرض النتيجة')),
       el('p', { class: 'hint' }, 'الخطوة التالية: ' + (next ? 'تقييم محور ' + next.name : 'النتيجة العامة')));
-    progress();
+    progress(); MATPage.axis(axis.key, key => go(AXES.findIndex(a => a.key === key)));
   }
   const go = i => { show(i); scrollTo({ top: 0 }); };
 
@@ -75,6 +75,6 @@ MATPage.startStudy(async ({ sb, org, canEdit, view, study, answers, to, lockBar 
   addEventListener('beforeunload', ev => { if (waiting) ev.preventDefault(); });
   MATPage.beforeLeave = async () => { if (!waiting) return true; const before = JSON.stringify(answers); await busy('جارٍ حفظ الإجابات', settled); return JSON.stringify(answers) === before; };
 
-  view.append(MATPage.head('التقييم', canEdit ? 'تُحفظ إجابتك فور اختيارها.' : 'إجابات الدراسة للعرض فقط.', study, state), lockBar || '', tabs, el('div', { class: 'mat-panel' }, title, table, note, foot));
+  view.append(MATPage.head('التقييم', canEdit ? 'تُحفظ إجابتك فور اختيارها، وتستطيع تعديلها في أي وقت.' : 'إجابات الدراسة للعرض فقط.', study, state), tabs, el('div', { class: 'mat-panel' }, title, table, note, foot));
   show(at);
 });

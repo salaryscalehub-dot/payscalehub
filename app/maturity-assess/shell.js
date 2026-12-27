@@ -23,8 +23,16 @@ window.MATPage = (function () {
     const href = (id === 'studies' || study) && url(id, org || '', id === 'studies' ? null : study);
     return el(href ? 'a' : 'span', { class: 'mat-step' + (done.has(id) ? ' is-done' : ''), href: href || null, 'aria-current': id === current && 'page' }, el('b', { 'aria-hidden': 'true' }, done.has(id) ? '✓' : mark), title, done.has(id) && el('span', { class: 'mat-sr' }, '(مكتملة)'));
   };
+  // The four axes stand under the steps that go through them. A page that shows one axis at a time calls MATPage.axis(key, show):
+  // then a press here changes the axis in place, without loading the page again.
+  let shown = null, showAxis = null, answered = new Set(), drawnFor = null;
+  const axes = (id, org) => study && current !== 'studies' && (id === 'assessment' || id === 'axes') ? el('div', { class: 'mat-subs' }, MATCore.content.AXES.map(a => el('a', { class: 'mat-sub', href: url(id, org || '', study, { axis: a.key }),
+    'aria-current': id === current && a.key === shown && 'true', onclick: ev => { if (id !== current || !showAxis || ev.ctrlKey || ev.metaKey || ev.shiftKey) return; ev.preventDefault(); ev.stopPropagation(); showAxis(a.key); } },
+    a.name, id === 'assessment' && answered.has(a.key) && el('span', {}, el('span', { 'aria-hidden': 'true' }, '✓'), el('span', { class: 'mat-sr' }, '(مكتمل)'))))) : '';
+  function axis(key, show) { shown = key; showAxis = show; drawSteps(drawnFor); }
   function drawSteps(org) {
-    steps.replaceChildren(step('studies', 'لوحة الدراسات', '▦', org), el('p', { class: 'mat-side-label' }, 'خطوات الدراسة'), ...PAGES.map((p, i) => step(p.id, p.title, String(i + 1), org)),
+    drawnFor = org;
+    steps.replaceChildren(step('studies', 'لوحة الدراسات', '▦', org), el('p', { class: 'mat-side-label' }, 'خطوات الدراسة'), ...PAGES.flatMap((p, i) => [step(p.id, p.title, String(i + 1), org), axes(p.id, org)]),
       study ? '' : el('p', { class: 'mat-side-label is-hint' }, current === 'setup' ? 'تُفتح المراحل بعد حفظ الإعدادات.' : 'افتح دراسة لتظهر مراحلها.'));
     // on a phone the steps are one scrolling line: bring the current one into view
     centre();
@@ -71,7 +79,7 @@ window.MATPage = (function () {
   }
   const scope = s => s.assessment_target === 'إدارة محددة' ? 'إدارة محددة - ' + s.department_name : s.assessment_target;
   function markSteps(org, answers) {
-    done.clear(); done.add('setup');
+    done.clear(); done.add('setup'); answered = new Set(MATCore.content.AXES.filter(a => !MATCore.calc.missingCriteria(a.key, answers).length).map(a => a.key));
     if (MATCore.content.AXES.every(a => !MATCore.calc.missingCriteria(a.key, answers).length)) done.add('assessment');
     drawSteps(org.id);
   }
@@ -86,8 +94,7 @@ window.MATPage = (function () {
       if (results && open.length) return stop('النتائج تظهر بعد إكمال التقييم', 'بقي ' + open.map(([a, n]) => `${n} في محور ${a.name}`).join('، و') + '.',
         el('a', { class: 'btn', href: url('assessment', org.id, study, { axis: open[0][0].key }) }, 'إكمال التقييم'));
       view.replaceChildren();
-      const locked = loaded.study.status === 'مكتملة';   // a finished study is read-only until reopened
-      await render({ ...ctx, ...loaded, library, canEdit: ctx.canEdit && !locked, lockBar: locked && lockBar(ctx), to: (id, more) => url(id, org.id, study, more) });
+      await render({ ...ctx, ...loaded, library, to: (id, more) => url(id, org.id, study, more) });
     });
   }
   // Question in a dialog. choices: [[answer, text], ...], the first is the main one. Escape gives ''.
@@ -98,18 +105,9 @@ window.MATPage = (function () {
     box.addEventListener('cancel', ev => { ev.preventDefault(); end(''); });
     document.body.append(box); box.showModal();
   });
-  function lockBar({ sb, canEdit }) {
-    const note = el('div', { role: 'alert' }), button = canEdit && el('button', { class: 'alt', onclick: async () => {
-      if (!await ask('إعادة فتح الدراسة', 'تعود الدراسة إلى حالة "قيد التقييم" وتبقى إجاباتها. أنهِ التقييم من جديد بعد التعديل.', [['open', 'إعادة الفتح'], ['', 'إلغاء']])) return;
-      button.disabled = true;
-      try { await PSH.busy('جارٍ إعادة فتح الدراسة', () => MATData.reopenStudy(sb, study)); location.reload(); }
-      catch (e) { button.disabled = false; note.replaceChildren(el('p', { class: 'msg err' }, 'تعذرت إعادة فتح الدراسة. ' + message(e))); }
-    } }, 'إعادة فتح الدراسة');
-    return el('div', { class: 'card mat-lock' }, el('div', {}, el('strong', {}, 'الدراسة مكتملة ومقفلة'), el('p', {}, canEdit ? 'أعد فتحها إن أردت تعديل الإعدادات أو الإجابات.' : 'يعيد فتحها من يملك صلاحية التعديل.')), button, note);
-  }
   // Title of a study page, with the study it belongs to.
   const head = (title, text, study, ...side) => el('div', { class: 'mat-head' }, el('div', {}, el('h1', {}, title), el('p', { class: 'lead' }, text), el('p', { class: 'mat-study' }, study.study_name + ' · ' + scope(study))), side);
   // Previous and next buttons at the end of a page.
   const pager = (...buttons) => el('div', { class: 'mat-pager' }, buttons);
-  return Object.assign(page, { start, startStudy, url, view, scope, markSteps, head, pager, ask, studyId: study });
+  return Object.assign(page, { start, startStudy, url, view, scope, markSteps, axis, head, pager, ask, studyId: study });
 })();

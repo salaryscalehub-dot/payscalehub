@@ -5,7 +5,7 @@
   const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
   const NEW = { study_name: '', organization_type: '', assessment_target: TARGETS[0], department_name: '', assessor_name: '', assessor_title: '', assessment_date: today() };
 
-  function draw({ sb, org, canEdit, view, study, lockBar }) {
+  function draw({ sb, org, canEdit, view, study }) {
     const start = study || NEW, readOnly = !canEdit;
     const text = (name, title, hint, more) => el('div', { class: 'mat-field' }, el('label', { for: name }, title), el('input', { id: name, name, maxlength: 200, value: start[name], placeholder: hint, disabled: readOnly, ...more }));
     const choice = (name, title, values) => el('fieldset', { class: 'mat-field mat-choice', disabled: readOnly }, el('legend', {}, title),
@@ -60,7 +60,7 @@
     view.replaceChildren(
       study ? MATPage.head('إعدادات التقييم', 'البيانات الأساسية للدراسة.', study)
         : el('div', { class: 'mat-head' }, el('div', {}, el('h1', {}, 'إنشاء دراسة جديدة'), el('p', { class: 'lead' }, 'أدخل البيانات الأساسية قبل الانتقال إلى شرح المنهجية وبدء التقييم.'))),
-      lockBar || '', el('div', { class: 'mat-setup' }, form, el('aside', { class: 'card mat-about' }, el('h2', {}, 'تقييم مبني على منهجية تشغيلية واضحة'),
+      el('div', { class: 'mat-setup' }, form, el('aside', { class: 'card mat-about' }, el('h2', {}, 'تقييم مبني على منهجية تشغيلية واضحة'),
         el('p', {}, 'يعتمد التقييم على أربعة محاور رئيسية وتسعة عشر معياراً فرعياً، بهدف قياس مستوى النضج الحالي وتحديد الفجوات القابلة للتحسين.'),
         el('dl', {}, [['4', 'محاور'], ['19', 'معياراً'], ['5', 'مستويات نضج']].map(([n, t]) => el('div', {}, el('dt', {}, n), el('dd', {}, t)))))));
   }
