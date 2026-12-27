@@ -5,10 +5,10 @@ MATPage.startStudy(async ({ view, study, answers, library, to }) => {
   const [axisBox, axis] = select('المحور', [['all', 'جميع المحاور'], ...MATCore.content.AXES.map(a => [a.name, a.name])]);
   const [sortBox, sort] = select('الترتيب', [['priority', 'حسب الأولوية'], ['axis', 'حسب المحور'], ['count', 'حسب عدد التوصيات']]);
   const totals = el('div', { class: 'mat-kpis' }), list = el('div', { class: 'mat-list' }), more = el('div', { class: 'card scroll' });
-  const kpi = (t, n) => el('div', { class: 'card mat-kpi' }, el('span', {}, t), el('strong', {}, String(n)));
+  const kpi = (t, n, look) => el('div', { class: 'card mat-kpi is-' + look }, el('span', {}, t), el('strong', {}, String(n)));
   function draw() {
     const v = calc.initiativesView(all, axis.value, sort.value), t = v.totals;
-    totals.replaceChildren(kpi('إجمالي المبادرات', t.total), kpi('عالية الأولوية', t.high), kpi('متوسطة الأولوية', t.medium), kpi('منخفضة الأولوية', t.low));
+    totals.replaceChildren(kpi('إجمالي المبادرات', t.total, 'total'), kpi('عالية الأولوية', t.high, 'high'), kpi('متوسطة الأولوية', t.medium, 'medium'), kpi('منخفضة الأولوية', t.low, 'low'));
     list.replaceChildren(...v.mainInitiatives.map((x, i) => el('article', { class: 'card mat-initiative' }, el('b', { class: 'mat-number' }, calc.number(i)), el('div', {}, el('h2', {}, x.initiativeName),
       el('div', { class: 'mat-tags' }, el('span', { class: 'mat-axis-name' }, 'المحور: ' + x.axis), priority(x.priority)),
       el('details', {}, el('summary', {}, `التوصيات المرتبطة (${x.recommendations.length})`), el('ul', {}, x.recommendations.map(r => el('li', {}, r.recommendation))))))));

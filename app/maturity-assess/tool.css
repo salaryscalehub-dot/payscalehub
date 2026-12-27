@@ -124,6 +124,9 @@ a.mat-step{color:var(--side-text)}a.mat-step:hover{background:rgb(255 255 255/.0
 .mat-hero .mat-bar{height:13px;background:rgb(255 255 255/.22)}.mat-hero .mat-bar i{background:var(--side-done)}.mat-hero .mat-level{background:rgb(255 255 255/.16);color:#fff}
 .mat-hero .mat-scale{color:var(--side-text)}.mat-hero .mat-scale li{border-color:rgb(255 255 255/.45)}.mat-hero .mat-scale b{color:#fff}
 .mat-hero-level{margin:0 0 6px}.mat-hero-foot{display:flex;justify-content:space-between;align-items:center;margin:10px 0 0;font-size:13px;color:var(--side-text)}.mat-hero-foot bdi{font-size:18px;font-weight:700;color:#fff}
+/* totals of the initiatives, coloured like the Google tool's boxes */
+.mat-kpi[class*=is-]{--tint:var(--teal);background:color-mix(in srgb,var(--tint) 13%,white);border-color:color-mix(in srgb,var(--tint) 30%,white);border-radius:18px;padding:18px;text-align:center}.mat-kpi[class*=is-] span{color:var(--text)}.mat-kpi[class*=is-] strong{font-size:28px;color:var(--side)}
+.mat-kpi.is-high{--tint:var(--danger)}.mat-kpi.is-medium{--tint:var(--warning)}.mat-kpi.is-low{--tint:var(--success)}
 /* one colour for each axis */
 .ax-operations{--axis:#007E9C}.ax-organization{--axis:#A86400}.ax-governance{--axis:#5447C9}.ax-tools{--axis:#C0265E}
 .mat-ax>span:first-child,a.mat-ax:hover>span:first-child,.mat-axis-title{color:var(--axis);font-weight:700}.mat-ax .mat-bar i{background:var(--axis)}
