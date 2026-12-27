@@ -1,6 +1,7 @@
 // "Upload your employees' file" on the employees page. The file is read and checked in the browser, and nothing is stored before the page is saved.
-// ctx: { sb, study, rows(): the rows in the table now, accept(rows, name), close(), clear(): removes the page's last error }
-INCUI.upload = function ({ sb, study, rows, accept, close, clear }) {
+// ctx: { sb, study, rows(): the rows in the table now, accept(rows, name), close(), clear(): removes the page's last error,
+//        waiting({ rows, wrong, name } or null): a checked file that nobody accepted yet }
+INCUI.upload = function ({ sb, study, rows, accept, close, clear, waiting }) {
   const { el, busy, message } = PSH, { num, script } = INCUI, people = INCCore.people, checks = INCCore.checks, isBonus = study.studyType === 'Bonus', ref = checks.reference(study), key = checks.performanceKey(study), MB = 10;
   const titles = Object.values(people.FIELDS).map(f => f[0]), feedback = el('div', { class: 'feedback', role: 'alert' }), result = el('div', { class: 'file-result' }); let reading = false;
   const say = (text, kind, ...more) => feedback.replaceChildren(text ? el('div', { class: 'msg ' + (kind || 'err') }, text, more) : '');
@@ -19,7 +20,7 @@ INCUI.upload = function ({ sb, study, rows, accept, close, clear }) {
     try { return (await readXlsx(new Blob([bytes]))).map(s => s.data); } catch (e) { throw new Error('تعذرت قراءة ملف إكسل. افتحه في إكسل واحفظه من جديد بصيغة xlsx، ثم ارفعه.'); }
   }
   async function read(file) {
-    if (reading) return; reading = true; say(''); clear(); result.replaceChildren();
+    if (reading) return; reading = true; waiting(null); say(''); clear(); result.replaceChildren();
     try {
       if (await INCData.needsNewPassword(sb)) return say('لحماية بيانات موظفيك، غيّر كلمة المرور الأولى مرة واحدة قبل رفع الملف، ثم عد إلى هذه الصفحة. ', 'info', el('a', { href: '../#password' }, 'تغيير كلمة المرور'));
       const r = await busy('جارٍ قراءة الملف وفحصه', async () => people.fromFile(study, await tablesOf(file)));
@@ -31,6 +32,7 @@ INCUI.upload = function ({ sb, study, rows, accept, close, clear }) {
     const good = list.filter(x => !x.why.length), bad = list.filter(x => x.why.length), now = rows(), count = (label, n, cls) => el('div', { class: 'count ' + (cls || '') }, el('b', {}, num(n)), label);
     const spread = (options, field) => options.map(o => [o, good.filter(x => x.row[field] === o.code).length]).filter(x => x[1]).map(([o, n]) => `${o.label} (${num(n)})`).join('، ');
     const put = (label, chosen, cls) => el('button', { type: 'button', class: cls, onclick: () => accept(chosen.map(x => x.row), name) }, label), diff = people.compare(list.map(x => x.row), now, key);
+    waiting(bad.length || diff.added || diff.changed || diff.removed ? { rows: list.map(x => x.row), wrong: bad.length, name } : null);
     result.replaceChildren(...[el('h3', {}, 'نتيجة فحص الملف'), el('p', { class: 'hint' }, 'الملف: ', el('bdi', {}, name)),
       el('div', { class: 'file-counts' }, count('سجل في الملف', list.length), count('سجل سليم', good.length, 'ok'), count('سجل يحتاج تصحيحاً', bad.length, bad.length ? 'bad' : ''), count('في الجدول الآن', now.length)),
       notes.length > 0 && el('ul', { class: 'msg warn file-notes' }, notes.map(t => el('li', {}, t))),

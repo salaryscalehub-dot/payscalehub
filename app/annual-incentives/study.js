@@ -1,7 +1,7 @@
 // One study: its steps in the sidebar, moving between pages, and saving. Pages are in pages-*.js and return
 // { lead, body, save(ctx) → new version, saved: message, form: true when all inputs are settings, full: true when saving changes more than the study row, invalid(), actions, close() }.
 INCPage.start(async ({ sb, org, view, say, nav }) => {
-  const { el, busy, message } = PSH, { TYPES, period, tag, tile, ask } = INCUI, canEdit = org.role !== 'viewer', asked = new URLSearchParams(location.search), id = asked.get('study') || '';
+  const { el, busy, message } = PSH, { TYPES, period, tag, tile, ask, choose, num, people: count } = INCUI, canEdit = org.role !== 'viewer', asked = new URLSearchParams(location.search), id = asked.get('study') || '';
   let study = /^[0-9a-f-]{36}$/i.test(id) ? await INCData.load(sb, id) : null;
   if (!study || study.orgId !== org.id) return view.replaceChildren(el('div', { class: 'card' }, el('h1', {}, 'الدراسة غير موجودة'), el('p', {}, 'لا توجد هذه الدراسة في شركتك. افتحها من قائمة الدراسات.'), el('div', { class: 'row' }, el('a', { class: 'btn', href: './?org=' + org.id }, 'العودة إلى الدراسات'))));
 
@@ -56,23 +56,36 @@ INCPage.start(async ({ sb, org, view, say, nav }) => {
   }
 
   const leave = () => !dirty || ask('تعديلات غير محفوظة', 'في هذه الصفحة تعديلات لم تُحفظ. إذا غادرتها الآن فستفقدها.', 'مغادرة دون حفظ', 'البقاء في الصفحة');
-  async function go(key, note) { if (!await leave()) return; show(key, note); history.pushState(null, '', href(steps[at].key)); view.querySelector('h1').focus({ preventScroll: true }); }
+  // A file was uploaded and checked, but its employees were not accepted: never leave without saying so. '' = stay, 'save' = accepted, save and go on.
+  async function uploaded() {
+    const f = page && page.pending && page.pending(); if (!f) return 'go';
+    const answer = await choose('لم تعتمد ملف الموظفين الجديد', [`رفعت الملف «${f.name}» وفيه ${count(f.rows.length)}، ولم تضغط زر اعتماده. ${f.now ? 'إذا تابعت الآن فستبقى بيانات الموظفين القديمة كما هي.' : 'إذا غادرت الآن فلن يُحفظ أي موظف.'}`, f.wrong && `في الملف سجلات تحتاج تصحيحاً، وعددها ${num(f.wrong)}. عند اعتماده تظهر لك في الجدول لتصحيحها قبل الحفظ.`].filter(Boolean),
+      [['new', f.wrong ? 'اعتماد البيانات الجديدة وتصحيحها' : 'اعتماد البيانات الجديدة والمتابعة'], ['old', f.now ? 'المتابعة بالبيانات القديمة' : 'تجاهل الملف والمتابعة'], ['', 'البقاء في الصفحة']]);
+    if (answer === 'old') { f.drop(); return 'go'; }
+    if (answer === 'new') { f.accept(); return page.invalid() ? '' : 'save'; }
+    return '';
+  }
+  async function go(key, note) { const file = await uploaded(); if (!file) return; if (file === 'save') return store(key); if (!await leave()) return; show(key, note); history.pushState(null, '', href(steps[at].key)); view.querySelector('h1').focus({ preventScroll: true }); }
 
   primary.onclick = async () => {
-    const next = steps[at + 1], note = page.saved; if (!unsaved()) return go(next.key);
-    problem.replaceChildren();
+    const next = steps[at + 1]; if (!await uploaded()) return;
+    return unsaved() ? store(next.key) : go(next.key);
+  };
+  // Saves the page, then opens another one
+  async function store(key) {
+    const note = page.saved; problem.replaceChildren();
     try {
       let version; await busy('جارٍ حفظ البيانات', async () => {
         version = await page.save({ sb });
-        try { settle(await (page.full ? INCData.load(sb, study.studyId) : INCData.reload(sb, study, version))); } catch (e) { dirty = false; location.href = href(next.key); }   // saved, but the new copy did not arrive
+        try { settle(await (page.full ? INCData.load(sb, study.studyId) : INCData.reload(sb, study, version))); } catch (e) { dirty = false; location.href = href(key); }   // saved, but the new copy did not arrive
       });
-      dirty = false; await go(next.key, note);
+      dirty = false; await go(key, note);
     } catch (e) {
       problem.replaceChildren(el('p', { class: 'msg err' }, message(e), e && e.code === 'PT409' && el('button', { type: 'button', class: 'link', onclick: () => { dirty = false; location.reload(); } }, 'تحميل آخر نسخة'))); problem.scrollIntoView({ block: 'nearest' });
     }
-  };
-  addEventListener('beforeunload', ev => { if (dirty) ev.preventDefault(); });
-  addEventListener('popstate', async () => { const key = new URLSearchParams(location.search).get('page'); if (await leave()) show(key); else history.pushState(null, '', href(steps[at].key)); });
+  }
+  addEventListener('beforeunload', ev => { if (dirty || (page && page.pending && page.pending())) ev.preventDefault(); });
+  addEventListener('popstate', async () => { const key = new URLSearchParams(location.search).get('page'); if (page && page.pending && page.pending()) { history.pushState(null, '', href(steps[at].key)); return go(key); } if (await leave()) show(key); else history.pushState(null, '', href(steps[at].key)); });
 
   settle(study);
   const first = asked.get('page') || (steps.find(s => s.done && !s.done(study)) || steps[steps.length - 1]).key;

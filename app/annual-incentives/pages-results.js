@@ -54,13 +54,15 @@
       rows.splice(0, rows.length, ...result.rows); search.value = ''; onlyBad = false; touch(); show(); const wrong = check();
       say([`${source}: أضيف ${num(result.added)} وحُدّث ${num(result.updated)}.`, result.absent && `بقي ${num(result.absent)} من موظفي الدراسة ليسوا في القائمة، واحذفهم إن لزم.`, wrong && `سجلات تحتاج إلى إكمال: ${num(wrong)}.`, 'لم تُحفظ الصفحة بعد.'].filter(Boolean).join(' '), 'info');
     }
-    const slot = el('div'), closeUpload = () => { slot.replaceChildren(); opener.hidden = false; }, opener = el('button', { type: 'button', onclick: () => { openUpload(); slot.scrollIntoView({ block: 'nearest' }); } }, 'رفع ملف موظفين');
+    let file = null;   // a checked file that was not accepted yet
+    const slot = el('div'), closeUpload = () => { file = null; slot.replaceChildren(); opener.hidden = false; }, opener = el('button', { type: 'button', onclick: () => { openUpload(); slot.scrollIntoView({ block: 'nearest' }); } }, 'رفع ملف موظفين');
     function openUpload() {
       opener.hidden = true;
-      slot.replaceChildren(INCUI.upload({ sb, study, rows: () => rows, close: closeUpload, clear, accept(list, name) {
+      slot.replaceChildren(INCUI.upload({ sb, study, rows: () => rows, close: closeUpload, clear, waiting: f => { file = f; }, accept }));
+    }
+    function accept(list, name) {
         rows.splice(0, rows.length, ...list); search.value = ''; onlyBad = false; closeUpload(); touch(); const wrong = check(); onlyBad = wrong > 0; show(); scrollTo(0, 0);
         say([`انتقل إلى الجدول ${people(list.length)} من الملف «${name}».`, wrong && `يحتاج ${num(wrong)} منهم إلى تصحيح، ويظهرون الآن وحدهم.`, 'لم تُحفظ الصفحة بعد: اضغط زر الحفظ في أسفلها.'].filter(Boolean).join(' '), 'info');
-      } }));
     }
     if (canEdit && !rows.length) openUpload();
     function pasteBox() {
@@ -77,6 +79,7 @@
     return { lead: 'موظفو هذه الدراسة ودرجاتهم ورواتبهم ومستويات أدائهم. ارفعهم من ملف، أو أدخلهم في الجدول.', body: [study.unmatched > 0 && el('p', { class: 'msg warn' }, `تغيّرت الإعدادات، ويحتاج ${people(study.unmatched)} إلى مجموعة أو مستوى أداء معتمد.`), slot,
       el('section', { class: 'card flush people' }, el('div', { class: 'bar' }, search, bad, canEdit && opener, canEdit && el('button', { type: 'button', class: 'go', onclick: add }, 'إضافة موظف'), canEdit && el('button', { type: 'button', class: 'alt', onclick: pasteBox }, 'إدخال جماعي من إكسل')), counts, reason, grid.node)],
       invalid: () => rows.length > 0 && check() > 0, saved: 'حُفظت بيانات الموظفين.', full: true,
+      pending: () => file && { ...file, now: rows.length, accept: () => accept(file.rows, file.name), drop: closeUpload },
       save: ({ sb }) => { const wrong = check(); if (wrong) { onlyBad = true; search.value = ''; show(); throw new Error(`صحح السجلات المخالفة قبل الحفظ، وعددها ${num(wrong)}. تظهر الآن في الجدول وحدها.`); } return INCData.saveEmployees(sb, study, rows); } };
   };
 

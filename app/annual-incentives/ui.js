@@ -61,10 +61,17 @@ window.INCUI = (function () {
     document.body.append(box); box.showModal();
   });
 
+  // options: [[value, label]], the first one highlighted. Resolves to the chosen value, or '' when the box is closed.
+  const choose = (title, body, options) => new Promise(done => {
+    let answer = ''; const box = el('dialog', { 'aria-labelledby': 'choose_title', onclose: () => { box.remove(); done(answer); } }, el('h2', { id: 'choose_title' }, title), body.map(t => el('p', {}, t)),
+      el('div', { class: 'stack' }, options.map(([value, text], i) => el('button', { type: 'button', class: i ? 'alt' : null, onclick: () => { answer = value; box.close(); } }, text))));
+    document.body.append(box); box.showModal();
+  });
+
   // Libraries are loaded only when a file is read or written
   const scripts = {};
   const script = (src, name) => scripts[src] = scripts[src] || new Promise((done, failed) => document.head.append(el('script', { src: 'vendor/' + src, onload: () => done(window[name]), onerror: () => { delete scripts[src]; failed(new Error('تعذر تجهيز مكتبة ملفات إكسل. حاول مرة أخرى.')); } })));
 
-  return { script, TYPES, period, num, percent, people, digits, tag, table, icon, tile, metric, panel, explain, trio, note, equation, toggle, list, choice, paged, ask };
+  return { script, TYPES, period, num, percent, people, digits, tag, table, icon, tile, metric, panel, explain, trio, note, equation, toggle, list, choice, paged, ask, choose };
 })();
 window.INCPages = {};
