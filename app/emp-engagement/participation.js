@@ -14,7 +14,7 @@ EngPage.start(async ({ sb, org, view, say, study, canEdit, go }) => {
       return el('li', { title: `${day}: ${c}`, tabindex: 0, 'aria-label': `يوم ${day}، عدد المشاركات ${c}` }, el('b', {}, n <= 31 && c ? String(c) : ''), bar, el('span', {}, i % step ? '' : day));
     }));
   }
-  const mailed = () => study.distribution === 'email';   // one way per study: the actions and figures of the other are not shown
+  const mailed = () => study.distribution === 'email';   // the actions follow the way chosen now; invited people are counted whenever there are any
   async function draw() {
     const [list, res, invites] = await Promise.all([EngData.questions(sb, study.id), EngData.results(study.id), EngData.inviteTotals(study.id)]), active = list.filter(q => q.active), days = study.published_at ? Math.max(0, Math.round((riyadh(Date.now()) - riyadh(study.published_at)) / DAY)) : 0;
     cells.replaceChildren(fact('المشاركات المكتملة', res.completed, 'الردود التي أُرسلت كاملة', 'check', 'green'), fact('تاريخ النشر', date(study.published_at) || '-', 'أول نشر للاستبيان', 'calendar', 'cyan'), fact('الأيام منذ النشر', days, 'المدة منذ إتاحة الاستبيان', 'clock', 'amber'),

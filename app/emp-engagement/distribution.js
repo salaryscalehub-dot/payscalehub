@@ -1,8 +1,8 @@
 // The way of distribution, the preview and publishing, then what belongs to the chosen way only (Distribution.html in the Google tool). Invitations by email are in invites.js.
 EngPage.start(async ({ org, view, say, study, canEdit, go }) => {
-  const { el, busy, message } = PSH, { icon, tile, pageHead, cardHead } = EngIcons, draft = study.status === 'draft', invites = canEdit && await EngInvites.section({ org, study, say });
+  const { el, busy, message } = PSH, { icon, tile, pageHead, cardHead } = EngIcons, draft = study.status === 'draft', closed = study.status === 'closed', invites = canEdit && await EngInvites.section({ org, study, say });
   const url = el('input', { id: 'link', dir: 'ltr', readonly: true, value: EngData.surveyLink(study.link_token) }), copy = el('button', { type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(url.value); say('نُسخ رابط الاستبيان.', 'ok'); } catch { url.select(); say('تعذر النسخ تلقائياً. الرابط محدد، فانسخه يدوياً.', 'warn'); } } }, 'نسخ الرابط');
-  // One way per study, chosen while it is a draft. The choice is saved at once; the server refuses a change after publishing.
+  // One way is shown at a time and it can change until the study is closed (the server refuses it then). The choice is saved at once; what was already sent or shared keeps working.
   let method = study.distribution || (draft ? null : 'link'), seen = false; const note = el('p', { class: 'publish-note' }), panel = el('div');
   const preview = el('a', { class: 'btn alt outline', target: '_blank', href: go('survey'), onclick: () => { seen = true; draw(); } }, icon('eye'), 'معاينة الاستبيان');
   const publish = draft && canEdit && el('button', { id: 'next', onclick: async () => {
@@ -12,7 +12,7 @@ EngPage.start(async ({ org, view, say, study, canEdit, go }) => {
   const METHODS = [['link', 'link', 'blue', ['paid', 'الخيار الموصى به'], 'رابط عام', 'ينشئ النظام رابطاً عاماً للاستبيان، ويشاركه مسؤول الدراسة مع الموظفين بالطريقة التي يفضلها.', ['لا يتطلب قائمة بريد إلكتروني.', 'يستطيع أي موظف لديه الرابط المشاركة.', 'الحقول المطلوبة يعبئها الموظف بنفسه.']],
     ['email', 'mail', 'violet', ['trial', 'يخضع لحدود الإرسال'], 'إرسال بواسطة النظام', 'يرسل النظام رسالة بريد إلكتروني إلى كل موظف في القائمة، وفيها رابط خاص به.', ['الرابط الخاص يُستعمل مرة واحدة.', 'تُحسب نسبة مشاركة المدعوين.', 'يمكن تعديل نص الرسالة قبل الإرسال.']]];
   const cards = METHODS.map(([id, name, tone, [badge, label], title, text, points]) => {
-    const radio = el('input', { type: 'radio', name: 'method', value: id, disabled: !draft || !canEdit, onchange: () => choose(id) });
+    const radio = el('input', { type: 'radio', name: 'method', value: id, disabled: closed || !canEdit, onchange: () => choose(id) });
     return { id, radio, node: el('label', { class: 'method ' + tone }, el('div', { class: 'method-top' }, tile(name, tone), radio), el('span', { class: 'tag flat ' + badge }, label), el('strong', {}, title), el('p', {}, text), el('ul', { class: 'checks' }, points.map(t => el('li', {}, t)))) };
   });
   async function choose(id) { say(''); try { await busy('جارٍ حفظ الطريقة', () => EngData.setDistribution(study.id, id)); method = id; } catch (e) { say(message(e)); scrollTo(0, 0); } draw(); }
@@ -34,7 +34,7 @@ EngPage.start(async ({ org, view, say, study, canEdit, go }) => {
   view.replaceChildren(pageHead('send', 'توزيع الاستبيان', 'اختر الطريقة التي تريد استخدامها لإتاحة الاستبيان للموظفين.'), draft ? '' : el('p', { class: 'msg ' + status[1] }, status[0]),
     draft ? el('section', { class: 'card advice' }, el('h2', {}, tile('check'), 'ننصح باستخدام الرابط العام لتوزيع الاستبيان'), el('p', {}, 'الرابط العام هو الخيار الأبسط والأكثر موثوقية. يمكنك مشاركته عبر البريد الداخلي أو أي وسيلة تواصل تستخدمها الجهة، دون التقيد بحصص إرسال البريد أو احتمال وصول الرسائل إلى البريد غير المرغوب.'),
       el('ul', { class: 'checks' }, ['لا يعتمد على حصة إرسال يومية.', 'يمكن مشاركته عبر أكثر من قناة.'].map(t => el('li', {}, t)))) : '',
-    el('section', { class: 'card' }, cardHead('send', 'طريقة توزيع الاستبيان', draft ? 'اختر طريقة واحدة. يمكنك تغييرها ما دامت الدراسة في حالة مسودة.' : 'لا تتغير الطريقة بعد نشر الاستبيان.'), el('div', { class: 'methods', role: 'radiogroup', 'aria-label': 'طريقة توزيع الاستبيان' }, cards.map(c => c.node))),
+    el('section', { class: 'card' }, cardHead('send', 'طريقة توزيع الاستبيان', draft ? 'اختر طريقة التوزيع. يمكنك تغييرها لاحقاً ما دامت الدراسة غير مغلقة.' : closed ? 'لا تتغير الطريقة والدراسة مغلقة.' : 'يمكنك التنقل بين الطريقتين ما دامت الدراسة غير مغلقة. ما أرسلته أو شاركته من قبل يبقى عاملاً.'), el('div', { class: 'methods', role: 'radiogroup', 'aria-label': 'طريقة توزيع الاستبيان' }, cards.map(c => c.node))),
     panel,
     el('section', { class: 'card publish-bar' }, preview, publish || !draft && el('a', { class: 'btn', href: go('participation') }, 'متابعة المشاركة'), publish && note));
   draw();
