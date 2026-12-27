@@ -1,10 +1,10 @@
-// The 19 criteria, one axis at a time. Every choice is saved at once; a failed save is shown and taken back.
+// The 19 criteria, one axis at a time, in the table of the Google tool (owner's request, 2026-12-27). Every choice is saved at once; a failed save is shown and taken back.
 MATPage.startStudy(async ({ sb, org, canEdit, view, study, answers, to, lockBar }) => {
   const { el, busy, message } = PSH, { AXES } = MATCore.content, { missingCriteria } = MATCore.calc;
   const TOTAL = AXES.reduce((n, a) => n + a.criteria.length, 0), ORDINAL = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس'];
   const saved = { ...answers }, last = {}, queue = {}, failed = {};   // failed: criterion -> message, until it is saved. Pressing the answer that came back keeps it and clears the message.
   let waiting = 0, at = Math.max(0, AXES.findIndex(a => a.key === new URLSearchParams(location.search).get('axis')));
-  const tabs = el('div', { class: 'mat-tabs', role: 'group', 'aria-label': 'محاور التقييم' }), table = el('div'), note = el('div', { role: 'alert' }), foot = el('div'), state = el('span', { class: 'mat-state', role: 'status' });
+  const tabs = el('div', { class: 'mat-tabs', role: 'group', 'aria-label': 'محاور التقييم' }), table = el('div', { class: 'mat-levels' }), title = el('div'), note = el('div', { role: 'alert' }), foot = el('div'), state = el('span', { class: 'mat-state', role: 'status' });
 
   function progress() {
     tabs.replaceChildren(...AXES.map((a, i) => { const left = missingCriteria(a.key, answers).length;
@@ -35,18 +35,21 @@ MATPage.startStudy(async ({ sb, org, canEdit, view, study, answers, to, lockBar 
   function show(i) {
     at = i; const axis = AXES[i], next = AXES[i + 1]; note.replaceChildren();
     history.replaceState(null, '', to('assessment', { axis: axis.key }));
-    table.replaceChildren(...axis.criteria.map(c => {
-      const row = el('fieldset', { class: 'mat-criterion card', 'data-criterion': c.id, disabled: !canEdit }, el('legend', {}, el('b', {}, c.id), ' ' + c.name),
-        el('div', {}, c.levels.map((text, n) => el('label', {}, el('input', { type: 'radio', name: 'c' + c.id, value: n + 1, checked: answers[c.id] === n + 1, onchange: () => choose(c.id, n + 1, row),
+    title.replaceChildren(el('p', { class: 'mat-step-tag' }, 'محور التقييم ' + ORDINAL[i]), el('h2', {}, 'تقييم محور ' + axis.name),
+      el('p', { class: 'lead' }, `قيّم مستوى النضج لكل معيار من معايير محور ${axis.name} من خلال اختيار الدرجة الأنسب من 1 إلى 5.`));
+    table.replaceChildren(el('div', { class: 'mat-levels-head', 'aria-hidden': 'true' }, el('span', {}, '#'), el('span', {}, 'المعيار'), ORDINAL.map(o => el('span', {}, 'المستوى ' + o))), ...axis.criteria.map(c => {
+      const row = el('fieldset', { class: 'mat-criterion', 'data-criterion': c.id, disabled: !canEdit, 'aria-label': `${c.id} ${c.name}` }, el('div', { class: 'mat-cell' }, c.id), el('div', { class: 'mat-cell' }, c.name),
+        c.levels.map((text, n) => el('label', {}, el('input', { type: 'radio', name: 'c' + c.id, value: n + 1, checked: answers[c.id] === n + 1, onchange: () => choose(c.id, n + 1, row),
           onclick: () => { if (failed[c.id] && answers[c.id] === n + 1) choose(c.id, n + 1, row); } }),
-          el('span', {}, el('b', {}, 'المستوى ' + ORDINAL[n]), el('span', {}, text))))), el('div', { class: 'mat-failed', role: 'alert' }));
+          el('span', {}, el('b', {}, 'المستوى ' + ORDINAL[n]), el('span', {}, text)))), el('div', { class: 'mat-failed', role: 'alert' }));
       return row;
     }));
     axis.criteria.forEach(c => showFailed(c.id));
-    foot.replaceChildren(MATPage.pager(
-      i ? el('button', { class: 'alt', onclick: () => go(i - 1) }, 'محور ' + AXES[i - 1].name) : el('a', { class: 'btn alt', href: to('methodology') }, 'العودة إلى المنهجية'),
-      next ? el('button', { onclick: () => { if (!canEdit || check(axis)) go(i + 1); } }, 'متابعة إلى محور ' + next.name)
-        : !canEdit ? el('a', { class: 'btn', href: to('results') }, 'عرض النتيجة العامة') : el('button', { onclick: finish }, 'إنهاء التقييم وعرض النتيجة')));
+    foot.replaceChildren(el('div', { class: 'mat-moves' },
+      i ? el('button', { class: 'alt', onclick: () => go(i - 1) }, 'السابق') : el('a', { class: 'btn alt', href: to('methodology') }, 'السابق'),
+      next ? el('button', { class: 'mat-next', onclick: () => { if (!canEdit || check(axis)) go(i + 1); } }, 'التالي')
+        : !canEdit ? el('a', { class: 'btn mat-next', href: to('results') }, 'عرض النتيجة العامة') : el('button', { class: 'mat-next', onclick: finish }, 'إنهاء التقييم وعرض النتيجة')),
+      el('p', { class: 'hint' }, 'الخطوة التالية: ' + (next ? 'تقييم محور ' + next.name : 'النتيجة العامة')));
     progress();
   }
   const go = i => { show(i); scrollTo({ top: 0 }); };
@@ -72,6 +75,6 @@ MATPage.startStudy(async ({ sb, org, canEdit, view, study, answers, to, lockBar 
   addEventListener('beforeunload', ev => { if (waiting) ev.preventDefault(); });
   MATPage.beforeLeave = async () => { if (!waiting) return true; const before = JSON.stringify(answers); await busy('جارٍ حفظ الإجابات', settled); return JSON.stringify(answers) === before; };
 
-  view.append(MATPage.head('التقييم', canEdit ? 'اختر لكل معيار المستوى الأقرب إلى واقع المنظمة. تُحفظ إجابتك فور اختيارها.' : 'إجابات الدراسة للعرض فقط.', study, state), lockBar || '', tabs, table, note, foot);
+  view.append(MATPage.head('التقييم', canEdit ? 'تُحفظ إجابتك فور اختيارها.' : 'إجابات الدراسة للعرض فقط.', study, state), lockBar || '', tabs, el('div', { class: 'mat-panel' }, title, table, note, foot));
   show(at);
 });
