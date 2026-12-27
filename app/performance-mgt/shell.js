@@ -19,6 +19,9 @@ window.PERPage = (function () {
   const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert', class: 'noprint say' }), view = el('div'), steps = el('ol'), back = el('a', { class: 'side-back' }, 'العودة إلى ملخص الدراسات'), shownView = query.get('view') || '';
   const address = (file, org, study) => file + (org ? '?org=' + encodeURIComponent(org) + (study ? '&study=' + encodeURIComponent(study) : '') : '');
   let done = [];
+  // On a phone the steps are one row: bring the current one into view, without moving the page.
+  function centre() { const now = steps.querySelector('.side-sub.is-active') || steps.querySelector('.is-active'); if (now && steps.scrollWidth > steps.clientWidth) steps.scrollLeft += now.getBoundingClientRect().left + now.offsetWidth / 2 - innerWidth / 2; }
+  let width = innerWidth; addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; centre(); } });
   const withView = (url, view) => url + (view ? (url.includes('?') ? '&' : '?') + 'view=' + view : '');
   function drawSteps(org, study) {
     back.href = address('./', org);
@@ -26,6 +29,7 @@ window.PERPage = (function () {
       class: 'side-item' + (p.id === current ? ' is-active' : p.file ? '' : ' is-off'), href: p.file && address(p.file, org, study), 'aria-current': p.id === current && 'page'
     }, el('b', { 'aria-hidden': 'true' }, String(i + 1)), el('span', {}, p.title), done.includes(p.id) && el('i', { class: 'side-done', role: 'img', 'aria-label': 'مكتملة' }, '✓'), !p.file && el('small', {}, 'قيد التجهيز')),
       p.subs && el('ol', { class: 'side-subs' }, p.subs.map(([id, title], n) => el('li', {}, el('a', { class: 'side-sub' + (p.id === current && id === shownView ? ' is-active' : ''), href: withView(address(p.file, org, study), id) }, el('b', { 'aria-hidden': 'true' }, (i + 1) + '.' + (n + 1)), title)))))));
+    centre();
   }
   // Green marks beside the finished steps, close to the rules of the original: any saved change counts for the settings, and goals are finished once the cycle was opened. Two one-row reads, after the page is drawn.
   async function markDone(org, study) {
@@ -108,6 +112,7 @@ window.PERPage = (function () {
         el('nav', { 'aria-label': 'مراحل الدراسة' }, steps),
         el('div', { class: 'side-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
       el('main', {}, msg, view));
+    drawSteps(asked, query.get('study'));                                     // again, now that it has a size
     if (!view.childNodes.length) view.append(el('div', { class: 'skeleton', role: 'status', 'aria-label': 'جارٍ التحميل' }));
     try {
       const { data: { session } } = await sb.auth.getSession();
