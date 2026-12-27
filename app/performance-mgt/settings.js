@@ -14,7 +14,7 @@ PERPage.start(async ({ study, say, canEdit, go }) => {
   const axes = AXES.map(([key, title, note]) => {
     const on = el('input', { type: 'checkbox', id: 'on_' + key, checked: study['axis_' + key], disabled: !canEdit }), weight = number('w_' + key, study['axis_' + key] ? study['weight_' + key] : 0, 'وزن ' + title);
     on.addEventListener('change', () => { if (!on.checked) weight.value = 0; check(); }); weight.addEventListener('input', check);
-    return { key, on, weight, row: el('div', { class: 'axis' }, on, el('label', { for: 'on_' + key }, title, el('small', {}, note)), percent(weight)) };
+    return { key, on, weight, row: el('div', { class: 'axis' }, on, PERPage.icon(PERPage.kind(title)[2], PERPage.kind(title)[1]), el('label', { for: 'on_' + key }, title, el('small', {}, note)), percent(weight)) };
   });
   const methods = [[ONE, 'المدير المباشر فقط'], [BOTH, 'المدير المباشر والمدير الثاني']].map(([value, text]) => {
     const input = el('input', { type: 'radio', name: 'method', value, checked: study.method === value, disabled: !canEdit });
@@ -40,9 +40,9 @@ PERPage.start(async ({ study, say, canEdit, go }) => {
     try { await busy('جارٍ حفظ الإعدادات', () => rpc('per_save_settings', { p_study: study.id, p_version: study.version, p_settings: settings })); go('employees', 'تم حفظ الإعدادات.'); }
     catch (e) { say(message(e)); }
   } },
-    el('div', { class: 'card' }, el('h2', {}, 'عناصر التقييم'), el('p', { class: 'lead' }, 'فعّل العناصر المطلوبة في هذه الدورة. العنصر غير المفعّل وزنه صفر.'), axes.map(a => a.row), el('div', { class: 'total' }, 'مجموع الأوزان', axesTotal.value, axesTotal.note)),
-    el('div', { class: 'card' }, el('h2', {}, 'من يقيّم الموظف'), el('p', { class: 'lead' }, 'الوزن هو نسبة مساهمة كل مقيّم في النتيجة النهائية.'), el('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'من يقيّم الموظف' }, methods.map(m => m.row)),
-      el('div', { class: 'axis' }, el('label', { for: 'w_direct' }, 'وزن المدير المباشر'), percent(direct)), el('div', { class: 'axis' }, el('label', { for: 'w_second' }, 'وزن المدير الثاني'), percent(second)), el('div', { class: 'total' }, 'مجموع أوزان المقيّمين', managersTotal.value, managersTotal.note)),
+    el('div', { class: 'card' }, PERPage.step(1, 'عناصر التقييم', 'فعّل العناصر المطلوبة في هذه الدورة. العنصر غير المفعّل وزنه صفر.'), axes.map(a => a.row), el('div', { class: 'total' }, 'مجموع الأوزان', axesTotal.value, axesTotal.note)),
+    el('div', { class: 'card' }, PERPage.step(2, 'من يقيّم الموظف', 'الوزن هو نسبة مساهمة كل مقيّم في النتيجة النهائية.'), el('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'من يقيّم الموظف' }, methods.map(m => m.row)),
+      el('div', { class: 'duo' }, el('div', { class: 'axis' }, el('label', { for: 'w_direct' }, 'وزن المدير المباشر'), percent(direct)), el('div', { class: 'axis' }, el('label', { for: 'w_second' }, 'وزن المدير الثاني'), percent(second))), el('div', { class: 'total' }, 'مجموع أوزان المقيّمين', managersTotal.value, managersTotal.note)),
     canEdit && el('div', { class: 'row end' }, el('button', {}, 'حفظ الإعدادات والانتقال للموظفين')));
   PERPage.show(PERPage.heading('إعدادات الدراسة', 'ما الذي يُقيَّم في هذه الدورة، ومن يقيّم.'), form);
   check();

@@ -5,6 +5,8 @@
   const say = (text, kind) => { msg.replaceChildren(text ? el('p', { class: 'msg ' + (kind || 'err') }, text) : ''); if (text) scrollTo(0, 0); };
   const show = (...n) => view.replaceChildren(...n.flat(Infinity).filter(Boolean)), field = (id, label, node) => el('div', {}, el('label', { for: id }, label), node);
   const input = (tag, attrs, value) => { const n = el(tag, attrs); n.value = value === null || value === undefined ? '' : value; return n; };
+  // the same colour for each part as on the pages of the study
+  const TONE = t => /سلوكية/.test(t) ? 'green' : /قيادية/.test(t) ? 'blue' : /فنية/.test(t) ? 'purple' : 'amber', ICON = { green: 'chat', blue: 'flag', purple: 'gear', amber: 'target', teal: 'medal' }, kpi = (label, value, note, tone) => el('div', { class: 'card kpi ' + tone + ' t-' + tone }, el('i', { class: 'ico i-' + ICON[tone] + ' ' + tone, 'aria-hidden': 'true' }), el('span', {}, label), el('strong', {}, value), el('small', {}, note));
   let data, dirty = false;
   addEventListener('beforeunload', ev => { if (dirty) ev.preventDefault(); }); addEventListener('hashchange', () => location.reload());
 
@@ -29,7 +31,7 @@
   const sum = goals => Math.round(goals.reduce((t, g) => t + (Number(g.weight) || 0), 0) * 1e4) / 1e4;
   function goalsList() {
     const mine = data.employees.filter(e => e.direct), others = data.employees.filter(e => !e.direct);
-    const row = e => [name(e), e.jobTitle || '—', e.department || '—', e.goals.length ? tag('أهدافه محددة (' + e.goals.length + ')', 'paid') : tag('لم تُحدد أهدافه', 'trial'), el('button', { class: 'alt', type: 'button', onclick: () => goalsOf(e) }, data.open && e.direct && !e.locked ? (e.goals.length ? 'تعديل الأهداف' : 'إدخال الأهداف') : 'عرض الأهداف')];
+    const row = e => [name(e), e.jobTitle || '—', e.department || '—', e.goals.length ? tag('أهدافه محددة (' + e.goals.length + ')', 'paid') : tag('لم تُحدد أهدافه', 'trial'), el('button', { class: 'alt blue', type: 'button', onclick: () => goalsOf(e) }, data.open && e.direct && !e.locked ? (e.goals.length ? 'تعديل الأهداف' : 'إدخال الأهداف') : 'عرض الأهداف')];
     const head = ['الموظف', 'المسمى الوظيفي', 'الإدارة', 'الحالة', 'الإجراءات'];
     show(heading('أهداف الموظفين', data.open ? 'أدخل أهداف كل موظف يتبعك مباشرة، ومجموع أوزانها 100%.' : 'أهداف الموظفين الذين يتبعونك.'), !data.open && el('p', { class: 'msg info' }, 'انتهت فترة تعديل الأهداف. يمكنك الاطلاع عليها فقط.'), people(head, mine.map(row), 'لا يوجد موظفون يتبعونك مباشرة في هذه الدراسة.'),
       others.length && el('section', {}, el('h2', {}, 'الإشراف غير المباشر'), el('p', { class: 'lead' }, 'موظفون يتبعون مديرين يتبعونك. أهدافهم للاطلاع فقط.'), people(head, others.map(row), '')));
@@ -45,7 +47,7 @@
       list.replaceChildren(...goals.map((g, i) => {
         const bind = (key, tagName, attrs) => { const n = input(tagName, { id: key + i, disabled: !edit, ...attrs }, g[key]); n.addEventListener('input', () => { g[key] = n.value; dirty = true; paint(); }); return n; };
         const type = el('select', { id: 'type' + i, disabled: !edit, onchange: () => { g.type = type.value; dirty = true; } }, ['هدف', 'مهمة طويلة الأمد'].map(t => el('option', { value: t, selected: t === g.type }, t)));
-        return el('div', { class: 'card item' }, el('div', { class: 'head' }, el('h3', {}, 'الهدف ' + (i + 1)), edit && el('button', { class: 'alt', type: 'button', onclick: () => { goals.splice(i, 1); dirty = true; draw(); } }, 'حذف')),
+        return el('div', { class: 'card item' }, el('div', { class: 'head' }, el('h3', {}, 'الهدف ' + (i + 1)), edit && el('button', { class: 'alt red', type: 'button', onclick: () => { goals.splice(i, 1); dirty = true; draw(); } }, 'حذف')),
           el('div', { class: 'fields' }, field('title' + i, 'اسم الهدف أو المهمة', bind('title', 'input', { maxlength: 300 })), el('div', { class: 'pair' }, field('type' + i, 'النوع', type), field('weight' + i, 'الوزن %', bind('weight', 'input', { type: 'number', min: 0, max: 100, step: 'any', inputmode: 'decimal' }))),
             field('description' + i, 'الوصف', bind('description', 'textarea', { rows: 2, maxlength: 2000 })), field('result' + i, 'النتيجة أو المخرج المتوقع', bind('result', 'textarea', { rows: 2, maxlength: 2000 })), field('notes' + i, 'ملاحظات', bind('notes', 'textarea', { rows: 2, maxlength: 2000 }))));
       })); paint();
@@ -55,7 +57,7 @@
       save('جارٍ حفظ الأهداف', 'per_portal_save_goals', { p_number: e.number, p_seen: e.seen, p_goals: goals.map(g => ({ ...g, weight: String(Number(g.weight)) })) }, goalsList, () => 'حُفظت أهداف ' + e.name + ' واعتُمدت.');
     };
     show(el('div', { class: 'head' }, el('div', {}, heading('أهداف ' + e.name, [e.jobTitle, e.department].filter(Boolean).join('، '))), back(goalsList)), data.open && e.direct && e.locked && el('p', { class: 'msg info' }, 'أُرسل تقييم هذا الموظف، فلا يمكن تعديل أهدافه.'), goals.length ? list : el('div', { class: 'card' }, 'لم تُحدد أهداف لهذا الموظف.'),
-      edit && el('div', { class: 'card inline' }, el('div', {}, 'مجموع الأوزان: ', total, ' ', note), el('button', { class: 'alt', type: 'button', onclick: () => { goals.push({ type: 'هدف', title: '', description: '', result: '', weight: '', notes: '' }); dirty = true; draw(); list.lastChild.querySelector('input').focus(); } }, 'إضافة هدف'), el('button', { type: 'button', onclick: send }, 'حفظ واعتماد الأهداف')));
+      edit && el('div', { class: 'card inline' }, el('div', {}, 'مجموع الأوزان: ', total, ' ', note), el('button', { class: 'alt green', type: 'button', onclick: () => { goals.push({ type: 'هدف', title: '', description: '', result: '', weight: '', notes: '' }); dirty = true; draw(); list.lastChild.querySelector('input').focus(); } }, 'إضافة هدف'), el('button', { type: 'button', onclick: send }, 'حفظ واعتماد الأهداف')));
     draw(); say(''); scrollTo(0, 0);
   }
 
@@ -63,7 +65,7 @@
   const STATE = { 'مكتمل': 'paid', 'مسودة': 'trial' }, RELATION = { 'مدير مباشر': 'مديره المباشر', 'مدير ثانٍ': 'مديره الثاني' };
   function evaluationList() {
     show(heading('تقييم الموظفين', data.open ? 'قيّم كل موظف في القائمة. تُحسب النتيجة النهائية بعد أن يكتمل تقييم كل المديرين المطلوبين.' : 'تقييمك للموظفين في هذه الدورة.'), !data.open && el('p', { class: 'msg info' }, 'دورة التقييم مغلقة حالياً. يمكنك الاطلاع على ما أدخلته فقط.'),
-      people(['الموظف', 'المسمى الوظيفي', 'الإدارة', 'صفتك', 'الحالة', 'الإجراءات'], data.employees.map(e => [name(e), e.jobTitle || '—', e.department || '—', RELATION[e.relation] || e.relation, tag(e.status, STATE[e.status]), el('button', { class: 'alt', type: 'button', onclick: () => evaluationOf(e) }, !data.open ? 'عرض التقييم' : e.status === 'مكتمل' ? 'تعديل التقييم' : e.status === 'مسودة' ? 'إكمال التقييم' : 'بدء التقييم')]), 'لا يوجد موظفون مطلوب منك تقييمهم حالياً.'));
+      people(['الموظف', 'المسمى الوظيفي', 'الإدارة', 'صفتك', 'الحالة', 'الإجراءات'], data.employees.map(e => [name(e), e.jobTitle || '—', e.department || '—', RELATION[e.relation] || e.relation, tag(e.status, STATE[e.status]), el('button', { class: 'alt blue', type: 'button', onclick: () => evaluationOf(e) }, !data.open ? 'عرض التقييم' : e.status === 'مكتمل' ? 'تعديل التقييم' : e.status === 'مسودة' ? 'إكمال التقييم' : 'بدء التقييم')]), 'لا يوجد موظفون مطلوب منك تقييمهم حالياً.'));
   }
   function evaluationOf(e) {
     say(''); const items = e.items.map(i => ({ ...i })), sent = e.status === 'مكتمل', by = kind => items.filter(i => i.type === kind);
@@ -74,7 +76,7 @@
     const wrong = submit => items.some(i => filled(i) && !valid(i)) ? 'يجب أن تكون كل درجة بين 1 و100.' : submit && items.some(i => !filled(i)) ? 'أدخل درجة لكل بند قبل إرسال التقييم.' : '';
     const section = kind => {
       const list = by(kind); if (!list.length) return; const key = core.evaluationSectionKeyV2(kind); parts[key] = el('strong');
-      return el('section', {}, el('div', { class: 'head' }, el('h2', {}, core.evaluationSectionNameV2(kind)), el('p', { class: 'lead' }, 'وزن القسم ' + core.evaluationTypeWeightV2(kind) + '%، درجته الآن ', parts[key])), list.map(i => {
+      return el('section', { class: 'cat ' + TONE(kind) }, el('div', { class: 'head' }, el('h2', {}, core.evaluationSectionNameV2(kind)), el('p', { class: 'lead' }, 'وزن القسم ' + core.evaluationTypeWeightV2(kind) + '%، درجته الآن ', parts[key])), list.map(i => {
         const n = items.indexOf(i), score = input('input', { id: 's' + n, type: 'number', min: 1, max: 100, step: 'any', inputmode: 'decimal', disabled: !data.open }, i.score), note = input('textarea', { id: 'n' + n, rows: 2, maxlength: 2000, disabled: !data.open }, i.notes);
         score.addEventListener('input', () => { i.score = score.value; score.setAttribute('aria-invalid', String(filled(i) && !valid(i))); dirty = true; paint(); }); note.addEventListener('input', () => { i.notes = note.value; dirty = true; });
         return el('div', { class: 'card item' }, el('h3', {}, i.title, kind === 'هدف' && el('small', {}, ' وزنه ' + i.weight + '%')), i.description && el('p', { class: 'hint' }, i.description), i.result && el('p', { class: 'hint' }, 'النتيجة المتوقعة: ' + i.result), el('div', { class: 'score' }, field('s' + n, 'الدرجة من 100', score), field('n' + n, 'ملاحظة', note)));
@@ -102,9 +104,9 @@
       save('جارٍ إرسال ردك', 'per_portal_respond', { p_choice: picked.value, p_reason: picked.value === 'اعتراض' ? reason.value : '' }, employeePage, () => picked.value === 'اعتراض' ? 'وصل اعتراضك إلى مسؤول الدراسة. تتابع الرد من هذا الرابط.' : 'سُجّل اطلاعك على النتيجة. شكراً لك.');
     } }, el('div', { class: 'choices' }, el('label', { class: 'choice' }, choice('تم الاطلاع'), 'اطلعت على النتيجة'), el('label', { class: 'choice' }, choice('اعتراض'), 'لدي اعتراض')), why, el('div', { class: 'row end' }, el('button', {}, a ? 'تغيير الرد' : 'إرسال الرد')));
     show(heading('مرحباً ' + data.person.name, r ? 'نتيجة تقييمك وأهدافك في هذه الدورة.' : 'أهدافك في هذه الدورة. تظهر نتيجتك هنا بعد اكتمال التقييم.'),
-      r && [el('div', { class: 'kpis three' }, el('div', { class: 'card kpi' }, el('span', {}, 'النتيجة النهائية'), el('strong', {}, two(r.final)), el('small', {}, 'من 100')), r.sections.map(s => el('div', { class: 'card kpi' }, el('span', {}, s.label), el('strong', {}, two(s.score)), el('small', {}, 'وزنه المحتسب ' + Number(s.weight).toFixed(1) + '%')))),
+      r && [el('div', { class: 'kpis three' }, kpi('النتيجة النهائية', two(r.final), 'من 100', 'teal'), r.sections.map(s => kpi(s.label, two(s.score), 'وزنه المحتسب ' + Number(s.weight).toFixed(1) + '%', TONE(s.label)))),
         el('section', {}, el('h2', {}, 'ردك على النتيجة'), el('div', { class: 'card' }, a && el('p', {}, 'ردك الحالي: ', tag(a.choice, a.choice === 'اعتراض' ? 'expired' : 'paid'), a.choice === 'اعتراض' && [' حالة الاعتراض: ', tag(a.status, { 'مفتوح': 'expired', 'قيد المعالجة': 'trial', 'تم الحل': 'paid' }[a.status])]), a && a.reason && el('p', { class: 'quote' }, a.reason), a && a.message && [el('h3', {}, 'رد مسؤول الدراسة'), el('p', { class: 'quote' }, a.message)], form)),
-        el('section', {}, el('h2', {}, 'تفاصيل البنود'), people(['النوع', 'البند', ...roles.map(x => x.role + (roles.length > 1 ? ' (' + x.weight + '%)' : '')), 'الملاحظات'], r.items.map(i => [i.type, i.title, ...roles.map(x => two((i.scores.find(s => s.role === x.role) || {}).score)), el('div', { class: 'long' }, i.scores.filter(s => s.note).map(s => s.role + ': ' + s.note).join('\n') || '—')]), 'لا توجد بنود.'))],
+        el('section', {}, el('h2', {}, 'تفاصيل البنود'), people(['النوع', 'البند', ...roles.map(x => x.role + (roles.length > 1 ? ' (' + x.weight + '%)' : '')), 'الملاحظات'], r.items.map(i => [tag(i.type, 'kind ' + TONE(i.type)), i.title, ...roles.map(x => two((i.scores.find(s => s.role === x.role) || {}).score)), el('div', { class: 'long' }, i.scores.filter(s => s.note).map(s => s.role + ': ' + s.note).join('\n') || '—')]), 'لا توجد بنود.'))],
       el('section', {}, el('h2', {}, 'أهدافك'), people(['الهدف', 'الوصف', 'النتيجة المتوقعة', 'الوزن'], data.goals.map(g => [el('strong', {}, g.title), el('div', { class: 'long' }, g.description || '—'), el('div', { class: 'long' }, g.result || '—'), g.weight + '%']), 'لم تُحدد أهدافك بعد.')));
   }
 

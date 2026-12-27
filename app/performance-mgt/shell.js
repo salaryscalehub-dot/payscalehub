@@ -9,19 +9,29 @@ window.PERPage = (function () {
     { id: 'home', title: 'ملخص الدراسات', file: './' },
     { id: 'settings', title: 'إعدادات الدراسة', file: 'settings.html' },
     { id: 'employees', title: 'الموظفون والهيكل', file: 'employees.html' },
-    { id: 'competencies', title: 'إدارة الجدارات', file: 'competencies.html' },
+    { id: 'competencies', title: 'إدارة الجدارات', file: 'competencies.html', subs: [['guide', 'منهجية إدارة الجدارات'], ['', 'تحديد الجدارات']] },
     { id: 'goals', title: 'إدارة الأهداف', file: 'goals.html' },
     { id: 'evaluations', title: 'دورة التقييم', file: 'evaluations.html' },
     { id: 'objections', title: 'الاعتراضات', file: 'objections.html' },
     { id: 'reports', title: 'النتائج والتقارير', file: 'reports.html' }
   ];
   const HOME = '../', current = document.body.dataset.page, query = new URLSearchParams(location.search), asked = query.get('org');
-  const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert', class: 'noprint say' }), view = el('div'), steps = el('ol');
+  const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert', class: 'noprint say' }), view = el('div'), steps = el('ol'), back = el('a', { class: 'side-back' }, 'العودة إلى ملخص الدراسات'), shownView = query.get('view') || '';
   const address = (file, org, study) => file + (org ? '?org=' + encodeURIComponent(org) + (study ? '&study=' + encodeURIComponent(study) : '') : '');
+  let done = [];
+  const withView = (url, view) => url + (view ? (url.includes('?') ? '&' : '?') + 'view=' + view : '');
   function drawSteps(org, study) {
+    back.href = address('./', org);
     steps.replaceChildren(...PAGES.map((p, i) => el('li', {}, el(p.file ? 'a' : 'span', {
       class: 'side-item' + (p.id === current ? ' is-active' : p.file ? '' : ' is-off'), href: p.file && address(p.file, org, study), 'aria-current': p.id === current && 'page'
-    }, el('b', { 'aria-hidden': 'true' }, String(i + 1)), el('span', {}, p.title), !p.file && el('small', {}, 'قيد التجهيز')))));
+    }, el('b', { 'aria-hidden': 'true' }, String(i + 1)), el('span', {}, p.title), done.includes(p.id) && el('i', { class: 'side-done', role: 'img', 'aria-label': 'مكتملة' }, '✓'), !p.file && el('small', {}, 'قيد التجهيز')),
+      p.subs && el('ol', { class: 'side-subs' }, p.subs.map(([id, title], n) => el('li', {}, el('a', { class: 'side-sub' + (p.id === current && id === shownView ? ' is-active' : ''), href: withView(address(p.file, org, study), id) }, el('b', { 'aria-hidden': 'true' }, (i + 1) + '.' + (n + 1)), title)))))));
+  }
+  // Green marks beside the finished steps, close to the rules of the original: any saved change counts for the settings, and goals are finished once the cycle was opened. Two one-row reads, after the page is drawn.
+  async function markDone(org, study) {
+    const has = async q => { try { const { data } = await q.eq('study_id', study.id).limit(1); return !!(data && data.length); } catch { return false; } };
+    const [people, chosen] = await Promise.all([has(sb.from('per_employees').select('study_id')), has(sb.from('per_competencies').select('study_id'))]);
+    done = ['home', (study.version > 1 || study.status !== 'مسودة') && 'settings', people && 'employees', chosen && 'competencies', study.cycle_opened_at && 'goals']; drawSteps(org.id, study.id);
   }
   // A message appears beside the button that was pressed (docs/design.md, 70), or at the top when no button led to it.
   let pressed;
@@ -35,9 +45,9 @@ window.PERPage = (function () {
   const home = text => el('a', { class: 'btn', href: HOME }, text);
 
   // A question in the page itself; resolves to true or false. text is one paragraph or a list of them.
-  function confirm(title, text, yes, no) {
+  function confirm(title, text, yes, no, tone) {
     return new Promise(done => {
-      const box = el('dialog', { 'aria-label': title }, el('h2', {}, title), [].concat(text).map(t => el('p', {}, t)), el('div', { class: 'row end' }, el('button', { class: 'alt', onclick: () => box.close() }, no || 'إلغاء'), el('button', { onclick: () => box.close('yes') }, yes)));
+      const box = el('dialog', { 'aria-label': title }, el('h2', {}, title), [].concat(text).map(t => el('p', {}, t)), el('div', { class: 'row end' }, el('button', { class: 'alt', onclick: () => box.close() }, no || 'إلغاء'), el('button', { class: tone && 'solid ' + tone, onclick: () => box.close('yes') }, yes)));
       box.addEventListener('close', () => { box.remove(); done(box.returnValue === 'yes'); });
       document.body.append(box); box.showModal();
     });
@@ -46,13 +56,20 @@ window.PERPage = (function () {
   // Title of a study page, with the study it shows and a way to change it.
   function heading(title, lead) {
     const { org, study, studies } = context;
-    const pick = el('select', { id: 'studyPick', onchange: () => { location.href = address(location.pathname, org.id, pick.value); } }, studies.map(x => el('option', { value: x.id, selected: x.id === study.id }, x.study_name)));
-    return el('div', { class: 'head' }, el('div', {}, el('h1', {}, title), el('p', { class: 'lead' }, lead)),
+    const pick = el('select', { id: 'studyPick', onchange: () => { location.href = withView(address(location.pathname, org.id, pick.value), shownView); } }, studies.map(x => el('option', { value: x.id, selected: x.id === study.id }, x.study_name)));
+    return el('div', { class: 'head top' }, el('div', {}, crumb(title), el('h1', {}, title), el('p', { class: 'lead' }, lead)),
       el('div', { class: 'pick' }, el('label', { for: 'studyPick' }, 'الدراسة'), pick, el('span', { class: 'tag ' + (study.status === 'نشطة' ? 'paid' : 'trial') }, study.status), study.is_demo && el('span', { class: 'tag info' }, 'بيانات تجريبية')));
   }
 
+  const crumb = title => el('div', { class: 'crumb' }, 'إدارة الأداء / ', el('strong', {}, title));
+  const icon = (name, tone) => el('i', { class: 'ico i-' + name + ' ' + tone, 'aria-hidden': 'true' });
+  // A numbered part of a page, as in the Google version.
+  const step = (n, title, lead) => el('div', { class: 'numbered' }, el('span', { class: 'num', 'aria-hidden': 'true' }, String(n)), el('div', {}, el('h2', {}, title), lead && el('p', { class: 'lead' }, lead)));
+  // The colour of each part of the evaluation, the same on every page.
+  const KINDS = [['سلوكية', 'green', 'chat'], ['قيادية', 'blue', 'flag'], ['فنية', 'purple', 'gear'], ['', 'amber', 'target']], kind = text => KINDS.find(k => String(text).includes(k[0]) || !k[0]), type = text => el('span', { class: 'tag kind ' + kind(text)[1] }, text);
   const show = (...nodes) => view.replaceChildren(...nodes.flat(Infinity).filter(Boolean));       // leaves out what a viewer must not see
-  const kpi = (label, value, note) => el('div', { class: 'card kpi' }, el('span', {}, label), el('strong', {}, String(value)), note && el('small', {}, note));
+  // tone colours the whole card; without it only the icon has a colour
+  const kpi = (label, value, note, name, color, tone) => el('div', { class: 'card kpi' + (color ? ' ' + color : '') + (tone ? ' t-' + color : '') }, name && icon(name, color), el('span', {}, label), el('strong', {}, String(value)), note && el('small', {}, note));
   const options = (all, list, value) => [el('option', { value: '' }, all), ...list.map(x => { const [v, t] = [].concat(x); return el('option', { value: v, selected: v === value }, t || v); })];
 
   // A table that draws 50 rows at a time. head: titles; draw(rows) shows a new list; row(item) returns the cells of one item.
@@ -86,7 +103,8 @@ window.PERPage = (function () {
     document.body.classList.add('per-app');
     document.body.append(
       el('aside', { class: 'side' },
-        el('a', { class: 'side-head', href: HOME }, el('strong', {}, 'PayScale Hub'), el('span', {}, 'إدارة الأداء')),
+        el('a', { class: 'side-head', href: HOME }, el('i', { 'aria-hidden': 'true' }, 'أ'), el('strong', {}, 'إدارة الأداء'), el('span', {}, 'PayScale Hub')),
+        el('p', { class: 'side-title' }, 'مراحل الدراسة'), current !== 'home' && back,
         el('nav', { 'aria-label': 'مراحل الدراسة' }, steps),
         el('div', { class: 'side-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
       el('main', {}, msg, view));
@@ -111,9 +129,9 @@ window.PERPage = (function () {
         if (!study) return stop(id ? 'الدراسة غير موجودة' : 'لا توجد دراسات حتى الآن', id ? 'ربما حُذفت، أو أنها لشركة أخرى.' : 'أنشئ دراسة من ملخص الدراسات أولاً.', el('a', { class: 'btn', href: address('./', org.id) }, 'ملخص الدراسات'));
         page.study = study; context = { org, study, studies }; drawSteps(org.id, study.id);
       }
-      await render(page);
+      await render(page); if (page.study) markDone(org, page.study);
       if (note) say(note, 'ok'); else if (page.study && !canEdit) say('صلاحيتك للاطلاع فقط، دون تعديل.', 'info');
     } catch (e) { stop('تعذر تحميل البيانات', message(e), el('button', { onclick: () => location.reload() }, 'إعادة المحاولة')); }
   }
-  return { start, show, confirm, heading, table, kpi, options, excel };
+  return { start, show, confirm, heading, crumb, icon, step, kind, type, table, kpi, options, excel };
 })();

@@ -5,7 +5,7 @@ PERPage.start(async ({ sb, study, say, go }) => {
   const department = el('select', { id: 'department', onchange: () => draw() }, PERPage.options('كل الإدارات', data.departments));
   const status = el('select', { id: 'status', onchange: () => draw() }, PERPage.options('كل الحالات', Object.keys(TAG), 'مفتوح'));
   const search = el('input', { type: 'search', id: 'search', placeholder: 'اسم الموظف أو رقمه أو سبب الاعتراض', oninput: () => draw() });
-  const list = PERPage.table(['الموظف', 'الإدارة', 'تاريخ الاعتراض', 'سبب الاعتراض', 'الحالة', 'الإجراءات'], o => [[el('strong', {}, o.employeeName), ' ', el('small', {}, el('bdi', {}, o.employeeNumber))], o.department, PSH.date(o.respondedAt.slice(0, 10)), el('div', { class: 'long' }, o.reason), el('span', { class: 'tag ' + TAG[o.status] }, o.status), el('div', { class: 'foot' }, el('button', { class: 'alt', type: 'button', onclick: () => handle(o) }, 'معالجة'), el('button', { class: 'alt', type: 'button', onclick: () => adjust(o) }, 'تعديل درجة'))], () => !data.objections.length ? 'لا توجد اعتراضات حتى الآن.' : status.value && !department.value && !search.value.trim() ? 'لا توجد اعتراضات حالتها «' + status.value + '». لرؤية البقية (' + data.objections.length + ') اختر «كل الحالات».' : 'لا توجد اعتراضات مطابقة.');
+  const list = PERPage.table(['الموظف', 'الإدارة', 'تاريخ الاعتراض', 'سبب الاعتراض', 'الحالة', 'الإجراءات'], o => [[el('strong', {}, o.employeeName), ' ', el('small', {}, el('bdi', {}, o.employeeNumber))], o.department, PSH.date(o.respondedAt.slice(0, 10)), el('div', { class: 'long' }, o.reason), el('span', { class: 'tag ' + TAG[o.status] }, o.status), el('div', { class: 'foot' }, el('button', { class: 'alt blue', type: 'button', onclick: () => handle(o) }, 'معالجة'), el('button', { class: 'alt amber', type: 'button', onclick: () => adjust(o) }, 'تعديل درجة'))], () => !data.objections.length ? 'لا توجد اعتراضات حتى الآن.' : status.value && !department.value && !search.value.trim() ? 'لا توجد اعتراضات حالتها «' + status.value + '». لرؤية البقية (' + data.objections.length + ') اختر «كل الحالات».' : 'لا توجد اعتراضات مطابقة.');
   function draw() { const q = search.value.trim().toLowerCase(); list.draw(data.objections.filter(o => (!department.value || o.department === department.value) && (!status.value || o.status === status.value) && (!q || [o.employeeName, o.employeeNumber, o.reason].join(' ').toLowerCase().includes(q)))); }
   // The committee changes one score of one evaluator; the database works out the final result again.
   async function adjust(o) {
@@ -37,7 +37,8 @@ PERPage.start(async ({ sb, study, say, go }) => {
     box.addEventListener('close', () => box.remove()); document.body.append(box); box.showModal();
   }
   PERPage.show(PERPage.heading('الاعتراضات', 'اعتراضات الموظفين على نتائجهم، وما تم فيها.'),
-    el('div', { class: 'kpis three' }, Object.keys(TAG).map(s => PERPage.kpi({ 'مفتوح': 'مفتوحة', 'قيد المعالجة': 'قيد المعالجة', 'تم الحل': 'تم حلها' }[s], data.objections.filter(o => o.status === s).length))),
-    el('div', { class: 'filters' }, [[department, 'الإدارة'], [status, 'حالة المعالجة'], [search, 'بحث']].map(([n, t]) => el('div', {}, el('label', { for: n.id }, t), n))), list.node);
+    el('div', { class: 'kpis three' }, Object.keys(TAG).map((s, i) => PERPage.kpi({ 'مفتوح': 'مفتوحة', 'قيد المعالجة': 'قيد المعالجة', 'تم الحل': 'تم حلها' }[s], data.objections.filter(o => o.status === s).length, null, ['alert', 'clock', 'check'][i], ['red', 'amber', 'green'][i], true))),
+    el('section', {}, el('h2', {}, 'سجل الاعتراضات'),
+    el('div', { class: 'filters' }, [[department, 'الإدارة'], [status, 'حالة المعالجة'], [search, 'بحث']].map(([n, t]) => el('div', {}, el('label', { for: n.id }, t), n))), list.node));
   draw();
 }, { study: true, editors: true });

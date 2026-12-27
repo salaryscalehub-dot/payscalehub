@@ -61,9 +61,9 @@ window.PERLinks = async function ({ sb, study, purpose, people, reason, say }) {
   const list = PERPage.table(['الاسم', 'الإدارة', 'الرابط', 'البريد', 'آخر فتح', 'الإجراءات'], p => {
     const n = p['الرقم الوظيفي'], who = p['اسم الموظف'] || n, x = saved.get(n), m = mails.get(n);
     return [[el('strong', {}, who), ' ', el('small', {}, el('bdi', {}, n))], p['الإدارة'] || '—', alive(x) ? el('span', { class: 'tag paid' }, 'ساري حتى ' + date(x.expires_at)) : el('span', { class: 'tag ' + (x ? 'expired' : '') }, x ? 'انتهت مدته' : 'لا يوجد رابط'), mailCell(n, p), !x ? '—' : x.last_opened_at ? date(x.last_opened_at) : 'لم يُفتح',
-      el('div', { class: 'foot' }, p['البريد الإلكتروني'] && el('button', { class: 'alt', type: 'button', disabled: !!reason, onclick: () => send([n]) }, m ? 'إعادة الإرسال' : 'إرسال بالبريد'), el('button', { class: 'alt', type: 'button', disabled: !!reason, onclick: () => again(n, who) }, x ? 'رابط جديد' : 'إنشاء رابط'), x && el('button', { class: 'alt', type: 'button', onclick: () => cancel(n, who) }, 'إلغاء'))];
+      el('div', { class: 'foot' }, p['البريد الإلكتروني'] && el('button', { class: 'alt blue', type: 'button', disabled: !!reason, onclick: () => send([n]) }, m ? 'إعادة الإرسال' : 'إرسال بالبريد'), el('button', { class: 'alt', type: 'button', disabled: !!reason, onclick: () => again(n, who) }, x ? 'رابط جديد' : 'إنشاء رابط'), x && el('button', { class: 'alt red', type: 'button', onclick: () => cancel(n, who) }, 'إلغاء'))];
   }, 'لا يوجد أشخاص لهذه الروابط. أكمل بيانات الموظفين ومديريهم أولاً.');
-  const all = el('button', { type: 'button', class: 'alt', onclick: () => make(null) }, 'إنشاء الروابط الناقصة'), post = el('button', { type: 'button', onclick: () => send(lacking()) }, 'إرسال الروابط الناقصة بالبريد'), state = el('div', { class: 'hint lines' });
+  const all = el('button', { type: 'button', class: 'alt green', onclick: () => make(null) }, 'إنشاء الروابط الناقصة'), post = el('button', { type: 'button', class: 'solid blue', onclick: () => send(lacking()) }, 'إرسال الروابط الناقصة بالبريد'), state = el('div', { class: 'hint lines' });
   const lacking = () => people.map(p => p['الرقم الوظيفي']).filter(n => !alive(saved.get(n)));
   function draw() {
     list.draw(people, true); all.disabled = post.disabled = !!reason || !lacking().length;

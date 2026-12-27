@@ -8,21 +8,23 @@ PERPage.start(async ({ sb, study, say, canEdit, go }) => {
   const compute = () => { db['الموظفون'] = PERData.employeeRows(rows.map(r => ({ ...r, study_id: study.id, category: '', status: 'مستورد' }))); page = PERCore.server(db).getEmployeePageData(study.id); };
 
   const search = el('input', { type: 'search', id: 'search', placeholder: 'ابحث عن أي معلومة في الجدول', 'aria-label': 'بحث في الموظفين', oninput: () => draw() });
-  const filters = [['', 'عدد الموظفين', 'total'], ['needsCorrection', 'بيانات تحتاج إلى تصحيح', 'correction'], ['needsCompletion', 'موظفون لم تكتمل بياناتهم', 'incomplete']].map(([key, label, stat]) => {
-    const value = el('strong'), node = el('button', { type: 'button', class: 'card kpi pickable', onclick: () => { filter = filter === key ? '' : key; draw(); } }, el('span', {}, label), value); return { key, stat, value, node };
+  const filters = [['', 'عدد الموظفين', 'total', 'users', 'teal'], ['needsCorrection', 'بيانات تحتاج إلى تصحيح', 'correction', 'alert', 'red'], ['needsCompletion', 'موظفون لم تكتمل بياناتهم', 'incomplete', 'form', 'amber']].map(([key, label, stat, name, color]) => {
+    const value = el('strong'), node = el('button', { type: 'button', class: 'card kpi pickable ' + color, onclick: () => { filter = filter === key ? '' : key; draw(); } }, PERPage.icon(name, color), el('span', {}, label), value); return { key, stat, value, node, color };
   });
   const state = r => { const notes = r.correctionIssues.concat(r.incompleteFields.length ? 'ينقصه: ' + r.incompleteFields.join('، ') : []); return notes.length ? [el('span', { class: 'tag ' + (r.needsCorrection ? 'expired' : 'trial') }, r.needsCorrection ? 'يحتاج إلى تصحيح' : 'غير مكتمل'), el('small', { class: 'why' }, notes.join('. '))] : el('span', { class: 'tag paid' }, 'مكتمل'); };
+  // a cell that is empty or wrong is coloured, as in the Google version
+  const cell = (r, field, content) => el('td', { class: r.incompleteFields.concat(r.correctionIssues).some(t => t.includes(field)) && 'gap-cell' }, content);
   const arrows = {}, sorter = (key, label) => el('button', { type: 'button', class: 'link', onclick: () => { way = sort === key ? -way : 1; sort = key; draw(); } }, label, ' ', arrows[key] = el('span', {}, '↕'));
   const list = PERPage.table(['الرقم الوظيفي', 'اسم الموظف', 'البريد الإلكتروني', 'المسمى الوظيفي', sorter('department', 'الإدارة'), technical && sorter('family', 'العائلة الوظيفية'), sorter('directManagerName', 'المدير المباشر'), 'الحالة', canEdit && 'الإجراءات'].filter(Boolean), ({ r, i }) => [
-    el('bdi', {}, r.employeeNumber || '—'), el('strong', {}, r.name || '—'), el('bdi', {}, r.email || '—'), r.jobTitle || '—', r.department || '—', technical && (r.family || '—'),
-    r.directManagerNumber ? [r.directManagerName || 'غير موجود', ' ', el('small', {}, '(', el('bdi', {}, r.directManagerNumber), ')')] : r.isTopManager ? r.directManagerName : '—', el('div', {}, state(r)),
-    canEdit && el('div', { class: 'foot' }, el('button', { class: 'alt', type: 'button', onclick: () => edit(i) }, 'تعديل'), el('button', { class: 'alt', type: 'button', onclick: () => remove(i) }, 'حذف'))].filter(x => x !== false), () => rows.length ? 'لا يوجد موظفون مطابقون.' : 'لا يوجد موظفون بعد. ارفع ملف الموظفين أو أضف موظفاً.');
+    cell(r, 'الرقم الوظيفي', el('bdi', {}, r.employeeNumber || '—')), cell(r, 'اسم الموظف', el('strong', {}, r.name || '—')), cell(r, 'البريد الإلكتروني', el('bdi', {}, r.email || '—')), cell(r, 'المسمى الوظيفي', r.jobTitle || '—'), cell(r, 'الإدارة', r.department || '—'), technical && cell(r, 'العائلة الوظيفية', r.family || '—'),
+    cell(r, 'المدير المباشر', r.directManagerNumber ? [r.directManagerName || 'غير موجود', ' ', el('small', {}, '(', el('bdi', {}, r.directManagerNumber), ')')] : r.isTopManager ? r.directManagerName : '—'), el('div', {}, state(r)),
+    canEdit && el('div', { class: 'foot' }, el('button', { class: 'alt blue', type: 'button', onclick: () => edit(i) }, 'تعديل'), el('button', { class: 'alt red', type: 'button', onclick: () => remove(i) }, 'حذف'))].filter(x => x !== false), () => rows.length ? 'لا يوجد موظفون مطابقون.' : 'لا يوجد موظفون بعد. ارفع ملف الموظفين أو أضف موظفاً.');
 
   function draw(keep) {
     const q = search.value.trim().toLowerCase();
     let shown = page.employees.map((r, i) => ({ r, i })).filter(({ r }) => (!filter || r[filter]) && (!q || Object.values(SHOWN).concat('directManagerName').some(k => r[k].toLowerCase().includes(q))));
     if (sort) shown.sort((a, b) => a.r[sort].localeCompare(b.r[sort], 'ar', { numeric: true, sensitivity: 'base' }) * way);
-    filters.forEach(f => { f.value.textContent = page.stats[f.stat]; f.node.setAttribute('aria-pressed', String(filter === f.key)); });
+    filters.forEach(f => { f.value.textContent = page.stats[f.stat]; f.node.classList.toggle('t-' + f.color, !f.key || page.stats[f.stat] > 0); f.node.setAttribute('aria-pressed', String(filter === f.key)); });
     Object.entries(arrows).forEach(([k, n]) => { n.textContent = sort !== k ? '↕' : way > 0 ? '↑' : '↓'; n.closest('th').setAttribute('aria-sort', sort !== k ? 'none' : way > 0 ? 'ascending' : 'descending'); });
     list.draw(shown, keep);
   }
@@ -30,7 +32,7 @@ PERPage.start(async ({ sb, study, say, canEdit, go }) => {
   const changed = () => { dirty = true; mark(); compute(); draw(true); };
   async function remove(i) {
     const r = page.employees[i];
-    if (await PERPage.confirm('حذف موظف', 'سيُحذف ' + (r.name || r.employeeNumber) + ' من هذه الدراسة عند حفظ التعديلات.', 'حذف')) { rows.splice(i, 1); changed(); }
+    if (await PERPage.confirm('حذف موظف', 'سيُحذف ' + (r.name || r.employeeNumber) + ' من هذه الدراسة عند حفظ التعديلات.', 'حذف', null, 'red')) { rows.splice(i, 1); changed(); }
   }
   function edit(i) {
     const old = rows[i] || {}, err = el('div', { role: 'alert' });
@@ -77,9 +79,10 @@ PERPage.start(async ({ sb, study, say, canEdit, go }) => {
   const titles = FIELDS.map(f => f[1]).concat('اسم المدير المباشر'), keys = FIELDS.map(f => SHOWN[f[0]]).concat('directManagerName');
   const exportAll = async () => { try { await busy('جارٍ تجهيز الملف', () => PERPage.excel('موظفو ' + study.study_name, 'الموظفون', { rows: [titles, ...page.employees.map(r => keys.map(k => r[k]))] })); } catch (e) { say(message(e)); } };
   PERPage.show(PERPage.heading('الموظفون والهيكل', 'موظفو هذه الدراسة، ومن يدير من. المدير الثاني هو مدير المدير المباشر.'),
-    el('div', { class: 'card inline' }, el('div', {}, el('label', { for: 'top' }, 'المسؤول الإداري الأعلى'), el('p', { class: 'hint' }, 'لا يُقيَّم، ولا يُطلب له مدير مباشر.')), top, canEdit && el('button', { class: 'alt', type: 'button', onclick: saveTop }, 'حفظ المسؤول الأعلى')),
+    canEdit && el('div', { class: 'card steps-card' }, PERPage.step(1, 'ملف الموظفين', 'حمّل النموذج وعبّئ بيانات الموظفين، ثم ارفعه هنا. لا تغيّر عناوين الأعمدة.'), el('div', { class: 'big' }, el('button', { type: 'button', class: 'alt', onclick: () => PERUpload.template(technical, say) }, 'تحميل نموذج الموظفين'), el('button', { type: 'button', class: 'solid blue', onclick: upload }, 'رفع ملف الموظفين'))),
+    el('div', { class: 'card inline' }, el('div', { class: 'numbered' }, canEdit && el('span', { class: 'num', 'aria-hidden': 'true' }, '2'), el('div', {}, el('label', { for: 'top' }, 'المسؤول الإداري الأعلى'), el('p', { class: 'hint' }, 'لا يُقيَّم، ولا يُطلب له مدير مباشر.'))), top, canEdit && el('button', { class: 'alt green', type: 'button', onclick: saveTop }, 'حفظ المسؤول الأعلى')),
     el('div', { class: 'kpis three gap' }, filters.map(f => f.node)),
-    el('div', { class: 'tools' }, search, canEdit && el('button', { type: 'button', class: rows.length ? 'alt' : null, onclick: upload }, 'رفع ملف الموظفين'), canEdit && el('button', { type: 'button', class: 'alt', onclick: () => edit(-1) }, 'إضافة موظف'), el('button', { type: 'button', class: 'alt', onclick: exportAll }, 'تصدير إلى إكسل')), list.node,
-    canEdit && el('div', { class: 'row end' }, unsaved, el('button', { type: 'button', class: 'alt', onclick: () => save(false) }, 'حفظ التعديلات'), el('button', { type: 'button', onclick: () => save(true) }, 'حفظ والانتقال للجدارات')));
+    el('div', { class: 'tools' }, search, canEdit && el('button', { type: 'button', onclick: () => edit(-1) }, 'إضافة موظف'), el('button', { type: 'button', class: 'alt blue', onclick: exportAll }, 'تصدير إلى إكسل')), list.node,
+    canEdit && el('div', { class: 'row end' }, unsaved, el('button', { type: 'button', class: 'alt green', onclick: () => save(false) }, 'حفظ التعديلات'), el('button', { type: 'button', onclick: () => save(true) }, 'حفظ والانتقال للجدارات')));
   draw();
 }, { study: true });

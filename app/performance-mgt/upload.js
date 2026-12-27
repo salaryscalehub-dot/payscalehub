@@ -1,8 +1,7 @@
 // Upload of the employee file of one study (PER-021): template, reading in the browser, preview, then one save that replaces the employees of the study.
 window.PERUpload = function ({ sb, study, rows: old, save, say }) {
-  const { el, busy, message } = PSH, core = PERCore.importer, MB = 10, num = n => Number(n).toLocaleString('en-US'), technical = study.axis_technical;
-  const out = el('div', { 'aria-live': 'polite' }), scripts = {};
-  const script = src => scripts[src] = scripts[src] || new Promise((done, failed) => document.head.append(el('script', { src, onload: done, onerror: () => { delete scripts[src]; failed(new Error('تعذر تجهيز قارئ الملفات. حاول مرة أخرى.')); } })));
+  const { el, busy, message } = PSH, script = PERUpload.script, core = PERCore.importer, MB = 10, num = n => Number(n).toLocaleString('en-US'), technical = study.axis_technical;
+  const out = el('div', { 'aria-live': 'polite' });
   const input = el('input', { type: 'file', id: 'employeeFile', accept: '.xlsx,.csv', onchange: () => { const f = input.files[0]; input.value = ''; if (f) read(f); } });
   const drop = el('label', { class: 'drop' }, input, el('strong', {}, 'اضغط لاختيار الملف، أو اسحبه إلى هنا'), el('span', {}, 'إكسل ', el('bdi', {}, 'xlsx'), ' أو ', el('bdi', {}, 'CSV'), '، حتى 5,000 موظف و10 ميجابايت'));
   ['dragover', 'dragleave', 'drop'].forEach(t => drop.addEventListener(t, ev => { ev.preventDefault(); drop.classList.toggle('over', t === 'dragover'); if (t === 'drop' && ev.dataTransfer.files[0]) read(ev.dataTransfer.files[0]); }));
@@ -10,23 +9,11 @@ window.PERUpload = function ({ sb, study, rows: old, save, say }) {
   const box = el('dialog', { class: 'wide', 'aria-label': 'رفع ملف الموظفين' }, el('h2', {}, 'رفع ملف الموظفين'),
     el('p', {}, 'يحل الملف محل قائمة موظفي هذه الدراسة. نفحصه ونعرض النتيجة أولاً، ولا يُحفظ شيء قبل موافقتك.'),
     el('p', { class: 'hint' }, 'الأعمدة اللازمة، بأي ترتيب: ' + core.fields(technical).map(f => f[1]).join('، ') + '.'),
-    el('div', { class: 'row' }, el('button', { type: 'button', class: 'alt', onclick: template }, 'تحميل النموذج')), drop, out,
+    el('div', { class: 'row' }, el('button', { type: 'button', class: 'alt blue', onclick: () => PERUpload.template(technical, tell) }, 'تحميل النموذج')), drop, out,
     foot);
   box.addEventListener('close', () => box.remove()); document.body.append(box); box.showModal();
   const tell = (text, ...more) => out.replaceChildren(...[el('p', { class: 'msg err', role: 'alert' }, text), ...more].filter(Boolean));
 
-  async function template() {
-    try {
-      await busy('جارٍ تجهيز النموذج', () => script('vendor/xlsx.mini.min.js'));
-      const F = core.fields(technical), sheet = XLSX.utils.aoa_to_sheet([F.map(f => f[1])]), last = 500;
-      // number columns are text cells, so Excel keeps zeros at the start
-      F.forEach(([f], c) => { if (/_number$/.test(f)) for (let r = 1; r <= last; r++) sheet[XLSX.utils.encode_cell({ r, c })] = { t: 's', v: '', z: '@' }; });
-      sheet['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: last, c: F.length - 1 } }); sheet['!cols'] = F.map(() => ({ wch: 26 }));
-      const NOTE = { employee_number: 'لازم، ولا يتكرر', manager_number: 'الرقم الوظيفي للمدير كما هو في العمود الأول. يُترك فارغاً للمسؤول الإداري الأعلى فقط' };
-      const help = XLSX.utils.aoa_to_sheet([['العمود', 'المطلوب', 'مثال'], ...F.map(f => [f[1], NOTE[f[0]] || 'لازم', f[3]])]); help['!cols'] = [{ wch: 28 }, { wch: 70 }, { wch: 24 }];
-      const book = XLSX.utils.book_new(); book.Workbook = { Views: [{ RTL: true }] }; XLSX.utils.book_append_sheet(book, sheet, 'الموظفون'); XLSX.utils.book_append_sheet(book, help, 'تعليمات'); XLSX.writeFile(book, 'نموذج موظفي إدارة الأداء.xlsx');
-    } catch (e) { tell(message(e)); }
-  }
   async function tablesOf(file) {
     if (file.size > MB * 1048576) throw new Error('حجم الملف أكبر من 10 ميجابايت.');
     const bytes = await file.arrayBuffer(), b = new Uint8Array(bytes);
@@ -84,3 +71,20 @@ window.PERUpload = function ({ sb, study, rows: old, save, say }) {
     foot.replaceChildren(close, go); out.scrollIntoView({ block: 'nearest' });
   }
 };
+(function () {
+  const { el } = PSH, scripts = {};
+  const script = PERUpload.script = src => scripts[src] = scripts[src] || new Promise((done, failed) => document.head.append(el('script', { src, onload: done, onerror: () => { delete scripts[src]; failed(new Error('تعذر تجهيز قارئ الملفات. حاول مرة أخرى.')); } })));
+  // The empty file to fill in. tell(text) shows a problem.
+  PERUpload.template = async function (technical, tell) {
+    try {
+      await PSH.busy('جارٍ تجهيز النموذج', () => script('vendor/xlsx.mini.min.js'));
+      const core = PERCore.importer, F = core.fields(technical), sheet = XLSX.utils.aoa_to_sheet([F.map(f => f[1])]), last = 500;
+      // number columns are text cells, so Excel keeps zeros at the start
+      F.forEach(([f], c) => { if (/_number$/.test(f)) for (let r = 1; r <= last; r++) sheet[XLSX.utils.encode_cell({ r, c })] = { t: 's', v: '', z: '@' }; });
+      sheet['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: last, c: F.length - 1 } }); sheet['!cols'] = F.map(() => ({ wch: 26 }));
+      const NOTE = { employee_number: 'لازم، ولا يتكرر', manager_number: 'الرقم الوظيفي للمدير كما هو في العمود الأول. يُترك فارغاً للمسؤول الإداري الأعلى فقط' };
+      const help = XLSX.utils.aoa_to_sheet([['العمود', 'المطلوب', 'مثال'], ...F.map(f => [f[1], NOTE[f[0]] || 'لازم', f[3]])]); help['!cols'] = [{ wch: 28 }, { wch: 70 }, { wch: 24 }];
+      const book = XLSX.utils.book_new(); book.Workbook = { Views: [{ RTL: true }] }; XLSX.utils.book_append_sheet(book, sheet, 'الموظفون'); XLSX.utils.book_append_sheet(book, help, 'تعليمات'); XLSX.writeFile(book, 'نموذج موظفي إدارة الأداء.xlsx');
+    } catch (e) { tell(PSH.message(e)); }
+  };
+})();
