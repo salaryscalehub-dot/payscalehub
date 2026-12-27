@@ -8,7 +8,7 @@ window.EngParts = (function () {
   // An axis without five-level answers has no satisfaction figure (the original report prints 0%, Q9)
   const axisSatisfaction = axis => axis.questions.some(q => q.questionType === 'LIKERT' && q.responseCount) ? pct(EngCore.axisSatisfaction(axis)) : 'لا ينطبق';
   const bullets = text => { const list = String(text).split(/(?:\r?\n)+|•/).map(x => x.trim()).filter(Boolean); return el('ul', { class: 'points' }, list.map(x => el('li', {}, x))); };
-  const notReady = a => el('div', { class: 'card empty' }, el('strong', {}, a.completed ? 'النتائج لا تظهر بعد' : 'لا توجد مشاركات بعد'), el('p', {}, `تظهر النتائج عند اكتمال ${a.minimum} مشاركات. المكتمل الآن: ${a.completed}.`));
+  const notReady = () => el('div', { class: 'card empty' }, el('strong', {}, 'لا توجد مشاركات بعد'), el('p', {}, 'تظهر النتائج مع وصول أول إجابة.'));
 
   // segments: [{ label, share, cls }]. Every share is also written in the key below the bar.
   const bar = segments => el('div', { class: 'bar', role: 'img', 'aria-label': segments.map(s => `${s.label} ${pct(s.share)}`).join('، ') }, segments.filter(s => s.share > 0).map(s => { const n = el('span', { class: s.cls, title: `${s.label}: ${pct(s.share)}` }, s.share >= 8 ? pct(s.share) : ''); n.style.flexGrow = s.share; return n; }));
@@ -40,8 +40,7 @@ window.EngParts = (function () {
       e && el('p', { class: 'hint' }, 'المؤشر = نسبة المروجين ناقص نسبة المنتقدين، من 100- إلى 100+. كلما ارتفع زاد استعداد الموظفين للتوصية بالشركة.')];
   }
   // brief: the report prints texts in their own section
-  function answers(q, hidden, brief) {
-    if (hidden.has(q.questionId)) return el('p', { class: 'hint' }, 'أقل من 5 إجابات، فلا تُعرض النتيجة.');
+  function answers(q, brief) {
     if (!q.responseCount) return el('p', { class: 'hint' }, 'لا توجد إجابات متاحة لهذا السؤال.');
     const count = el('span', { class: 'hint' }, 'عدد الإجابات: ' + number(q.responseCount)), d = q.distribution;
     if (q.questionType === 'LIKERT') { const s = likert(d); return [bar(s), key(s), el('p', { class: 'answer-line' }, count, brief ? el('strong', {}, 'رضا السؤال: ' + pct(d.stronglyAgree + d.agree)) : el('strong', {}, 'المتوسط: ' + EngCore.likertAverage(d).toFixed(2) + ' من 5'))]; }
@@ -51,7 +50,7 @@ window.EngParts = (function () {
   }
   const texts = q => el('ul', { class: 'texts' }, q.textResponses.map(t => el('li', {}, String(t))));
   const TYPES = { LIKERT: 'مقياس خماسي', YES_NO: 'نعم أو لا', SCALE_0_10: 'مقياس من 0 إلى 10', TEXT: 'نص مفتوح' };
-  const questions = (axis, hidden, brief) => el('ol', { class: 'results' }, axis.questions.map((q, i) => el('li', {}, el('div', { class: 'question-name' }, el('b', { class: 'num' }, String(i + 1)), el('div', {}, q.questionText, el('small', { class: 'chip' }, TYPES[q.questionType]))), el('div', {}, answers(q, hidden, brief)))));
+  const questions = (axis, brief) => el('ol', { class: 'results' }, axis.questions.map((q, i) => el('li', {}, el('div', { class: 'question-name' }, el('b', { class: 'num' }, String(i + 1)), el('div', {}, q.questionText, el('small', { class: 'chip' }, TYPES[q.questionType]))), el('div', {}, answers(q, brief)))));
 
   const PRIORITY = { very_high: 'critical', high: 'high', medium: 'medium', low: 'limited' };
   const size = p => { const s = EngCore.severity(p); return el('span', { class: 'tag ' + s.key }, pct(p) + '، ' + s.label); };

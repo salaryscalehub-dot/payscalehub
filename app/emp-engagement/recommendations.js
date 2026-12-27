@@ -2,7 +2,7 @@
 EngPage.start(async ({ sb, org, view, say, study, canEdit, go }) => {
   const { el, busy, message } = PSH, { icon, tile, pageHead, cardHead } = EngIcons, P = EngParts; let a = await EngData.analysis(sb, study);
   const head = (...x) => pageHead('bulb', 'الفجوات والتوصيات', 'تحويل نتائج الدراسة إلى فجوات واضحة وتوصيات قابلة للتنفيذ.', ...x);
-  if (!a.ready) return view.replaceChildren(head(), P.notReady(a));
+  if (!a.ready) return view.replaceChildren(head(), P.notReady());
   const g = a.gaps, summary = el('div'), body = el('div'), found = el('p', { class: 'hint', role: 'status' }), custom = el('section', { class: 'card blue-card', hidden: !g.customQuestions.length });
   const axis = el('select', { 'aria-label': 'تصفية حسب المحور', onchange: draw }, el('option', { value: '' }, 'جميع المحاور'), g.axes.map(x => el('option', { value: x.axisId }, x.axisName)));
   const size = el('select', { 'aria-label': 'تصفية حسب حجم الفجوة', onchange: draw }, [['', 'جميع مستويات الفجوة'], ['limited', 'محدودة: من 25% إلى أقل من 30%'], ['medium', 'متوسطة: من 30% إلى أقل من 40%'], ['high', 'مرتفعة: من 40% إلى أقل من 50%'], ['critical', 'حرجة: 50% فأكثر']].map(([v, t]) => el('option', { value: v }, t)));

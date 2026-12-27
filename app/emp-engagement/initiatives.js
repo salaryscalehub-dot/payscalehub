@@ -2,7 +2,7 @@
 EngPage.start(async ({ sb, org, view, say, study, go }) => {
   const { el, busy, message } = PSH, { icon, pageHead, cardHead } = EngIcons, P = EngParts, a = await EngData.analysis(sb, study), { summary, initiatives, independentRecommendations: alone, warnings } = a.initiatives;
   const head = (...x) => pageHead('star', 'المبادرات المقترحة', 'التوصيات المترابطة مجمّعة في مبادرات تنفيذية مرتبة حسب الأولوية.', ...x);
-  if (!a.ready) return view.replaceChildren(head(), P.notReady(a));
+  if (!a.ready) return view.replaceChildren(head(), P.notReady());
   const excel = async () => {
     try {
       await busy('جارٍ تجهيز ملف إكسل', () => EngExcel.save('تقرير المبادرات - ' + study.name, [

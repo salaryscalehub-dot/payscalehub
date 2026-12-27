@@ -18,18 +18,18 @@ window.EngData = (function () {
   const removeInvite = (id, person) => rpc('eng_remove_invite', { p_study: id, p_id: person });
   const saveInviteNote = (id, note) => rpc('eng_save_invite_note', { p_study: id, p_note: note });
   const sendInvites = (id, people, note) => rpc('eng_send_invites', { p_study: id, p_ids: people, p_note: note });
-  // Share of the invited people who answered through their own link. Under 5 answers the server gives no number.
-  const rateText = (t, method) => !t.invited ? (method === 'email' ? 'لم تُرسل الدعوات بعد' : 'لا تُحسب للرابط العام') : t.answered === null ? 'تظهر بعد 5 إجابات من المدعوين' : EngCore.participationRate(t.answered, t.invited) + '% من المدعوين';
+  // Share of the invited people who answered through their own link.
+  const rateText = (t, method) => !t.invited ? (method === 'email' ? 'لم تُرسل الدعوات بعد' : 'لا تُحسب للرابط العام') : EngCore.participationRate(t.answered, t.invited) + '% من المدعوين';
   async function answers(studyId) {   // one object per person, read 1000 at a time
     const all = [];
     for (;;) { const part = await rpc('eng_export_answers', { p_study: studyId, p_from: all.length }); all.push(...part); if (part.length < 1000) return all; }
   }
-  // Figures of the results, gaps, initiatives and report pages. ready: false until enough people have answered.
+  // Figures of the results, gaps, initiatives and report pages. ready: false until the first answer.
   async function analysis(sb, study) {
     const [list, res, bank, catalog, invites] = await Promise.all([questions(sb, study.id), results(study.id), sb.from('eng_bank_questions').select('question_id,gap_statement,recommendation,initiative_id').eq('is_active', true).then(must), sb.from('eng_bank_initiatives').select('*').then(must), inviteTotals(study.id)]);
-    const active = list.filter(q => q.active), counts = res.counts || {}, axes = EngCore.questionResults(list, counts), hidden = new Set(res.hidden);
+    const active = list.filter(q => q.active), counts = res.counts || {}, axes = EngCore.questionResults(list, counts);
     const gaps = EngCore.gaps(axes, Object.fromEntries(bank.map(b => [b.question_id, { gapStatement: b.gap_statement, recommendation: b.recommendation, initiativeId: b.initiative_id }])), Object.fromEntries(list.filter(q => q.recommendation).map(q => [q.questionId, q.recommendation])));
-    return { rate: rateText(invites, study.distribution), invited: invites.invited, ready: !!res.counts, completed: res.completed, minimum: res.minimum, hidden, axes, questionCount: active.length, satisfaction: EngCore.satisfaction(list, counts), gaps,
+    return { rate: rateText(invites, study.distribution), invited: invites.invited, ready: !!res.counts, completed: res.completed, axes, questionCount: active.length, satisfaction: EngCore.satisfaction(list, counts), gaps,
       initiatives: explained(EngCore.initiatives(gaps, catalog.map(i => ({ initiativeId: i.initiative_id, initiativeName: i.name, rationale: i.rationale })))) };
   }
   const explained = r => ({ ...r, initiatives: r.initiatives.map(x => ({ ...x, rationale: EngRationale.text(x) })) });
