@@ -131,7 +131,7 @@
 
   const STATE = {
     trial: t => [t.days_left <= 3 ? 'trial soon' : 'trial', 'تجربة: ' + (t.days_left === 1 ? 'اليوم الأخير' : t.days_left === 2 ? 'باقي يومان' : t.days_left <= 10 ? 'باقي ' + t.days_left + ' أيام' : 'باقي ' + t.days_left + ' يوماً')],
-    paid: t => ['paid', t.ends_at ? 'مشترك حتى ' + date(t.ends_at) : 'مشترك'],
+    paid: t => ['paid', t.free ? 'مجانية' : t.ends_at ? 'مشترك حتى ' + date(t.ends_at) : 'مشترك'],
     expired: () => ['expired', 'انتهت المدة'],
     none: t => ['', t.available ? 'غير مفعّلة' : 'قريباً']
   };
@@ -139,10 +139,10 @@
   // The company's logo, or the first letter of its name without the words most names start with.
   const badge = (name, logo) => logo ? el('img', { class: 'logo', src: logo, alt: '' }) : el('span', { class: 'logo', 'aria-hidden': 'true' }, [...(name.split(/\s+/).find(w => w && !/^(ال)?(شركة|مؤسسة|مجموعة|مصنع|مكتب)$/.test(w)) || name).replace(/^ال(?=..)/, '')][0]);
   const count = n => n === 1 ? 'أداة واحدة' : n === 2 ? 'أداتان' : n <= 10 ? n + ' أدوات' : n + ' أداة';
-  const summary = tools => [['trial', 'في التجربة المجانية'], ['paid', 'باشتراك سنوي'], ['expired', 'انتهت مدتها']].map(([s, t]) => [tools.filter(x => x.state === s).length, t]).filter(x => x[0]).map(([n, t]) => count(n) + ' ' + t).join('، ');
+  const summary = tools => [['trial', 'في التجربة المجانية'], ['paid', 'باشتراك سنوي'], ['free', 'مجاناً'], ['expired', 'انتهت مدتها']].map(([s, t]) => [tools.filter(x => (x.free ? 'free' : x.state) === s).length, t]).filter(x => x[0]).map(([n, t]) => count(n) + ' ' + t).join('، ');
   function toolCard(org, t) {
     const [cls, text] = STATE[t.state](t), open = t.state === 'trial' || t.state === 'paid';
-    const buyable = t.available && !t.pending_request && (t.state !== 'paid' || t.can_renew) && org.role === 'owner';
+    const buyable = t.available && !t.free && !t.pending_request && (t.state !== 'paid' || t.can_renew) && org.role === 'owner';
     return el('article', { class: 'card tool', 'data-tool': t.code }, el('div', { class: 'pic' }, picture(t.code)), el('div', { class: 'body' },
       el('div', { class: 'top' }, el('h2', {}, t.name), el('span', { class: 'tag ' + cls }, text)), t.description && el('p', {}, t.description),
       t.state === 'expired' && el('p', {}, 'الأداة مقفلة حالياً، وبياناتك محفوظة. اشترِ الأداة لفتحها من جديد.'),

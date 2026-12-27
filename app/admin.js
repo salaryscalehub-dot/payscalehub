@@ -161,9 +161,9 @@
         el('div', { class: 'card' }, el('h2', {}, 'بيانات الشركة'), el('div', { class: 'facts' }, kv('القطاع', o.sector), kv('المالك', owner.name), kv('البريد', owner.email && el('bdi', {}, owner.email)),
           kv('الجوال', owner.phone && el('bdi', {}, owner.phone)), kv('تاريخ التسجيل', date(o.created_at)), kv('آخر دخول', last && time(last)))),
         el('div', {}, el('h2', {}, 'الأدوات والاشتراك'), table(['الأداة', 'الحالة', 'تاريخ الانتهاء', 'الإجراء'], d.tools.map(t => el('tr', {}, td(t.name),
-          td(tag(t.state === 'none' && !t.available ? ['', 'قريباً'] : STATE[t.state])), td(o.waiting && t.available && t.state === 'none' ? hint('تبدأ من أول دخول') : until(t)),
+          td(tag(t.state === 'none' && !t.available ? ['', 'قريباً'] : t.free ? ['paid', 'مجانية'] : STATE[t.state])), td(t.free ? 'دون تاريخ انتهاء' : o.waiting && t.available && t.state === 'none' ? hint('تبدأ من أول دخول') : until(t)),
           td(t.request ? [hint('مرجع الحوالة: ' + (t.request.transfer_reference || 'لم يُذكر') + (t.request.tool_codes.length > 1 ? '. ضمن طلب من ' + (t.request.tool_codes.length === 2 ? 'أداتين' : t.request.tool_codes.length + ' أدوات') : '')), el('div', { class: 'foot' }, el('button', { onclick: () => decide(t.request, true) }, approveText(t.request)), el('button', { class: 'alt', onclick: () => decide(t.request, false) }, 'رفض الطلب'))] : el('div', { class: 'foot' }, t.available && !(t.state === 'paid' && !t.ends_at) && el('button', { class: 'alt', onclick: () => activate(o, t) }, t.state === 'paid' ? 'تجديد الاشتراك' : 'تفعيل دون طلب')),
-            t.has_trial && t.state !== 'paid' && el('div', { class: 'foot' }, el('button', { class: 'alt', onclick: () => extend(o, t) }, 'تمديد التجربة'))))), 'لا توجد أدوات.')),
+            t.has_trial && !t.free && t.state !== 'paid' && el('div', { class: 'foot' }, el('button', { class: 'alt', onclick: () => extend(o, t) }, 'تمديد التجربة'))))), 'لا توجد أدوات.')),
         el('div', {}, el('h2', {}, 'المستخدمون'), table(['الاسم', 'البريد', 'الدور', 'آخر دخول'], d.members.map(m => el('tr', {}, td(m.name || 'غير مسجّل'), td(el('bdi', {}, m.email)), td(ROLE[m.role]), td(m.last_sign_in_at ? time(m.last_sign_in_at) : 'لم يدخل بعد'))), 'لا يوجد مستخدمون.'))),
       el('div', { class: 'stack' }, el('a', { class: 'btn alt', href: '#preview/' + o.id }, 'معاينة بوابة العميل'),
         el('div', { class: 'card' }, el('h2', {}, 'حساب الدخول'), hint(o.waiting ? 'لم يدخل العميل بعد. تبدأ التجربة من أول دخول.' : o.first_password ? 'ما زال العميل يستعمل كلمة المرور الأولى.' : 'اختار العميل كلمة مروره، ولا تظهر لأحد.'),
@@ -176,10 +176,14 @@
           el('button', { class: 'full alt', type: 'button', onclick: () => suspend(o, !o.suspended_at) }, o.suspended_at ? 'إعادة تفعيل الحساب' : 'إيقاف الحساب'))))];
   }
 
-  const editTool = t => ask({ title: 'تعديل ' + t.name, lead: 'يظهر السعر الجديد للعملاء فوراً، ولا يغيّر الطلبات المرسلة.', ok: 'حفظ التعديل', wait: 'جارٍ حفظ التعديل', done: 'تم حفظ التعديل.',
-    fields: [input('السعر السنوي بالريال', 'price', { type: 'number', min: 1, max: 1000000, step: 1, value: t.price }), input('الوصف الذي يراه العميل', 'description', { maxlength: 160, value: t.description })],
-    work: v => rpc('web_admin_save_tool', { p_code: t.code, p_price: Number(v.price), p_description: v.description }) });
-  const tools = d => [table(['الأداة', 'السعر السنوي', 'شركات في التجربة', 'شركات مشتركة', 'الحالة', 'الإجراء'], d.tools.map(t => el('tr', {}, td(t.name, hint(t.description || 'لا يوجد وصف')), td(money(t.price)), td(String(t.trial || 0)), td(String(t.paid || 0)),
+  function editTool(t) {
+    const price = input('السعر السنوي بالريال', 'price', { type: 'number', min: 1, max: 1000000, step: 1, value: t.price || '' }), about = hint('تُفتح الأداة لكل الشركات دون شراء ودون تاريخ انتهاء. وإذا أعدت لها سعراً، عادت كل شركة إلى تجربتها أو اشتراكها.');
+    const free = el('input', { type: 'checkbox', id: 'is_free', name: 'is_free', checked: t.price === 0, onchange: () => sync() }), sync = () => { price[1].disabled = free.checked; about.hidden = !free.checked; }; sync();
+    ask({ title: 'تعديل ' + t.name, lead: 'يظهر السعر الجديد للعملاء فوراً، ولا يغيّر الطلبات المرسلة.', ok: 'حفظ التعديل', wait: 'جارٍ حفظ التعديل', done: 'تم حفظ التعديل.',
+    fields: [price, el('label', { class: 'check' }, free, 'أداة مجانية'), about, input('الوصف الذي يراه العميل', 'description', { maxlength: 160, value: t.description })],
+    work: v => rpc('web_admin_save_tool', { p_code: t.code, p_price: v.is_free ? 0 : Number(v.price), p_description: v.description }) });
+  }
+  const tools = d => [table(['الأداة', 'السعر السنوي', 'شركات في التجربة', 'شركات مشتركة', 'الحالة', 'الإجراء'], d.tools.map(t => el('tr', {}, td(t.name, hint(t.description || 'لا يوجد وصف')), td(t.price === 0 ? tag(['paid', 'مجانية']) : money(t.price)), td(String(t.trial || 0)), td(String(t.paid || 0)),
     td(tag(t.available ? ['paid', 'متاحة للعملاء'] : ['', 'قريباً'])), td(el('button', { class: 'alt', onclick: () => editTool(t) }, 'تعديل السعر والوصف')))), 'لا توجد أدوات.')];
 
   // Two forms on one page. A saved message appears inside the form that was saved.
@@ -211,9 +215,9 @@
       row: o => el('tr', {}, td(o.name), td(el('bdi', {}, o.owner_email || 'لا يوجد مالك')), td(tag(o.suspended ? SUSPENDED : o.waiting ? WAITING : STATE[o.state])), td(el('a', { class: 'btn alt', href: '#preview/' + o.id }, 'معاينة'))) })
     : [el('p', { class: 'msg info' }, 'معاينة فقط: الأزرار لا تعمل، ولا تظهر هنا بيانات الدراسات أو الموظفين.'), d.org.suspended_at
       ? el('div', { class: 'card' }, el('h2', {}, 'حساب الشركة موقوف'), el('p', {}, 'الأدوات مقفلة حالياً، وبياناتك محفوظة. تواصل مع إدارة المنصة لإعادة التفعيل.'))
-      : el('div', { class: 'tools' }, d.tools.map(t => { const on = t.state === 'trial' || t.state === 'paid'; return el('article', { class: 'card tool', 'data-tool': t.code }, el('div', { class: 'pic' }, t.code && el('img', { src: 'img/' + t.code + '.webp', alt: '' })), el('div', { class: 'body' },
-        el('div', { class: 'top' }, el('h2', {}, t.name), tag(t.state === 'none' ? ['', t.available ? (d.org.waiting ? 'تبدأ من أول دخول' : 'غير مفعّلة') : 'قريباً'] : t.state === 'trial' ? [t.days_left <= 3 ? 'trial soon' : 'trial', 'تجربة: ' + left(t.days_left)] : t.state === 'paid' ? ['paid', t.ends_at ? 'مشترك حتى ' + date(t.ends_at) : 'مشترك'] : ['expired', 'انتهت المدة'])),
-        el('div', { class: 'foot' }, on && t.available && el('button', { disabled: true }, 'فتح الأداة'), t.request ? hint('طلب الشراء قيد المراجعة.') : t.available && (t.state !== 'paid' || soon(t)) && el('button', { class: 'alt', disabled: true }, t.state === 'paid' ? 'تجديد' : 'شراء')))); }))];
+      : el('div', { class: 'tools' }, d.tools.map(t => { const on = t.free || t.state === 'trial' || t.state === 'paid'; return el('article', { class: 'card tool', 'data-tool': t.code }, el('div', { class: 'pic' }, t.code && el('img', { src: 'img/' + t.code + '.webp', alt: '' })), el('div', { class: 'body' },
+        el('div', { class: 'top' }, el('h2', {}, t.name), tag(t.free ? ['paid', 'مجانية'] : t.state === 'none' ? ['', t.available ? (d.org.waiting ? 'تبدأ من أول دخول' : 'غير مفعّلة') : 'قريباً'] : t.state === 'trial' ? [t.days_left <= 3 ? 'trial soon' : 'trial', 'تجربة: ' + left(t.days_left)] : t.state === 'paid' ? ['paid', t.ends_at ? 'مشترك حتى ' + date(t.ends_at) : 'مشترك'] : ['expired', 'انتهت المدة'])),
+        el('div', { class: 'foot' }, on && t.available && el('button', { disabled: true }, 'فتح الأداة'), t.request ? hint('طلب الشراء قيد المراجعة.') : t.available && !t.free && (t.state !== 'paid' || soon(t)) && el('button', { class: 'alt', disabled: true }, t.state === 'paid' ? 'تجديد' : 'شراء')))); }))];
 
   const SCREENS = {
     home: ['نظرة عامة', 'ملخص المنصة وما يحتاج إلى إجراء منك.', 'web_admin_home', home, d => d.counts.pending],
