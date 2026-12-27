@@ -1,24 +1,26 @@
 // Studies page: summary, list of studies, and the dialog that creates one (Dashboard.html and CreateStudy.html in the Google tool).
 (function () {
-  const { el, busy, message } = PSH, TAG = { 'مكتملة': 'paid', 'قيد الجمع': 'trial' };
+  const { el, busy, message } = PSH, TAG = FTEPage.TAG;
   const HEAD = ['اسم الدراسة', 'فترة الدراسة', 'الوحدات المستهدفة', 'نسبة الاستجابة', 'الحالة', 'الإجراء'], cell = (i, ...x) => el('td', { 'data-label': HEAD[i] }, x);   // the label shows on phones
   const wait = () => el('div', { class: 'skeleton' });
-  const fact = label => { const v = el('div', { class: 'kpi-value' }, wait()); return { node: el('div', { class: 'card kpi' }, el('div', { class: 'kpi-label' }, label), v), set: x => v.replaceChildren(String(x)) }; };
+  const fact = label => { const v = el('div', { class: 'kpi-value' }, wait()); return { node: el('div', { class: 'stat' }, el('div', { class: 'kpi-label' }, label), v), set: x => v.replaceChildren(String(x)) }; };
   const count = fact('عدد الدراسات'), units = fact('وحدات تنظيمية مشمولة'), rate = fact('متوسط نسبة الاستجابة');
   const create = el('button', { disabled: true, onclick: open }, 'إنشاء دراسة جديدة'), rows = el('tbody', {}, el('tr', {}, el('td', { colspan: 6 }, wait())));
   let ctx;
 
   FTEPage.view.append(
-    el('div', { class: 'page-head' }, el('div', {}, el('h1', {}, 'الدراسات'), el('p', { class: 'lead' }, 'قِس عبء العمل الفعلي وحدد الاحتياج الحقيقي من الموظفين لكل وحدة تنظيمية.')), create),
-    el('div', { class: 'kpis' }, [count, units, rate].map(f => f.node)),
-    el('div', { class: 'card scroll' }, el('table', { class: 'stack studies' }, el('thead', {}, el('tr', {}, HEAD.map(t => el('th', { scope: 'col' }, t)))), rows)));
+    el('div', { class: 'welcome' },
+      el('div', { class: 'card hero' }, el('span', { class: 'pill' }, 'أداة تحليل عبء العمل'), el('h1', {}, 'قِس عبء العمل الفعلي وحدد الاحتياج الحقيقي من الموظفين لكل وحدة تنظيمية'),
+        el('p', { class: 'lead' }, 'أنشئ دراسة جديدة عند كل قرار توظيف كبير أو جولة مراجعة دورية، واحصل على تقرير الاحتياج والفجوة لكل وحدة دون فقدان أي بيانات من الدراسات السابقة.'), el('div', { class: 'foot' }, create)),
+      el('div', { class: 'card summary' }, el('h2', {}, 'ملخص الدراسات'), el('p', { class: 'lead' }, 'قراءة سريعة لحالة الأداة الآن'), [count, units, rate].map(f => f.node))),
+    el('div', { class: 'card list' }, el('h2', {}, 'الدراسات'), el('p', { class: 'lead' }, 'جميع دراسات تحليل عبء العمل السابقة والحالية'), el('div', { class: 'scroll' }, el('table', { class: 'stack studies' }, el('thead', {}, el('tr', {}, HEAD.map(t => el('th', { scope: 'col' }, t)))), rows))));
 
-  const go = (text, file, s) => el('a', { class: 'btn alt', href: FTEPage.link(ctx.org.id, file, s.id) }, text);
+  const go = (text, file, s, cls = '') => el('a', { class: 'btn alt' + cls, href: FTEPage.link(ctx.org.id, file, s.id) }, text);
   function row({ study: s, unitCount, responseRate }) {
     return el('tr', {},
       cell(0, el('strong', {}, s.name), el('div', { class: 'code' }, el('bdi', {}, s.code), s.is_demo && el('span', { class: 'tag info' }, 'بيانات تجريبية'))),
       cell(1, s.period_label), cell(2, String(unitCount)), cell(3, responseRate), cell(4, el('span', { class: 'tag ' + (TAG[s.status] || '') }, s.status)),
-      cell(5, el('div', { class: 'foot' }, go('فتح الدراسة', 'methodology.html', s), s.status !== 'مسودة' && go('متابعة الردود', 'followup.html', s), s.status === 'مكتملة' && go('التقرير النهائي', 'report.html', s),
+      cell(5, el('div', { class: 'foot' }, go('فتح الدراسة', 'methodology.html', s), s.status !== 'مسودة' && go('متابعة الردود', 'followup.html', s, ' blue'), s.status === 'مكتملة' && go('التقرير النهائي', 'report.html', s, ' blue'),
         ctx.org.role === 'owner' && el('button', { type: 'button', class: 'link danger', 'aria-label': `حذف الدراسة «${s.name}»`, onclick: () => remove(s, unitCount) }, 'حذف'))));
   }
   async function draw() {

@@ -19,13 +19,13 @@
 
   view.append(
     el('div', { class: 'page-head' }, el('div', {}, el('h1', {}, 'إعداد الرسالة والوحدات التنظيمية'), el('p', { class: 'lead' }, 'أعد صيغة رسالة الاستبانة، وأضف الوحدات التنظيمية المشمولة في الدراسة، وحدد مسؤول كل وحدة وبريده الإلكتروني.')),
-      el('div', { class: 'card kpi' }, el('div', { class: 'kpi-label' }, 'إجمالي الوحدات'), total)),
-    el('div', { class: 'card part' }, el('h2', {}, 'صيغة رسالة الإرسال'), el('p', { class: 'lead' }, 'راجع العنوان والنص وعدلهما إذا رغبت. تُستخدم الصيغة نفسها لجميع الوحدات مع تخصيص بيانات كل مستلم تلقائيًا.'), el('p', { class: 'hint' }, 'عند الإرسال بالبريد: يظهر النص بصيغة عامة لجميع الوحدات مع اسم كل مستلم ووحدته في بدايته، وعنوان الرسالة ثابت، وتُحذف الروابط، ويُضاف زر فتح الاستبانة تلقائياً. الحد الأعلى للنص 2,000 حرف.'),
+      FTEPage.stage()), el('div', { class: 'card kpi count' }, el('span', { class: 'ico i-grid' }), el('div', {}, el('div', { class: 'kpi-label' }, 'إجمالي الوحدات'), total)),
+    el('div', { class: 'card part' }, el('div', { class: 'part-head' }, el('span', { class: 'ico i-mail' }), el('div', {}, el('h2', {}, 'صيغة رسالة الإرسال'), el('p', { class: 'lead' }, 'راجع العنوان والنص وعدلهما إذا رغبت. تُستخدم الصيغة نفسها لجميع الوحدات مع تخصيص بيانات كل مستلم تلقائيًا.')), el('span', { class: 'pill' }, 'قابلة للتعديل')), el('p', { class: 'hint' }, 'عند الإرسال بالبريد: يظهر النص بصيغة عامة لجميع الوحدات مع اسم كل مستلم ووحدته في بدايته، وعنوان الرسالة ثابت، وتُحذف الروابط، ويُضاف زر فتح الاستبانة تلقائياً. الحد الأعلى للنص 2,000 حرف.'),
       el('label', { for: 'm_subject' }, 'عنوان البريد الإلكتروني'), subject, subjectBox.warn, el('label', { for: 'm_body' }, 'نص الرسالة'), text, bodyBox.warn,
-      el('p', { class: 'hint' }, 'تُستبدل هذه الحقول تلقائيًا لكل وحدة: ' + M.BODY_TOKENS.join('، ') + '.')),
-    el('div', { class: 'card part' }, el('h2', {}, 'الوحدات التنظيمية المشمولة بالدراسة'), el('p', { class: 'lead' }, 'أدخل الوحدات التنظيمية وحدد العلاقة الهرمية بينها، ثم أضف بيانات المسؤول الذي سيستلم رابط الاستبانة.'),
+      el('p', { class: 'hint' }, 'تُستبدل هذه الحقول تلقائيًا لكل وحدة:'), el('div', { class: 'chips' }, M.BODY_TOKENS.map(t => el('span', {}, t)))),
+    el('div', { class: 'card part' }, el('div', { class: 'part-head' }, el('span', { class: 'ico i-list' }), el('div', {}, el('h2', {}, 'الوحدات التنظيمية المشمولة بالدراسة'), el('p', { class: 'lead' }, 'أدخل الوحدات التنظيمية وحدد العلاقة الهرمية بينها، ثم أضف بيانات المسؤول الذي سيستلم رابط الاستبانة.')), el('span', { class: 'pill' }, 'هيكل الدراسة')),
       el('div', { class: 'frame' }, el('table', { class: 'stack fields units' }, el('thead', {}, el('tr', {}, HEAD.map(t => el('th', { scope: 'col' }, t)))), body)),
-      el('button', { type: 'button', class: 'alt add', onclick: () => { add().f.name.focus(); refresh(); } }, 'إضافة وحدة تنظيمية'), el('p', { class: 'hint' }, 'اختر "وحدة رئيسية" إذا لم تكن الوحدة تابعة لوحدة أخرى ضمن نطاق الدراسة.')),
+      el('div', { class: 'under' }, el('button', { type: 'button', class: 'alt add', onclick: () => { add().f.name.focus(); refresh(); } }, 'إضافة وحدة تنظيمية'), el('p', { class: 'hint' }, 'اختر "وحدة رئيسية" إذا لم تكن الوحدة تابعة لوحدة أخرى ضمن نطاق الدراسة.'))),
     feedback, el('div', { class: 'actions' }, save, back));
 
   function mark(input, wrong) { const td = input.parentNode; td.querySelector('.field-error')?.remove(); input.toggleAttribute('aria-invalid', !!wrong); if (wrong) td.append(el('p', { class: 'field-error' }, wrong)); }

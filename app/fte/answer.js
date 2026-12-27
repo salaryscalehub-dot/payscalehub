@@ -5,7 +5,7 @@
   const view = el('div', {}, el('div', { class: 'skeleton' })), KEY = Object.fromEntries(Object.entries(FTECore.FREQUENCY).map(([k, v]) => [v, k]));
   document.body.append(el('header', {}, el('span', { class: 'brand' }, 'PayScale Hub'), el('span', {}, 'تخطيط القوى العاملة')), el('main', {}, view));
   addEventListener('hashchange', () => location.reload());
-  const end = (title, text, ...more) => { view.replaceChildren(el('div', { class: 'card confirm' }, el('h1', { tabindex: -1 }, title), el('p', {}, text), more)); scrollTo(0, 0); view.querySelector('h1').focus(); };
+  const end = (title, text, ...more) => { view.replaceChildren(el('div', { class: 'card confirm ending' }, more.length ? el('span', { class: 'ico i-warn' }) : el('span', { class: 'ico i-check' }), el('h1', { tabindex: -1 }, title), el('p', {}, text), more)); scrollTo(0, 0); view.querySelector('h1').focus(); };
   const strip = facts => el('div', { class: 'card factors strip' }, facts.map(([l, v]) => el('div', {}, el('span', {}, l), el('strong', {}, String(v)))));
   const USED = { answer: ['وصل ردك من قبل', 'تم استلام رد هذه الوحدة التنظيمية مسبقًا. شكرًا لتعاونكم.'], edit: ['وصل ردك من قبل', 'تم استلام التعديلات مسبقًا. شكرًا لتعاونكم.'], review: ['تم إنهاء هذه المراجعة مسبقًا', 'قرارك محفوظ لدى مسؤول الدراسة. شكرًا لكم.'] };
   const send = (text, payload) => busy(text, () => rpc('fte_link_submit', { p_token: token, p_payload: payload }));
@@ -27,7 +27,7 @@
     if (draft && !edit) try { form.load(draft); } catch (e) { draft = null; }
     const guide = () => [FTESurvey.timeRules(), FTESurvey.countRules()];
     const rulesButton = el('button', { class: 'alt', onclick: () => { const box = el('dialog', { class: 'wide', 'aria-labelledby': 'rulesTitle' }, el('div', { class: 'part-head' }, el('h2', { id: 'rulesTitle' }, 'محددات تعبئة الاستبانة'), el('button', { class: 'alt small', onclick: () => box.close() }, 'إغلاق')), guide()); box.addEventListener('close', () => box.remove()); document.body.append(box); box.showModal(); } }, 'عرض المحددات والإرشادات');
-    const rules = el('div', {}, guide(), el('div', { class: 'card part confirm' }, el('p', {}, 'بالضغط على الزر أدناه أقر بأنني قرأت محددات احتساب الوقت والتكرار وفهمتها.'), el('button', { onclick: () => show(true) }, 'قرأت المحددات وأرغب في بدء تعبئة الاستبانة')));
+    const rules = el('div', {}, guide(), el('div', { class: 'card part confirm agree' }, el('p', {}, 'بالضغط على الزر أدناه أقر بأنني قرأت محددات احتساب الوقت والتكرار وفهمتها.'), el('button', { onclick: () => show(true) }, 'قرأت المحددات وأرغب في بدء تعبئة الاستبانة')));
     const page = el('div', {}, edit && el('p', { class: 'msg info' }, 'أُعيدت هذه الاستبانة للتعديل. البيانات السابقة ظاهرة كما أُرسلت، وستجد ملاحظة المدقق بجانب الصفوف التي تحتاج إلى مراجعة.'), !edit && draft && el('p', { class: 'msg info' }, 'استعدنا ما كتبته سابقًا في هذا المتصفح ولم ترسله.'),
       form.node, msg, el('div', { class: 'actions' }, el('button', { onclick: submit }, edit ? 'إرسال التعديلات' : 'إرسال الاستبانة')));
     function show(started, first) { rules.hidden = started; page.hidden = rulesButton.hidden = !started; lead.textContent = started ? 'يرجى إدخال الأعمال والمهام الحالية والمبادرات أو الأعمال المستقبلية الخاصة بالوحدة التنظيمية.' : 'يرجى قراءة محددات احتساب الوقت والتكرار بعناية قبل البدء بتعبئة الاستبانة.'; rulesButton.hidden = !started; if (!first) { scrollTo(0, 0); title.focus({ preventScroll: true }); } }
@@ -59,8 +59,8 @@
       if (r.already) end(...USED.review); else if (decision === 'approve') end('تم اعتماد التقرير', 'شكرًا لكم. تم تسجيل اعتماد التقرير بنجاح.'); else end('تمت إعادة التقرير بملاحظات', 'تم حفظ الملاحظات وإعادتها إلى مسؤول الدراسة.');
     }
     view.replaceChildren(el('h1', {}, 'مراجعة وتدقيق استبانة عبء العمل'), el('p', { class: 'lead' }, 'راجع الأعمال أدناه، واكتب ملاحظة فقط على الصفوف التي تحتاج إلى تعديل.'), strip([['الجهة', d.org], ['الوحدة التنظيمية', d.unit], ['عدد الموظفين الحاليين', d.headcount ?? 0]]),
-      el('div', { class: 'card part' }, el('h2', {}, 'الأعمال والإجراءات'), el('div', { class: 'frame' }, el('table', { class: 'stack lines detail' }, el('thead', {}, el('tr', {}, HEAD.map(t => el('th', { scope: 'col' }, t)))), el('tbody', {}, rows)))), msg,
-      el('div', { class: 'actions' }, el('button', { onclick: () => decide('approve') }, 'اعتماد التقرير'), el('button', { class: 'alt', onclick: () => decide('return') }, 'إعادة بملاحظات')));
+      el('div', { class: 'card part flush' }, el('div', { class: 'part-head' }, el('h2', {}, 'الأعمال والإجراءات')), el('div', { class: 'frame' }, el('table', { class: 'stack lines detail' }, el('thead', {}, el('tr', {}, HEAD.map(t => el('th', { scope: 'col' }, t)))), el('tbody', {}, rows)))), msg,
+      el('div', { class: 'actions decide' }, el('button', { class: 'accept', onclick: () => decide('approve') }, 'اعتماد التقرير'), el('button', { class: 'decline', onclick: () => decide('return') }, 'إعادة بملاحظات')));
   }
 
   (async () => {
@@ -69,6 +69,6 @@
       if (d.used) return end(...USED[d.purpose]);
       document.title = (d.purpose === 'review' ? 'تدقيق استبانة عبء العمل' : 'استبانة تحليل عبء العمل') + ' | ' + d.unit;
       await (d.purpose === 'review' ? review(d) : survey(d));
-    } catch (e) { end('تعذر فتح الرابط', message(e), e.hint !== 'link' && el('button', { onclick: () => location.reload() }, 'إعادة المحاولة')); }
+    } catch (e) { end('تعذر فتح الرابط', message(e), e.hint === 'link' ? '' : el('button', { onclick: () => location.reload() }, 'إعادة المحاولة')); }
   })();
 })();

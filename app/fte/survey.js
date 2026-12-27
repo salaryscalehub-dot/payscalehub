@@ -16,13 +16,15 @@ window.FTESurvey = (function () {
     ['الإجراءات الموسمية أو غير المنتظمة يعتمد لها متوسط سنوي تقديري.', 'تُوزع الأنشطة الموسمية على مدار العام للحصول على متوسط تكرار منطقي.', 'إذا كانت هناك 4 فعاليات رئيسية في السنة ولكنها تمت في الربع الأخير من العام، يُسجل التكرار 4 سنويًا.']];
 
   const head = titles => el('thead', {}, el('tr', {}, titles.map(t => el('th', { scope: 'col' }, t))));
-  function rulesCard(title, rules, note, ...more) {
+  // Icon, title, the line under it, then whatever belongs at the other end.
+  const heading = (icon, title, note, ...end) => el('div', { class: 'part-head' }, el('span', { class: 'ico i-' + icon }), el('div', {}, el('h2', {}, title), note && el('p', { class: 'lead' }, note)), end);
+  function rulesCard(icon, title, rules, note, ...more) {
     const H = ['#', 'المحدد', 'الشرح', 'مثال تطبيقي'];
-    return el('div', { class: 'card part' }, el('div', { class: 'part-head' }, el('h2', {}, title), el('span', { class: 'tag' }, rules.length + ' محددات')), note && el('p', { class: 'lead' }, note),
+    return el('div', { class: 'card part' }, heading(icon, title, note, el('span', { class: 'pill' }, rules.length + ' محددات')),
       el('div', { class: 'frame' }, el('table', { class: 'stack rules' }, head(H), el('tbody', {}, rules.map((r, i) => el('tr', {}, el('td', { 'data-label': H[1] }, String(i + 1)), r.map((t, j) => el('td', { 'data-label': H[j + 1] }, t))))))), more);
   }
-  const timeRules = note => rulesCard('محددات حساب الوقت المستغرق', TIME_RULES, note);
-  const countRules = (note, ...more) => rulesCard('محددات حساب التكرار', COUNT_RULES, note, more);
+  const timeRules = note => rulesCard('clock', 'محددات حساب الوقت المستغرق', TIME_RULES, note);
+  const countRules = (note, ...more) => rulesCard('repeat', 'محددات حساب التكرار', COUNT_RULES, note, more);
 
   // ---------- form ----------
   const CURRENT = ['#', 'اسم الإجراء / المهمة', 'عدد مرات التكرار', 'دورية التكرار', 'الوقت المستغرق في المعاملة الواحدة', 'وحدة الوقت', 'حذف'];
@@ -78,18 +80,18 @@ window.FTESurvey = (function () {
     }
     const table = (titles, body, cls) => el('div', { class: 'frame' }, el('table', { class: 'stack fields ' + cls }, head(titles), body));
     const add = (label, make) => el('button', { type: 'button', class: 'alt add', onclick: () => make().f.name.focus() }, label);
-    const part = (n, title, sub, method, ...body) => el('div', { class: 'card part' }, el('div', { class: 'part-head' }, el('h2', {}, n + '. ' + title), explain && el('span', { class: 'tag info' }, method)), explain && el('p', { class: 'lead' }, sub), body);
+    const part = (n, title, sub, method, ...body) => el('div', { class: 'card part flush' }, el('div', { class: 'part-head' }, el('b', { class: 'num' }, String(n)), el('div', {}, el('h2', {}, title), explain && el('p', { class: 'lead' }, sub)), explain && el('span', { class: 'pill' }, method)), body);
+    const foot = (...x) => el('div', { class: 'part-foot' }, x);
     const node = el('div', { class: 'survey' },
       el('div', { class: 'card part' }, el('h2', {}, 'بيانات الوحدة التنظيمية'), el('div', { class: 'cards2' },
         el('div', {}, el('label', { for: 's_unit' }, 'الوحدة التنظيمية'), el('input', { id: 's_unit', value: unitName, disabled: true }), explain && el('p', { class: 'hint' }, 'لا يحتاج المجيب إلى اختيار الوحدة يدويًا.')),
         el('div', {}, el('label', { for: 's_headcount' }, 'عدد الموظفين الحاليين التنفيذيين في الوحدة (باستثناء الموظفين الإشرافيين)'), headcount, explain && el('p', { class: 'hint' }, 'يتم إدخال العدد الفعلي الحالي للموظفين في الوحدة التنظيمية.')))),
-      part(1, 'الأعمال والإجراءات الحالية', 'حصر الأعمال الفعلية القائمة حاليًا داخل الوحدة.', 'المنهجية التصاعدية', table(CURRENT, current, 'current'), add('إضافة إجراء / مهمة', addCurrent), explain && el('p', { class: 'hint' }, 'عدد مرات التكرار يقبل أرقامًا صحيحة فقط.')),
+      part(1, 'الأعمال والإجراءات الحالية', 'حصر الأعمال الفعلية القائمة حاليًا داخل الوحدة.', 'المنهجية التصاعدية', table(CURRENT, current, 'current'), foot(add('إضافة إجراء / مهمة', addCurrent), explain && el('p', { class: 'hint' }, 'عدد مرات التكرار يقبل أرقامًا صحيحة فقط.'))),
       part(2, 'المبادرات والأعمال المستقبلية', 'الأعمال الجديدة أو الزيادة المتوقعة في عبء الأعمال الحالية.', 'المنهجية التنازلية',
         explain && el('div', { class: 'cards2' }, el('div', { class: 'note' }, el('strong', {}, FTECore.IMPACT.new), el('p', {}, 'يستخدم عندما تنشأ مبادرة أو خدمة أو مهمة لا توجد ضمن الأعمال الحالية. يُحتسب كامل عبئها ضمن الاحتياج المستقبلي الإضافي.')),
           el('div', { class: 'note' }, el('strong', {}, FTECore.IMPACT.existing), el('p', {}, 'يستخدم عندما تؤدي المبادرة إلى زيادة التكرار أو الوقت المستغرق أو كليهما لمهمة قائمة حاليًا.'))),
-        table(FUTURE, future, 'future'), add('إضافة عمل / مبادرة مستقبلية', addFuture),
-        explain && [el('p', { class: 'hint' }, 'موعد البدء المتوقع يستخدم للتوثيق ولا يجزئ الاحتياج على أشهر السنة.'),
-          el('div', { class: 'note' }, el('strong', {}, 'قاعدة الاحتساب عند تغيير عمل حالي'), el('p', {}, 'لا يعيد النظام احتساب كامل المهمة كعمل جديد، وإنما يحتسب فقط الفرق بين العبء السنوي بعد المبادرة والعبء الحالي، لمنع ازدواجية الاحتساب.'), el('p', {}, el('strong', {}, 'العبء المستقبلي الإضافي = العبء بعد المبادرة − العبء الحالي.')))]));
+        table(FUTURE, future, 'future'), foot(add('إضافة عمل / مبادرة مستقبلية', addFuture), explain && el('p', { class: 'hint' }, 'موعد البدء المتوقع يستخدم للتوثيق ولا يجزئ الاحتياج على أشهر السنة.')),
+        explain && [el('div', { class: 'note rule' }, el('strong', {}, 'قاعدة الاحتساب عند تغيير عمل حالي'), el('p', {}, 'لا يعيد النظام احتساب كامل المهمة كعمل جديد، وإنما يحتسب فقط الفرق بين العبء السنوي بعد المبادرة والعبء الحالي، لمنع ازدواجية الاحتساب.'), el('p', {}, el('strong', {}, 'العبء المستقبلي الإضافي = العبء بعد المبادرة − العبء الحالي.')))]));
     const fraction = x => x.hasAttribute('data-whole') && x.value !== '' && !Number.isInteger(Number(x.value));
     node.addEventListener('input', ev => { mark(ev.target, fraction(ev.target) ? WHOLE : ''); onchange(); });
 
@@ -129,5 +131,5 @@ window.FTESurvey = (function () {
     addCurrent(); addFuture();
     return { node, state, load, validate, collect };
   }
-  return { timeRules, countRules, form };
+  return { heading, timeRules, countRules, form };
 })();
