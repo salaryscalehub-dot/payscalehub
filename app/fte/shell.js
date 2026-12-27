@@ -8,7 +8,7 @@ window.FTEPage = (function () {
   const HOME = '../', current = document.body.dataset.page, query = new URLSearchParams(location.search), asked = query.get('org'), studyId = query.get('study'), TAG = { 'مكتملة': 'paid', 'قيد الجمع': 'collect', 'مسودة': 'trial' };
   const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), stages = el('ol'), card = el('div', { class: 'side-study', hidden: true }),
     jump = el('select', { class: 'side-jump', hidden: true, 'aria-label': 'مراحل الدراسة', onchange: () => location.assign(jump.value) }),   // in place of the list on small screens
-    list = current === 'studies' ? el('a', { class: 'side-item', 'aria-current': 'page' }, 'الدراسات') : el('a', { class: 'side-back' }, el('span', { class: 'ico i-back' }), 'العودة إلى الدراسات');
+    list = el('a', { class: 'side-btn all-studies', 'aria-current': current === 'studies' && 'page' }, el('i', { 'aria-hidden': true }), 'الدراسات');
   const link = (org, file, study) => (file || './') + (org ? '?org=' + encodeURIComponent(org) : '') + (study ? '&study=' + encodeURIComponent(study) : '');
   // A stage opens when a study is chosen. Creating one is a dialog on the studies page.
   function drawStages(org, study) {
@@ -37,8 +37,8 @@ window.FTEPage = (function () {
     document.body.append(
       el('aside', { class: 'side' },
         el('a', { class: 'side-head', href: HOME }, el('strong', {}, 'PayScale Hub'), el('span', {}, 'تخطيط القوى العاملة')),
-        el('a', { class: 'all-tools', href: HOME }, el('i', { 'aria-hidden': true }), 'كل الأدوات'),
-        el('nav', { 'aria-label': 'صفحات الأداة' }, list, el('div', { class: 'side-title' }, 'مراحل الدراسة'),
+        el('div', { class: 'side-top' }, el('a', { class: 'side-btn all-tools', href: HOME }, el('i', { 'aria-hidden': true }), 'كل الأدوات'), list),
+        el('nav', { 'aria-label': 'صفحات الأداة' }, el('div', { class: 'side-title' }, 'مراحل الدراسة'),
           stages, jump), card,
         el('div', { class: 'side-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
       el('main', {}, msg, view));

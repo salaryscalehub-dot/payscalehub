@@ -57,6 +57,8 @@ dialog.busy{max-width:320px;text-align:center}.busy strong{display:block;font-si
 @media (pointer:coarse){button,.btn,input,select{min-height:44px}input,select,textarea{font-size:16px}}
 /* No address and date from the browser around a printed page (owner's decision, 2026-12-26). Both boxes are needed; the margins stay as each tool sets them. */
 @page{@top-center{content:""}@bottom-center{content:""}}
-/* "كل الأدوات": the same button at the top of every tool's sidebar (owner, 2026-12-27) */
-a.all-tools{display:flex;align-items:center;justify-content:center;gap:10px;flex:none;min-height:44px;padding:8px 12px;border-radius:var(--radius-s);background:rgba(255,255,255,.14);color:var(--side-text);font-weight:700;font-size:14px;line-height:1.5;text-decoration:none}a.all-tools:hover{background:rgba(255,255,255,.24)}
-.all-tools i{width:16px;height:16px;flex:none;background:conic-gradient(from 0deg at 7px 7px,transparent 270deg,currentColor 0) 0 0/9px 9px}
+/* "كل الأدوات" and "الدراسات": the same two buttons at the top of every tool's sidebar (owner, 2026-12-27) */
+.side-top{display:grid;gap:8px;flex:none;margin-bottom:12px}
+a.side-btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:8px 12px;border-radius:var(--radius-s);background:rgba(255,255,255,.14);color:var(--side-text);font-weight:700;font-size:14px;line-height:1.5;text-decoration:none}a.side-btn:hover{background:rgba(255,255,255,.24)}
+.side-btn i{width:16px;height:16px;flex:none}.all-tools i{background:conic-gradient(from 0deg at 7px 7px,transparent 270deg,currentColor 0) 0 0/9px 9px}.all-studies i{background:repeating-linear-gradient(currentColor 0 3px,transparent 3px 6.5px)}
+@media (max-width:900px){.side-top:has(.all-studies){grid-template-columns:1fr 1fr}}

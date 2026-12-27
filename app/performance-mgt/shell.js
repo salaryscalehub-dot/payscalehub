@@ -16,7 +16,7 @@ window.PERPage = (function () {
     { id: 'reports', title: 'النتائج والتقارير', file: 'reports.html' }
   ];
   const HOME = '../', current = document.body.dataset.page, query = new URLSearchParams(location.search), asked = query.get('org');
-  const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert', class: 'noprint say' }), view = el('div'), steps = el('ol'), back = el('a', { class: 'side-back' }, 'العودة إلى ملخص الدراسات'), shownView = query.get('view') || '';
+  const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert', class: 'noprint say' }), view = el('div'), steps = el('ol'), back = el('a', { class: 'side-btn all-studies', 'aria-current': current === 'home' && 'page' }, el('i', { 'aria-hidden': true }), 'الدراسات'), shownView = query.get('view') || '';
   const address = (file, org, study) => file + (org ? '?org=' + encodeURIComponent(org) + (study ? '&study=' + encodeURIComponent(study) : '') : '');
   let done = [];
   // On a phone the steps are one row: bring the current one into view, without moving the page.
@@ -108,8 +108,8 @@ window.PERPage = (function () {
     document.body.append(
       el('aside', { class: 'side' },
         el('a', { class: 'side-head', href: HOME }, el('i', { 'aria-hidden': 'true' }, 'أ'), el('strong', {}, 'إدارة الأداء'), el('span', {}, 'PayScale Hub')),
-        el('a', { class: 'all-tools', href: HOME }, el('i', { 'aria-hidden': true }), 'كل الأدوات'),
-        el('p', { class: 'side-title' }, 'مراحل الدراسة'), current !== 'home' && back,
+        el('div', { class: 'side-top' }, el('a', { class: 'side-btn all-tools', href: HOME }, el('i', { 'aria-hidden': true }), 'كل الأدوات'), back),
+        el('p', { class: 'side-title' }, 'مراحل الدراسة'),
         el('nav', { 'aria-label': 'مراحل الدراسة' }, steps),
         el('div', { class: 'side-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
       el('main', {}, msg, view));

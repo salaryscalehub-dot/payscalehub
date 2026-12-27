@@ -8,7 +8,7 @@ window.EngPage = (function () {
     ['recommendations', 'الفجوات والتوصيات', true], ['initiatives', 'المبادرات', true], ['report', 'التقرير النهائي', true]];
   const STATUS = { draft: ['مسودة', 'trial'], published: ['منشور', 'paid'], closed: ['مغلق', 'expired'] };
   const link = (org, page, study) => (page ? page + '.html' : './') + (org ? '?org=' + encodeURIComponent(org) : '') + (study ? '&study=' + encodeURIComponent(study) : '');
-  const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), stages = el('ol'), card = el('div', { class: 'side-study', hidden: true }), list = el('a', { class: 'side-item', href: link(asked), 'aria-current': current === 'studies' && 'page' }, 'الدراسات');
+  const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), stages = el('ol'), card = el('div', { class: 'side-study', hidden: true }), list = el('a', { class: 'side-btn all-studies', href: link(asked), 'aria-current': current === 'studies' && 'page' }, el('i', { 'aria-hidden': true }), 'الدراسات');
   function drawStages(org, study) {
     stages.replaceChildren(...STAGES.map(([id, title, needs], i) => {
       const done = study && i < STAGES.findIndex(x => x[0] === current), inside = [el('b', { class: done && 'is-done' }, done ? '✓' : String(i + 1)), title], open = study && id !== 'create' && !(needs && study.status === 'draft');
@@ -32,8 +32,8 @@ window.EngPage = (function () {
     document.body.append(
       el('aside', { class: 'side' },
         el('a', { class: 'side-head', href: HOME }, el('strong', {}, 'PayScale Hub'), el('span', {}, 'ارتباط الموظفين')),
-        el('a', { class: 'all-tools', href: HOME }, el('i', { 'aria-hidden': true }), 'كل الأدوات'),
-        el('nav', { 'aria-label': 'صفحات الأداة' }, list, el('div', { class: 'side-title' }, 'مراحل الدراسة'),
+        el('div', { class: 'side-top' }, el('a', { class: 'side-btn all-tools', href: HOME }, el('i', { 'aria-hidden': true }), 'كل الأدوات'), list),
+        el('nav', { 'aria-label': 'صفحات الأداة' }, el('div', { class: 'side-title' }, 'مراحل الدراسة'),
           stages), card,
         el('div', { class: 'side-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
       el('main', {}, msg, view));

@@ -38,7 +38,7 @@ window.SSPage = (function () {
     function fold(open) { side.classList.toggle('open', open); menu.setAttribute('aria-expanded', String(open)); }
     side.addEventListener('keydown', ev => { if (ev.key === 'Escape' && side.classList.contains('open')) { fold(false); menu.focus(); } });
     side.append(
-        el('a', { class: 'sidebar-header', href: HOME }, el('span', { class: 'sidebar-logo' }, 'PSH'), el('span', {}, el('span', { class: 'sidebar-title' }, 'PayScale Hub'), el('span', { class: 'sidebar-subtitle' }, 'دراسة المقارنة المعيارية للرواتب'))), el('a', { class: 'all-tools', href: HOME }, el('i', { 'aria-hidden': true }), 'كل الأدوات'), menu,
+        el('a', { class: 'sidebar-header', href: HOME }, el('span', { class: 'sidebar-logo' }, 'PSH'), el('span', {}, el('span', { class: 'sidebar-title' }, 'PayScale Hub'), el('span', { class: 'sidebar-subtitle' }, 'دراسة المقارنة المعيارية للرواتب'))), el('div', { class: 'side-top' }, el('a', { class: 'side-btn all-tools', href: HOME }, el('i', { 'aria-hidden': true }), 'كل الأدوات')), menu,
         el('div', { class: 'side-menu', id: 'sideMenu' }, el('nav', { class: 'sidebar-nav', 'aria-label': 'مراحل الدراسة' }, el('div', { class: 'sidebar-section-title' }, 'مراحل الدراسة'), steps),
         el('div', { class: 'side-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))));
     document.body.append(side, el('main', {}, msg, view));

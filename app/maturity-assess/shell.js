@@ -15,12 +15,13 @@ window.MATPage = (function () {
     { id: 'report', title: 'التقرير النهائي', file: 'report.html' }
   ];
   const HOME = '../', current = document.body.dataset.page, params = new URLSearchParams(location.search), asked = params.get('org'), study = params.get('study');
-  const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), steps = el('nav', { 'aria-label': 'خطوات التقييم' });
+  const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), steps = el('nav', { 'aria-label': 'خطوات التقييم' }),
+    studies = el('a', { class: 'side-btn all-studies', 'aria-current': current === 'studies' && 'page' }, el('i', { 'aria-hidden': true }), 'الدراسات');
 
   const url = (id, org, studyId, more) => (id === 'studies' ? './' : PAGES.find(p => p.id === id).file) + '?' + new URLSearchParams({ org, ...(studyId && { study: studyId }), ...more });
   const done = new Set();   // finished steps, shown with a check mark
   const step = (id, title, mark, org) => {
-    const href = (id === 'studies' || study) && url(id, org || '', id === 'studies' ? null : study);
+    const href = study && url(id, org || '', study);
     return el(href ? 'a' : 'span', { class: 'mat-step' + (done.has(id) ? ' is-done' : ''), href: href || null, 'aria-current': id === current && 'page' }, el('b', { 'aria-hidden': 'true' }, done.has(id) ? '✓' : mark), title, done.has(id) && el('span', { class: 'mat-sr' }, '(مكتملة)'));
   };
   // The four axes stand under the steps that go through them. A page that shows one axis at a time calls MATPage.axis(key, show):
@@ -32,7 +33,8 @@ window.MATPage = (function () {
   function axis(key, show) { shown = key; showAxis = show; drawSteps(drawnFor); }
   function drawSteps(org) {
     drawnFor = org;
-    steps.replaceChildren(step('studies', 'لوحة الدراسات', '▦', org), el('p', { class: 'mat-side-label' }, 'خطوات الدراسة'), ...PAGES.flatMap((p, i) => [step(p.id, p.title, String(i + 1), org), axes(p.id, org)]),
+    studies.href = url('studies', org || '');
+    steps.replaceChildren(el('p', { class: 'mat-side-label' }, 'خطوات الدراسة'), ...PAGES.flatMap((p, i) => [step(p.id, p.title, String(i + 1), org), axes(p.id, org)]),
       study ? '' : el('p', { class: 'mat-side-label is-hint' }, current === 'setup' ? 'تُفتح المراحل بعد حفظ الإعدادات.' : 'افتح دراسة لتظهر مراحلها.'));
     // on a phone the steps are one scrolling line: bring the current one into view
     centre();
@@ -59,7 +61,7 @@ window.MATPage = (function () {
     document.body.classList.add('mat-app');
     document.body.append(
       el('aside', { class: 'mat-side' },
-        el('a', { class: 'mat-brand', href: HOME }, el('strong', {}, 'PayScale Hub'), el('span', {}, 'تقييم النضج التشغيلي')), el('a', { class: 'all-tools', href: HOME }, el('i', { 'aria-hidden': true }), 'كل الأدوات'), steps,
+        el('a', { class: 'mat-brand', href: HOME }, el('strong', {}, 'PayScale Hub'), el('span', {}, 'تقييم النضج التشغيلي')), el('div', { class: 'side-top' }, el('a', { class: 'side-btn all-tools', href: HOME }, el('i', { 'aria-hidden': true }), 'كل الأدوات'), studies), steps,
         el('div', { class: 'mat-foot' }, orgName, who, el('div', {}, el('a', { href: HOME }, 'لوحة الشركة'), el('button', { class: 'link', onclick: async () => { if (!await mayLeave()) return; await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
       el('main', {}, msg, view));
     if (!view.childNodes.length) view.append(el('div', { class: 'skeleton', role: 'status', 'aria-label': 'جارٍ التحميل' }));
