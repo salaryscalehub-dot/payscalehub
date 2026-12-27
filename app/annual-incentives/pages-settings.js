@@ -11,9 +11,9 @@
   const longText = attrs => { const t = el('textarea', { rows: 1, ...attrs, oninput: ev => { if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/[\r\n]+/g, ' '); fit(t); attrs.oninput(ev); }, onkeydown: ev => { if (ev.key === 'Enter') ev.preventDefault(); } }); t.value = attrs.value; grower.observe(t); return t; };
 
   // Editable rows. columns = [{ key, title, num, wide }]; code(row) is the code of a row.
-  function editor(rows, columns, { code, add, blank, changed }) {
+  function editor(rows, columns, { code, add, blank, changed, reorder }) {
     const body = el('tbody');
-    const edit = () => { changed(); draw(); body.dispatchEvent(new Event('change', { bubbles: true })); };
+    const edit = () => { if (reorder) reorder(); changed(); draw(); body.dispatchEvent(new Event('change', { bubbles: true })); };
     function draw() {
       body.replaceChildren(...rows.map((r, i) => el('tr', {}, code && el('td', { 'data-label': 'الرمز', class: 'code' }, code(r)),
         columns.map(c => el('td', { 'data-label': c.title, class: c.wide ? 'wide' : c.num ? 'narrow' : null }, (c.wide ? longText : a => el('input', a))({ value: r[c.key] == null ? '' : r[c.key], 'aria-label': `${c.title}، الصف ${i + 1}`, inputmode: c.num && 'decimal', class: c.num && 'num', autocomplete: 'off', oninput: ev => { r[c.key] = c.num ? digits(ev.target.value) : ev.target.value; changed(); } }))),
@@ -29,23 +29,26 @@
   const RATES = [['10', '5', '2.5', '1.5', '0'], ['7', '3.5', '2', '1.25', '0'], ['5', '2.5', '1.5', '0', '0']], rates = i => Object.fromEntries(LEVELS.map((p, j) => [p.key, RATES[i][j]]));
   const INCREMENT_DEFAULTS = { grade: [['1', '6'], ['7', '10'], ['11', '15']].map(([gradeFrom, gradeTo], i) => ({ gradeFrom, gradeTo, ...rates(i) })), category: ['مدراء الإدارات فأعلى', 'رؤساء الأقسام', 'الموظفين التنفيذيين'].map((categoryName, i) => ({ categoryName, ...rates(i) })) };
 
-  INCPages.entitlement = ({ study }) => {
+  INCPages.entitlement = ({ study, canEdit }) => {
     const isBonus = study.studyType === 'Bonus', saved = study.entitlement, sets = copy(isBonus ? BONUS_DEFAULTS : INCREMENT_DEFAULTS); let mode = saved ? saved.classificationMode : 'grade';
     if (saved) sets[mode] = copy(saved.rows);
-    const key = isBonus ? 'code' : 'categoryId', next = m => checks.nextCode(isBonus, m, [...(study.issuedIds || []), ...study.employees.map(e => e.groupCode), ...sets[m].map(r => r[key])]);
-    if (isBonus && saved) sets[mode].forEach((r, i) => { r.code = r.code || checks.firstCode(true, mode, i); });
-    for (const m of ['grade', 'category']) sets[m].forEach(r => { r[key] = r[key] || next(m); });
+    const key = isBonus ? 'code' : 'categoryId', auto = /^المجموعة \d+$/;
+    if (saved) sets[mode].forEach((r, i) => { r.was = r[key] = r[key] || checks.firstCode(isBonus, mode, i); });   // was: the code the study's employees have now
+    const number = m => sets[m].forEach((r, i) => { r[key] = checks.firstCode(isBonus, m, i); });
+    const reorder = () => { number(mode); if (isBonus && mode === 'grade') sets.grade.forEach((r, i) => { if (auto.test(r.name)) r.name = 'المجموعة ' + (i + 1); }); };
+    if (canEdit || !saved) number(mode); number(mode === 'grade' ? 'category' : 'grade');
+    const old = saved && sets[mode].some(r => r.was !== r[key]);   // saved before codes had no gaps: the page asks to be saved
     const box = el('div'), summary = el('p', { class: 'strip k-green', role: 'status' }), moved = el('p', { class: 'msg warn after', role: 'status', hidden: true });
     function describe() {
       const rows = sets[mode], values = rows.flatMap(r => isBonus ? [r.rate] : LEVELS.map(p => r[p.key])).filter(v => String(v).trim() !== '' && Number.isFinite(Number(v))).map(Number);
       summary.textContent = `عدد ${mode === 'grade' ? 'المجموعات' : 'الفئات'}: ${rows.length}` + (values.length ? `، والنسب من ${percent(Math.min(...values))} إلى ${percent(Math.max(...values))}.` : '.');
-      const codes = new Set(rows.map(r => r[key])), lost = study.employees.filter(e => !codes.has(e.groupCode)).length; moved.hidden = !lost; moved.textContent = `عدد الموظفين الذين حُذفت مجموعتهم أو تغيّرت: ${num(lost)}. بعد الحفظ ستختار لهم مجموعة في صفحة بيانات الموظفين.`;
+      const kept = new Set(rows.map(r => r.was)), lost = study.employees.filter(e => !kept.has(e.groupCode)).length; moved.hidden = !lost; moved.textContent = `عدد الموظفين الذين حُذفت مجموعتهم أو تغيّرت: ${num(lost)}. بعد الحفظ ستختار لهم مجموعة في صفحة بيانات الموظفين.`;
     }
     function draw() {
       const grade = mode === 'grade', rate = isBonus ? [{ key: 'rate', title: 'نسبة الاستحقاق %', num: true }] : LEVELS.map(p => ({ key: p.key, title: p.label + ' %', num: true }));
       const columns = isBonus ? [{ key: 'name', title: grade ? 'اسم المجموعة' : 'الفئة الوظيفية', wide: true }, ...(grade ? [{ key: 'from', title: 'من درجة', num: true }, { key: 'to', title: 'إلى درجة', num: true }] : [])] : grade ? [{ key: 'gradeFrom', title: 'من درجة', num: true }, { key: 'gradeTo', title: 'إلى درجة', num: true }] : [{ key: 'categoryName', title: 'اسم الفئة', wide: true }];
-      box.replaceChildren(editor(sets[mode], [...columns, ...rate], { code: r => r[key], add: grade ? 'إضافة مجموعة' : 'إضافة فئة', changed: describe,
-        blank: () => isBonus ? { code: next(mode), name: grade ? 'المجموعة ' + Number(next(mode).slice(1)) : 'فئة جديدة', from: '', to: '', rate: '' } : { categoryId: next(mode), gradeFrom: '', gradeTo: '', categoryName: '', ...Object.fromEntries(LEVELS.map(p => [p.key, '0'])) } }));
+      box.replaceChildren(editor(sets[mode], [...columns, ...rate], { code: r => r[key], add: grade ? 'إضافة مجموعة' : 'إضافة فئة', changed: describe, reorder,
+        blank: () => isBonus ? { name: grade ? 'المجموعة ' + (sets.grade.length + 1) : 'فئة جديدة', from: '', to: '', rate: '' } : { gradeFrom: '', gradeTo: '', categoryName: '', ...Object.fromEntries(LEVELS.map(p => [p.key, '0'])) } }));
       describe();
     }
     draw(); const word = isBonus ? 'البونص' : 'الزيادة', when = text => el('span', { class: 'when k-green' }, el('strong', {}, 'متى أختار هذا الخيار؟'), text);
@@ -55,12 +58,12 @@
         explain('plain', 'chart', 'مثال توضيحي', 'موظف راتبه الأساسي في آخر شهر 10,000 ريال، ونسبة استحقاقه \u206610%\u2069.', equation({ t: '\u206610,000 × 12\u2069', s: 'الراتب الأساسي السنوي', k: 'blue' }, '×', { t: '\u206610%\u2069', s: 'نسبة الاستحقاق', k: 'green' }, '=', { t: '12,000 ريال', s: 'قبل بقية العوامل', k: 'green' }))),
       el('section', { class: 'card' }, el('h2', {}, 'طريقة تحديد الشرائح'), el('p', { class: 'hint' }, 'اختر الطريقة الأنسب لمنشأتك.'), el('div', { class: 'choices big', onchange: ev => { mode = ev.target.value; draw(); } },
         choice('mode', 'grade', 'حسب الدرجات الوظيفية', mode === 'grade', `استخدم هذا الخيار إذا كان لدى المنشأة نظام درجات وظيفية واضح ومعتمد لكل موظف، وكانت سياسة ${word} تحدد النسب بناءً على هذه الدرجات.`, 'chart', when(`إذا كان لكل موظف Grade أو درجة وظيفية معتمدة، ويمكن تقسيم الدرجات إلى مجموعات وتحديد ${isBonus ? 'نسبة استحقاق' : 'نسب زيادة'} لكل مجموعة.`)), choice('mode', 'category', 'حسب الفئات الوظيفية', mode === 'category', `استخدم هذا الخيار إذا لم يكن لدى المنشأة نظام درجات وظيفية، أو إذا كانت سياسة ${word} تعتمد مباشرة على المستوى أو الفئة الوظيفية.`, 'users', when('إذا كان من الأسهل تصنيف الموظفين إلى فئات واضحة مثل: مدراء الإدارات، رؤساء الأقسام، وباقي الموظفين.')))),
-      panel({ kind: 'blue', icon: 'table', title: isBonus ? 'نسب الاستحقاق' : 'مصفوفة نسب الزيادة السنوية', hint: 'الرمز يُنشأ تلقائياً، وبه يُربط الموظف بشريحته. ولا يتغير رمز الصف المحفوظ عند حذف صف آخر.' }, box, summary, moved),
+      panel({ kind: 'blue', icon: 'table', title: isBonus ? 'نسب الاستحقاق' : 'مصفوفة نسب الزيادة السنوية', hint: 'الرمز متسلسل تلقائياً، وبه يُربط الموظف بشريحته. وعند الحذف أو الإضافة يُعاد الترقيم، وينتقل الموظفون المحفوظون مع مجموعتهم.' }, box, summary, moved),
       !isBonus && note('blue', 'info', 'إرشادات تحديد النسب', list(['ينبغي أن تتدرج نسب الزيادة تصاعدياً مع ارتفاع مستوى تقييم الأداء الفردي.', 'الصفر مسموح، والقيم السالبة ممنوعة.', 'النسب الظاهرة أول مرة استرشادية، ويمكن تعديلها بما يناسب سياسة المنشأة.']))],
-      saved: 'حُفظت نسب الاستحقاق.',
+      saved: 'حُفظت نسب الاستحقاق.', invalid: () => old,
       save: ({ sb }) => {
         const rows = sets[mode]; if (isBonus) checks.entitlement(mode, rows);
-        return INCData.saveEntitlement(sb, study, { classificationMode: mode, rows: isBonus ? rows : rows.map((r, i) => ({ ...r, sortOrder: i + 1 })) });
+        return INCData.saveEntitlement(sb, study, { classificationMode: mode, codes: checks.recode(study.employees, rows.map(r => ({ was: r.was, code: r[key] }))), rows: isBonus ? rows : rows.map((r, i) => ({ ...r, sortOrder: i + 1 })) });
       } };
   };
 

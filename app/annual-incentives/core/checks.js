@@ -10,9 +10,16 @@ const badNumber = v => text(v) === '' || !Number.isFinite(Number(v)) || Number(v
 // A grade as { prefix, n }, or null. "G05", "الدرجة 5" and "5" are the same grade.
 function gradeOf(v) { const g = increment.incEntGrade_(text(v).replace(/\s+/g, '')); return g && { prefix: ['G', 'GRADE', 'الدرجة', 'درجة'].includes(g.prefix) ? '' : g.prefix, n: g.n }; }
 
-// Row codes link employees to their group, so a saved row keeps its code and a deleted code is not given to another row.
+// Codes follow the order of the rows, without gaps: G01, G02, G03...
 const firstCode = (isBonus, mode, i) => mode === 'grade' ? 'G' + String(i + 1).padStart(2, '0') : 'C' + (isBonus ? i + 1 : String(i + 1).padStart(2, '0'));
-function nextCode(isBonus, mode, used) { const n = Math.max(0, ...used.filter(c => c && c[0].toUpperCase() === (mode === 'grade' ? 'G' : 'C')).map(c => Number(c.slice(1)) || 0)); return firstCode(isBonus, mode, n); }
+// Which employees' codes change when the rows were renumbered: { old: new }. rows: [{ was: the saved code, or nothing for a new row, code }].
+// Employees of a deleted group get a code that no group has, so they never take the rate of the group that received its number.
+const GONE = ' (محذوفة)';
+function recode(employees, rows) {
+  const kept = new Map(rows.filter(r => r.was).map(r => [r.was, r.code])), map = {};
+  for (const c of new Set(employees.map(e => e.groupCode))) { const to = kept.has(c) ? kept.get(c) : c.endsWith(GONE) ? c : c + GONE; if (to !== c) map[c] = to; }
+  return map;
+}
 
 // Employees whose group or performance level no longer exists in the settings.
 function unmatched(study) {
@@ -133,5 +140,5 @@ function isStale(study) {
   } catch (e) { return true; }
 }
 
-return { zeroReasons, newSalary, crossedLimits, gradeOf, firstCode, nextCode, unmatched, limitValue, incrementLimits, entitlement, corporate, individual, reference, employees, performanceKey, isStale };
+return { zeroReasons, newSalary, crossedLimits, gradeOf, firstCode, recode, unmatched, limitValue, incrementLimits, entitlement, corporate, individual, reference, employees, performanceKey, isStale };
 });

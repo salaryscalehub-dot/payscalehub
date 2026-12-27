@@ -66,10 +66,15 @@ const acknowledgePolicy = (sb, study) => patch(sb, study, { policy_acknowledged:
 const saveCorporate = async (sb, study, payload) => patch(sb, study, { corporate: bonus.prepareCorporate(payload) });
 const saveIndividual = async (sb, study, payload) => patch(sb, study, { individual: bonus.prepareIndividual(payload) });
 const saveLimits = async (sb, study, payload) => patch(sb, study, { limits: study.studyType === 'Bonus' ? bonus.prepareLimits(payload) : increment.incElValidate_(payload) });
+// payload.codes: the employees' codes that change with the rows, { old: new }, from checks.recode. The database changes both together.
 async function saveEntitlement(sb, study, payload) {
-  if (study.studyType === 'Bonus') return patch(sb, study, { entitlement: bonus.prepareEntitlement(payload) });
-  const { entitlement, issuedIds } = increment.prepareEntitlement(study, payload);
-  return patch(sb, study, { entitlement, issued_ids: issuedIds });
+  const codes = payload.codes || {}, moved = Object.keys(codes).length ? { codes } : {};
+  let values;
+  if (study.studyType === 'Bonus') values = { entitlement: bonus.prepareEntitlement(payload) };
+  else { const { entitlement, issuedIds } = increment.prepareEntitlement(study, payload); values = { entitlement, issued_ids: issuedIds }; }
+  const version = await patch(sb, study, { ...values, ...moved });
+  if (moved.codes) study.employees = study.employees.map(e => codes[e.groupCode] ? { ...e, groupCode: codes[e.groupCode] } : e);   // reload() keeps the employees that are already here
+  return version;
 }
 
 // For good, with its employees and results. study: a row of listStudies.

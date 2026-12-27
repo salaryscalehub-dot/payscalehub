@@ -372,16 +372,12 @@ function getIncrementEligibilityLimits(study) {
   };
 }
 
-// Returns the matrix to store and the new list of issued codes. A code that was saved and then deleted is refused, as in the original.
+// Returns the matrix to store and the new list of issued codes. The original refused a code that was saved and then deleted; since 2026-12-27 codes are
+// renumbered without gaps and the employees move with their group (checks.recode), so there is nothing to refuse.
 function prepareEntitlement(study, payload) {
   const parsed = incEntRows_(payload);
   const oldIds = new Set((study.entitlement ? study.entitlement.rows : []).map(r=>String(r.categoryId).trim().toUpperCase()));
   const history = new Set([...(study.issuedIds || []),...oldIds]);
-  for (const row of parsed.rows) {
-    const cid = row[0];
-    if (history.has(cid) && !oldIds.has(cid))
-      throw new Error('رمز الفئة '+cid+' سبق استخدامه وحذفه. أعد تحميل الصفحة ثم أضف صفًا جديدًا.');
-  }
   return {
     entitlement: { classificationMode: parsed.mode, rows: parsed.rows.map(r=>({
       categoryId:r[0],gradeFrom:r[1],gradeTo:r[2],categoryName:r[3],
