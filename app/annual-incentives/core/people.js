@@ -76,16 +76,14 @@ function amount(v) {
   return /^-?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(s) ? s.replace(/,/g, '') : null;
 }
 
+const likeCode = v => /^G[\s._-]*\d+$/i.test(digits(v));
 // Turns the written grades and levels into the study's codes. An unknown value stays as written, so the page marks it.
 // legend: what the codes mean in the file itself, from legendOf.
-function readers(study, groups, legend = new Map()) {
+function readers(study, legend = new Map()) {
   const find = groupFinder(study), levels = new Map(checks.reference(study).levels.flatMap(p => [[plain(p.label), p.code], [plain(p.code), p.code]]));
-  // "G03" can be the third group or grade 3. The column holds grades only when it has a number above every code of the study, like "G08" with three groups.
-  // A missing code below that, like "G03" among G01, G02 and G04, is refused and never guessed.
-  const number = v => Number((/^G(\d+)$/i.exec(text(v)) || [])[1]) || 0, highest = Math.max(0, ...checks.reference(study).groups.map(g => number(g.code)));
-  const grades = groups.some(v => !legend.has(text(v).toUpperCase()) && number(v) > highest && find.byGrade(v));
-  const group = v => { const own = legend.get(text(v).toUpperCase()); return own ? own.code || `${v} (${own.means})` : (grades && find.byGrade(v)) || find.byCode(v) || (!number(v) && find.byGrade(v)) || find.byName(v) || v; };
-  return { grades, group: v => v && group(v), level: v => v && (levels.get(plain(v.split('،')[0])) || levels.get(plain(v)) || v) };
+  // "G03" could be the third group or grade 3, and guessing gives people another rate. G and a number is a group code only; a grade is written alone: 3.
+  const group = v => { const own = legend.get(text(v).toUpperCase()); return own ? own.code || `${v} (${own.means})` : find.byCode(v) || (!likeCode(v) && find.byGrade(v)) || find.byName(v) || v; };
+  return { group: v => v && group(v), level: v => v && (levels.get(plain(v.split('،')[0])) || levels.get(plain(v)) || v) };
 }
 
 // ---------- an uploaded file. Nothing is stored here ----------
@@ -138,19 +136,19 @@ function fromFile(study, tables) {
   if (!lines.length) return { problem: 'الملف لا يحتوي على أي موظف.', missing: [] };
   if (lines.length > 10000) return { problem: 'عدد الموظفين في الملف أكبر من الحد المسموح، وهو 10,000 موظف لكل دراسة.', missing: [] };
 
-  const raw = lines.map(([, r]) => Object.fromEntries(NAMES.map(k => [k, shown(r[at[k]])]))), legend = legendOf(study, tables), read = readers(study, raw.map(r => r.groupCode), legend), joined = fileDates(lines.map(([, r]) => r[at.joiningDate]));
+  const raw = lines.map(([, r]) => Object.fromEntries(NAMES.map(k => [k, shown(r[at[k]])]))), legend = legendOf(study, tables), read = readers(study, legend), joined = fileDates(lines.map(([, r]) => r[at.joiningDate]));
   const rows = raw.map((r, i) => ({ employeeId: digits(r.employeeId), employeeName: r.employeeName.replace(/^'(?=[=+\-@])/, ''), groupCode: read.group(r.groupCode), basicSalary: amount(r.basicSalary) || '', joiningDate: joined[i].iso, [key]: read.level(r.performance) }));
   // the same checks as the table and the save
+  const byGrade = study.entitlement.classificationMode === 'grade';
   const list = checks.employees(study, checks.reference(study), rows).map((x, i) => ({ line: lines[i][0], row: rows[i], why: Object.entries(x.errors).map(([k, m]) => {
     const field = k === key ? 'performance' : k, value = raw[i][field]; if (!value) return `${FIELDS[field][0]}: الخانة فارغة`;
     if (field === 'joiningDate' && joined[i].unclear) return 'ترتيب اليوم والشهر غير واضح في تاريخ الالتحاق: ' + value + '. اكتبه سنة ثم شهراً ثم يوماً، مثل 2020-03-25';
-    return m.replace(/\.$/, '') + ': ' + (field === 'groupCode' ? rows[i].groupCode : value); }) }));
+    return m.replace(/\.$/, '') + ': ' + (field === 'groupCode' ? rows[i].groupCode + (byGrade && likeCode(value) && !legend.has(value.toUpperCase()) ? `. إن كانت درجة فاكتب رقمها وحده (${Number(digits(value).replace(/\D/g, ''))})، وإلا فاكتب كود المجموعة` : '') : value); }) }));
   const good = list.filter(x => !x.why.length), pay = good.map(x => Number(x.row.basicSalary)).sort((a, b) => a - b), median = pay[pay.length >> 1], odd = good.filter(x => x.row.basicSalary > median * 10 || x.row.basicSalary < median / 10), notes = [];
   if (odd.length) notes.push(`رواتب بعيدة جداً عن بقية الموظفين، تحقق منها: ${odd.slice(0, 5).map(x => `${x.row.employeeId} (${Number(x.row.basicSalary).toLocaleString('en-US')})`).join('، ')}${odd.length > 5 ? '، وغيرها' : ''}.`);
   const late = good.filter(x => x.row.joiningDate > study.periodEnd).length; if (late) notes.push(`موظفون التحاقهم بعد نهاية فترة الدراسة: ${late.toLocaleString('en-US')}. يُحفظون معها، ومبلغهم صفر.`);
   const moved = [...new Set(raw.map(r => text(r.groupCode).toUpperCase()))].filter(c => legend.has(c) && legend.get(c).code && legend.get(c).code !== c);
   if (moved.length) notes.push(`أكواد ملفك مرتبة بطريقة مختلفة عن أكواد الدراسة، فربطنا كل كود بالمجموعة المطابقة لوصفه في الملف: ${moved.map(c => `${c} (${legend.get(c).means}) هو ${legend.get(c).code} في الدراسة`).join('، ')}.`);
-  if (read.grades) notes.push('قُرئ عمود الدرجة على أنه درجات الموظفين، وليس أكواد المجموعات. تحقق من التوزيع أدناه.');
   if (ignored.length) notes.push('أعمدة لن تُستورد: ' + ignored.slice(0, 10).join('، ') + (ignored.length > 10 ? '، وغيرها' : '') + '.');
   return { list, notes };
 }
@@ -169,7 +167,7 @@ function fromPaste(study, rows, source) {
   const get = (r, k) => at[k] < 0 ? '' : text(r[at[k]]), ids = table.map(r => digits(get(r, 'employeeId'))), twice = ids.find((v, i) => v && ids.indexOf(v) !== i);
   if (ids.some(v => !v)) throw new Error('يوجد صف بلا رقم وظيفي في البيانات الملصقة.');
   if (twice) throw new Error('الرقم الوظيفي مكرر في البيانات الملصقة: ' + twice);
-  const read = readers(study, table.map(r => get(r, 'groupCode'))), pay = table.map(r => amount(get(r, 'basicSalary'))), joined = dates(table.map(r => get(r, 'joiningDate')));
+  const read = readers(study), pay = table.map(r => amount(get(r, 'basicSalary'))), joined = dates(table.map(r => get(r, 'joiningDate')));
   const bad = table.findIndex((r, i) => get(r, 'joiningDate') && !joined[i]); if (bad >= 0) throw new Error(`تاريخ الالتحاق غير صحيح للموظف ${ids[bad]}: ${get(table[bad], 'joiningDate')}`);
   const unclear = pay.indexOf(null); if (unclear >= 0) throw new Error(`الراتب ليس رقماً واضحاً للموظف ${ids[unclear]}: ${get(table[unclear], 'basicSalary')}`);
   return merge(rows, table.map((r, i) => ({ employeeId: ids[i], employeeName: get(r, 'employeeName').replace(/^'(?=[=+\-@])/, ''), groupCode: read.group(get(r, 'groupCode')), basicSalary: pay[i], joiningDate: joined[i], [key]: read.level(get(r, 'performance')) })), key);
