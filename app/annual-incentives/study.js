@@ -1,7 +1,7 @@
 // One study: its steps in the sidebar, moving between pages, and saving. Pages are in pages-*.js and return
 // { lead, body, save(ctx) → new version, saved: message, form: true when all inputs are settings, full: true when saving changes more than the study row, invalid(), actions, close() }.
 INCPage.start(async ({ sb, org, view, say, nav }) => {
-  const { el, busy, message } = PSH, { TYPES, period, tag, ask } = INCUI, canEdit = org.role !== 'viewer', asked = new URLSearchParams(location.search), id = asked.get('study') || '';
+  const { el, busy, message } = PSH, { TYPES, period, tag, tile, ask } = INCUI, canEdit = org.role !== 'viewer', asked = new URLSearchParams(location.search), id = asked.get('study') || '';
   let study = /^[0-9a-f-]{36}$/i.test(id) ? await INCData.load(sb, id) : null;
   if (!study || study.orgId !== org.id) return view.replaceChildren(el('div', { class: 'card' }, el('h1', {}, 'الدراسة غير موجودة'), el('p', {}, 'لا توجد هذه الدراسة في شركتك. افتحها من قائمة الدراسات.'), el('div', { class: 'row' }, el('a', { class: 'btn', href: './?org=' + org.id }, 'العودة إلى الدراسات'))));
 
@@ -12,7 +12,9 @@ INCPage.start(async ({ sb, org, view, say, nav }) => {
       ['عوامل الاحتساب', [entitlement, ['corporate', 'معامل الأداء المؤسسي', s => !!s.corporate], ['individual', 'معامل الأداء الفردي', s => s.individual.length > 0], ['limits', 'مدة الخدمة وحدود البونص', s => !!s.limits]]],
       ['المراجعة والنتائج', [['review', 'مراجعة عوامل الاحتساب'], people, budget, report]]]
     : [['مسار الزيادة السنوية', [policy, entitlement, ['limits', 'الأهلية وحدود الزيادة', s => !!s.limits], people, budget, report]]];
-  const steps = GROUPS.flatMap(g => g[1]).map(([key, title, done], i) => ({ key, title, done, no: i + 1 }));
+  const ICONS = { policy: 'doc', formula: 'chart', entitlement: 'percent', corporate: 'building', individual: 'user', limits: 'limits', review: 'review', employees: 'users', budget: 'scale', report: 'table' };
+  // Numbered as in the Google tool: 2.3 is the third page of the second part; one part only: 1 to 6
+  const steps = GROUPS.flatMap(([group, list], g) => list.map(([key, title, done], i) => ({ key, title, done, group, no: GROUPS.length > 1 ? `${g + 1}.${i + 1}` : String(i + 1) })));
   const open = i => steps.slice(0, i).every(s => !s.done || s.done(study));
   const passed = i => steps[i].done ? steps[i].done(study) : steps.slice(i + 1).some(s => s.done && s.done(study));
   const href = key => `study.html?org=${org.id}&study=${study.studyId}&page=${key}`, indexOf = key => steps.findIndex(s => s.key === key);
@@ -24,7 +26,7 @@ INCPage.start(async ({ sb, org, view, say, nav }) => {
     let i = 0;
     holder.replaceChildren(el('summary', {}, el('strong', {}, study.studyName), el('span', {}, `${TYPES[study.studyType]} · ${period(study.periodMode, study.periodStart, study.periodEnd)}`)),
       ...GROUPS.flatMap(([title, list]) => [el('h2', {}, title), el('ol', {}, list.map(() => {
-        const n = i++, s = steps[n], ok = passed(n), text = [el('b', { 'aria-hidden': true }, ok ? '✓' : String(s.no)), s.title, ok && el('span', { class: 'sr' }, ' (مكتمل)')];
+        const n = i++, s = steps[n], ok = passed(n), text = [el('b', { 'aria-hidden': true }, ok && n !== at ? '✓' : ''), el('small', {}, s.no), el('span', {}, s.title), ok && el('span', { class: 'sr' }, ' (مكتمل)')];
         return el('li', { class: ok ? 'done' : null }, open(n) ? el('a', { href: href(s.key), 'aria-current': n === at && 'page', onclick: ev => { if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return; ev.preventDefault(); go(s.key); } }, text) : el('span', { class: 'locked', title: 'أكمل الخطوات السابقة أولاً' }, text, el('span', { class: 'sr' }, ' (مغلق حتى تكتمل الخطوات السابقة)')));
       }))]));
   }
@@ -47,7 +49,7 @@ INCPage.start(async ({ sb, org, view, say, nav }) => {
     // search boxes and filters do not count as changes
     for (const type of ['input', 'change']) content.addEventListener(type, ev => { if (!(ev.target.closest && ev.target.closest('[data-view]'))) touch(); });
     const before = steps[at - 1];
-    view.replaceChildren(el('div', { class: 'head' }, el('div', {}, el('h1', { tabindex: '-1' }, s.title, study.isDemo && tag('بيانات تجريبية', 'info')), el('p', { class: 'lead' }, page.lead || '')), page.actions && el('div', { class: 'row no-print' }, page.actions)),
+    view.replaceChildren(el('p', { class: 'crumbs no-print' }, [study.studyName, s.group, s.title].map(t => el('span', {}, t))), el('div', { class: 'head' }, el('div', { class: 'title' }, tile(ICONS[s.key]), el('div', {}, el('h1', { tabindex: '-1' }, s.title, study.isDemo && tag('بيانات تجريبية', 'info')), el('p', { class: 'lead' }, page.lead || ''))), page.actions && el('div', { class: 'row no-print' }, page.actions)),
       !canEdit && page.save ? el('p', { class: 'msg info' }, 'صلاحيتك في هذه الشركة للاطلاع فقط.') : '', content, problem,
       el('div', { class: 'row foot-nav no-print' }, before ? el('button', { type: 'button', class: 'alt', onclick: () => go(before.key) }, 'الرجوع إلى ' + before.title) : el('span'), primary));
     label(); scrollTo(0, 0);

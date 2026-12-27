@@ -7,9 +7,9 @@ INCPage.start(async ({ sb, org, view, say }) => {
   function row(s) {
     return el('tr', {},
       el('td', {}, s.study_name, s.is_demo && el('span', { class: 'tag info' }, 'بيانات تجريبية')),
-      el('td', { 'data-label': 'نوع الحافز' }, TYPES[s.study_type]),
+      el('td', { 'data-label': 'نوع الحافز' }, INCUI.tag(TYPES[s.study_type], s.study_type === 'Bonus' ? 'bonus' : 'increment')),
       el('td', { 'data-label': 'فترة الاستحقاق' }, period(s)),
-      el('td', { 'data-label': 'الإجمالي بعد الموازنة', class: 'num' }, s.budget ? money(s.budget.totalAfter) + (s.study_type === 'Increment' ? ' شهرياً' : '') : 'لم يُحسب بعد'),
+      el('td', { 'data-label': 'الإجمالي بعد الموازنة', class: 'num' }, s.budget ? money(s.budget.totalAfter) + (s.study_type === 'Increment' ? ' شهرياً' : '') : INCUI.tag('لم يُحسب بعد', 'trial')),
       el('td', { 'data-label': 'تاريخ الإنشاء' }, date(s.created_at)),
       el('td', {}, el('a', { class: 'btn alt', href: `study.html?org=${org.id}&study=${s.id}` }, 'فتح الدراسة'), org.role === 'owner' && el('button', { type: 'button', class: 'link danger', 'aria-label': `حذف الدراسة «${s.study_name}»`, onclick: () => remove(s) }, 'حذف')));
   }
@@ -26,11 +26,12 @@ INCPage.start(async ({ sb, org, view, say }) => {
   async function draw() {
     const list = await INCData.listStudies(sb, org.id), count = t => list.filter(s => s.study_type === t).length;
     const create = () => canEdit && el('button', { onclick: openForm }, 'إنشاء دراسة جديدة');
-    const metric = (label, n) => el('div', { class: 'card metric' }, el('span', {}, label), el('strong', {}, String(n)));
+    const total = (label, n, kind, name) => el('div', { class: 'k-' + kind }, INCUI.tile(name), el('span', {}, label), el('strong', {}, String(n)));
     view.replaceChildren(
-      el('div', { class: 'head' }, el('div', {}, el('h1', {}, 'الدراسات'), el('p', { class: 'lead' }, 'لكل دراسة نوع حافز واحد وفترة استحقاق وموظفون خاصون بها.')), list.length > 0 && create()),
-      el('div', { class: 'metrics' }, metric('كل الدراسات', list.length), metric('دراسات البونص', count('Bonus')), metric('دراسات الزيادة', count('Increment'))),
-      el('div', { class: 'card studies' }, list.length
+      el('div', { class: 'top' },
+        el('div', { class: 'card head hero' }, el('div', {}, el('span', { class: 'pill k-blue' }, 'إدارة الحوافز السنوية'), el('h1', {}, 'دراسات البونص والزيادة السنوية'), el('p', { class: 'lead' }, 'لكل دراسة نوع حافز واحد وفترة استحقاق وموظفون خاصون بها.'), list.length > 0 && create())),
+        el('div', { class: 'card totals' }, el('h2', {}, 'ملخص الدراسات'), total('كل الدراسات', list.length, 'green', 'doc'), total('دراسات البونص', count('Bonus'), 'blue', 'badge'), total('دراسات الزيادة', count('Increment'), 'purple', 'trend'))),
+      el('div', { class: 'card studies' }, el('div', { class: 'bar' }, el('h2', {}, 'الدراسات'), el('span', { class: 'pill k-blue' }, 'الأحدث أولاً')), list.length
         ? el('table', {}, el('thead', {}, el('tr', {}, ['اسم الدراسة', 'نوع الحافز', 'فترة الاستحقاق', 'الإجمالي بعد الموازنة', 'تاريخ الإنشاء', 'الإجراء'].map(h => el('th', { scope: 'col' }, h)))), el('tbody', {}, list.map(row)))
         : el('div', { class: 'empty' }, el('h2', {}, 'لا توجد دراسات'), el('p', {}, canEdit ? 'ابدأ بإنشاء دراسة بونص أو زيادة سنوية.' : 'لم تُنشئ شركتك أي دراسة بعد.'), create())));
   }

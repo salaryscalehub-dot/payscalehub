@@ -1,6 +1,6 @@
 // Employees, budget and final report pages.
 (function () {
-  const { el, date, busy, message } = PSH, { num, percent, people, digits, tag, table, metric, choice, paged, ask, period, TYPES } = INCUI, checks = INCCore.checks;
+  const { el, date, busy, message } = PSH, { num, percent, people, digits, tag, icon, metric, note: remark, equation, choice, paged, ask, period, TYPES } = INCUI, checks = INCCore.checks;
   const finder = (placeholder, onsearch) => el('input', { type: 'search', placeholder, 'aria-label': placeholder, 'data-view': true, autocomplete: 'off', oninput: onsearch });
   const matches = q => { const s = digits(q).trim().toLowerCase(); return e => !s || String(e.employeeId).toLowerCase().includes(s) || String(e.employeeName).toLowerCase().includes(s); };
   const words = study => study.studyType === 'Bonus' ? { many: 'الحوافز', one: 'البونص', before: 'bonusBefore', after: 'bonusAfter', unit: ' ريال' } : { many: 'الزيادات', one: 'الزيادة', before: 'incrementBefore', after: 'incrementAfter', unit: ' ريال شهرياً' };
@@ -37,7 +37,7 @@
     function check() {
       const result = checks.employees(study, ref, rows); rows.forEach((r, i) => info.set(r, result[i]));
       const wrong = result.filter(x => Object.keys(x.errors).length).length;
-      counts.replaceChildren(...[['إجمالي الموظفين', rows.length], ['سجلات سليمة', rows.length - wrong], ['سجلات تحتاج تصحيحاً', wrong]].map(([t, n]) => el('span', {}, t + ': ', el('strong', {}, num(n))))); wrongNow = wrong; explain();
+      counts.replaceChildren(...[['إجمالي الموظفين', rows.length], ['سجلات سليمة', rows.length - wrong], ['سجلات تحتاج تصحيحاً', wrong]].map(([t, n], i) => el('span', { class: 'k-' + (i === 0 ? 'blue' : i === 1 ? 'green' : n ? 'red' : 'plain') }, t + ': ', el('strong', {}, num(n))))); wrongNow = wrong; explain();
       bad.textContent = onlyBad ? 'عرض كل السجلات' : 'عرض السجلات المخالفة فقط'; bad.setAttribute('aria-pressed', String(onlyBad)); bad.hidden = !wrong && !onlyBad;
       return wrong;
     }
@@ -75,7 +75,7 @@
     }
     show();
     return { lead: 'موظفو هذه الدراسة ودرجاتهم ورواتبهم ومستويات أدائهم. ارفعهم من ملف، أو أدخلهم في الجدول.', body: [study.unmatched > 0 && el('p', { class: 'msg warn' }, `تغيّرت الإعدادات، ويحتاج ${people(study.unmatched)} إلى مجموعة أو مستوى أداء معتمد.`), slot,
-      el('section', { class: 'card flush people' }, el('div', { class: 'bar' }, search, bad, canEdit && opener, canEdit && el('button', { type: 'button', class: 'alt', onclick: add }, 'إضافة موظف'), canEdit && el('button', { type: 'button', class: 'alt', onclick: pasteBox }, 'إدخال جماعي من إكسل')), counts, reason, grid.node)],
+      el('section', { class: 'card flush people' }, el('div', { class: 'bar' }, search, bad, canEdit && opener, canEdit && el('button', { type: 'button', class: 'go', onclick: add }, 'إضافة موظف'), canEdit && el('button', { type: 'button', class: 'alt', onclick: pasteBox }, 'إدخال جماعي من إكسل')), counts, reason, grid.node)],
       invalid: () => rows.length > 0 && check() > 0, saved: 'حُفظت بيانات الموظفين.', full: true,
       save: ({ sb }) => { const wrong = check(); if (wrong) { onlyBad = true; search.value = ''; show(); throw new Error(`صحح السجلات المخالفة قبل الحفظ، وعددها ${num(wrong)}. تظهر الآن في الجدول وحدها.`); } return INCData.saveEmployees(sb, study, rows); } };
   };
@@ -93,13 +93,16 @@
       const p = payload(); field.hidden = p.budgetMode !== 'ALLOCATED'; let b = null, text;
       try { const r = core.prepareBudget(study, p); b = isBonus ? r.budget : r; text = b.mode === 'NONE' ? `لا توجد موازنة مخصصة؛ تبقى ${w.many} دون تصحيح.` : b.correctionFactor < 1 ? `الموازنة أقل من الإجمالي، فتُخفض ${w.many} لتتوافق معها.` : b.correctionFactor > 1 ? `الموازنة أكبر من الإجمالي، فترتفع ${w.many} لتوزيع كامل الموازنة، وقد تتجاوز الحد الأعلى.` : `الموازنة تساوي الإجمالي، فلا تتغير ${w.many}.`; } catch (e) { text = message(e); }
       factor = b ? b.correctionFactor : undefined; why = checks.zeroReasons(study, b); note.textContent = text;
-      totals.replaceChildren(metric('الموظفون المؤهلون', `${num(calc.eligibleEmployees)} من ${num(calc.totalEmployees)}`), metric(`إجمالي ${w.many} قبل العامل المصحح`, num(calc.totalBefore) + w.unit), metric('العامل المصحح', !b ? '—' : b.correctionFactor === null ? 'لا يُطبق' : num(b.correctionFactor, 6)), metric(`إجمالي ${w.many} بعد العامل المصحح`, b ? num(b.totalAfter) + w.unit : '—'));
+      totals.replaceChildren(metric('الموظفون المؤهلون', `${num(calc.eligibleEmployees)} من ${num(calc.totalEmployees)}`, null, 'green', 'users'), metric(`إجمالي ${w.many} قبل العامل المصحح`, num(calc.totalBefore) + w.unit, null, 'amber', 'money'), metric('العامل المصحح', !b ? '—' : b.correctionFactor === null ? 'لا يُطبق' : num(b.correctionFactor, 6), null, 'purple', 'scale'), metric(`إجمالي ${w.many} بعد العامل المصحح`, b ? num(b.totalAfter) + w.unit : '—', null, 'blue', 'wallet'));
       show(true);
     }
     preview();
     return { lead: `مقارنة إجمالي ${w.many} بالموازنة، واحتساب العامل المصحح تلقائياً.`, body: [study.stale && el('p', { class: 'msg warn' }, 'تغيّرت الإعدادات أو بيانات الموظفين بعد آخر حفظ للموازنة. احفظ الموازنة من جديد لتحديث التقرير.'), crossed > 0 && el('p', { class: 'msg warn' }, `الحد الأدنى أكبر من الحد الأعلى لعدد من الموظفين: ${num(crossed)}. طُبق عليهم الحد الأعلى.`), totals,
-      el('section', { class: 'card', oninput: preview }, el('h2', {}, 'الموازنة المخصصة'), mode, field, note, INCUI.help('كيف يُحسب العامل المصحح؟', `العامل المصحح = الموازنة ÷ إجمالي ${w.many} قبل التصحيح، ويُضرب في مبلغ كل موظف. أقل من 1 يخفض المبالغ، وأكبر من 1 يرفعها.`, 'يُطبق الحد الأدنى والأعلى قبل العامل المصحح ولا يُعاد تطبيقهما بعده، فقد ينزل المبلغ النهائي عن الحد الأدنى المعتمد.')),
-      el('section', { class: 'card flush' }, el('div', { class: 'bar' }, search, filter), grid.node)], saved: 'حُفظت الموازنة ونتائج الاحتساب.', full: true,
+      el('div', { class: 'cols' }, el('div', { class: 'card choose k-green', oninput: preview }, el('h2', {}, icon('wallet'), 'الموازنة المخصصة'), mode, field, note),
+        el('div', { class: 'card' }, el('h2', {}, 'كيف يُحسب العامل المصحح؟'), equation({ t: 'العامل المصحح', k: 'blue' }, '=', { t: 'الموازنة', k: 'plain' }, '÷', { t: 'الإجمالي قبل التصحيح', k: 'plain' }),
+          el('ul', {}, [['أقل من 1', 'تُخفض المبالغ لتتوافق مع الموازنة.'], ['يساوي 1', 'لا تتغير المبالغ.'], ['أكبر من 1', 'ترتفع المبالغ لتوزيع كامل الموازنة.'], ['دون موازنة', 'لا يُطبق عامل تصحيح.']].map(([t, x]) => el('li', {}, el('strong', {}, t), ': ' + x))))),
+      remark('amber', 'alert', null, 'يُطبق الحد الأدنى والأعلى قبل العامل المصحح ولا يُعاد تطبيقهما بعده، فقد ينزل المبلغ النهائي عن الحد الأدنى المعتمد.'),
+      el('section', { class: 'card flush' }, el('div', { class: 'bar' }, el('h2', {}, icon('users'), `تفاصيل ${w.many} للموظفين`), search, filter), grid.node)], saved: 'حُفظت الموازنة ونتائج الاحتساب.', full: true,
       invalid: () => study.stale, save: ({ sb }) => INCData.saveBudget(sb, study, payload()) };
   };
 
@@ -127,11 +130,12 @@
     addEventListener('beforeprint', all); addEventListener('afterprint', back);
     const download = async () => { say(''); try { await busy('جارٍ تجهيز ملف التقرير', () => exportFile(study, data, org)); say('تم تجهيز ملف التقرير وتنزيله.', 'ok'); } catch (e) { say(message(e)); } };
     return { lead: 'النتائج النهائية بعد تطبيق جميع عوامل الاحتساب والموازنة المحفوظة.', close() { removeEventListener('beforeprint', all); removeEventListener('afterprint', back); },
-      actions: [el('button', { type: 'button', onclick: download }, 'تنزيل ملف التقرير المفصل'), el('button', { type: 'button', class: 'alt', onclick: () => window.print() }, 'طباعة التقرير')],
+      actions: [el('button', { type: 'button', class: 'xlsx', onclick: download }, icon('download'), 'تنزيل ملف التقرير المفصل'), el('button', { type: 'button', class: 'pdf', onclick: () => window.print() }, icon('print'), 'طباعة التقرير')],
       body: [el('p', { class: 'print-only' }, `${org.name} · ${study.studyName} · ${TYPES[study.studyType]} · ${period(study.periodMode, study.periodStart, study.periodEnd)} · تاريخ الطباعة ${date(Date.now())}`),
-        el('div', { class: 'metrics' }, metric(`إجمالي ${w.many} النهائي`, num(after) + w.unit), metric(`إجمالي ${w.many} قبل التصحيح`, num(before) + w.unit), metric('العامل المصحح', factor === null ? 'لا يُطبق' : num(factor, 6), factor === null ? 'لا توجد موازنة مخصصة' : 'وفق الموازنة المحفوظة'), metric('الموظفون المؤهلون', `${num(data.eligibleEmployees)} من ${num(data.totalEmployees)}`),
-          metric('إجمالي الرواتب الأساسية الشهرية', num(salaries) + ' ريال'), isBonus && metric('معامل الأداء المؤسسي', num(data.corporateFactor), 'موحد لجميع الموظفين')),
-        el('section', { class: 'card flush final-last' }, el('div', { class: 'bar no-print' }, search), grid.node),
-        el('p', { class: 'hint' }, 'المبالغ معروضة بخانتين عشريتين، والملف المفصل يحتفظ بها دون تقريب ومعها جميع عوامل الاحتساب.')] };
+        el('section', { class: 'card facts no-print' }, el('h2', {}, icon('doc'), 'معلومات الدراسة'), el('dl', {}, [['اسم الدراسة', study.studyName], ['نوع الحافز', tag(TYPES[study.studyType], isBonus ? 'bonus' : 'increment')], ['فترة الاستحقاق', period(study.periodMode, study.periodStart, study.periodEnd)], ['تاريخ الإنشاء', date(study.createdAt)]].map(([t, v]) => el('div', {}, el('dt', {}, t), el('dd', {}, v))))),
+        el('div', { class: 'metrics' }, metric(`إجمالي ${w.many} النهائي`, num(after) + w.unit, null, 'blue', 'wallet'), metric(`إجمالي ${w.many} قبل التصحيح`, num(before) + w.unit, null, 'amber', 'money'), metric('العامل المصحح', factor === null ? 'لا يُطبق' : num(factor, 6), factor === null ? 'لا توجد موازنة مخصصة' : 'وفق الموازنة المحفوظة', 'purple', 'scale'), metric('الموظفون المؤهلون', `${num(data.eligibleEmployees)} من ${num(data.totalEmployees)}`, null, 'green', 'users'),
+          metric('إجمالي الرواتب الأساسية الشهرية', num(salaries) + ' ريال', null, 'plain', 'doc'), isBonus && metric('معامل الأداء المؤسسي', num(data.corporateFactor), 'موحد لجميع الموظفين', 'red', 'building')),
+        el('section', { class: 'card flush final-last' }, el('div', { class: 'bar no-print' }, el('h2', {}, icon('users'), 'النتائج التفصيلية للموظفين'), search), grid.node),
+        remark('blue', 'info', 'ملاحظة مهمة', 'المبالغ معروضة بخانتين عشريتين، والملف المفصل يحتفظ بها دون تقريب ومعها جميع عوامل الاحتساب.')] };
   };
 })();

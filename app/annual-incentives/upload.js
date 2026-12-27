@@ -6,7 +6,7 @@ INCUI.upload = function ({ sb, study, rows, accept, close, clear }) {
   const say = (text, kind, ...more) => feedback.replaceChildren(text ? el('div', { class: 'msg ' + (kind || 'err') }, text, more) : '');
 
   const input = el('input', { type: 'file', id: 'employeeFile', accept: '.xlsx,.csv', onchange: () => { const f = input.files[0]; input.value = ''; if (f) read(f); } });
-  const drop = el('label', { class: 'drop' }, input, el('strong', {}, 'اضغط لاختيار الملف، أو اسحبه إلى هنا'), el('span', {}, 'ملف إكسل بامتداد ', el('bdi', {}, 'xlsx'), ' أو ملف ', el('bdi', {}, 'CSV'), '، حتى 10,000 موظف و10 ميجابايت'));
+  const drop = el('label', { class: 'drop' }, input, INCUI.icon('upload'), el('strong', {}, 'اضغط لاختيار الملف، أو اسحبه إلى هنا'), el('span', {}, 'ملف إكسل بامتداد ', el('bdi', {}, 'xlsx'), ' أو ملف ', el('bdi', {}, 'CSV'), '، حتى 10,000 موظف و10 ميجابايت'));
   for (const t of ['dragover', 'dragleave', 'drop']) drop.addEventListener(t, ev => { ev.preventDefault(); drop.classList.toggle('over', t === 'dragover'); if (t === 'drop' && ev.dataTransfer.files[0]) read(ev.dataTransfer.files[0]); });
 
   async function tablesOf(file) {
@@ -52,6 +52,6 @@ INCUI.upload = function ({ sb, study, rows, accept, close, clear }) {
     } catch (e) { say(message(e)); }
   }
 
-  return el('section', { class: 'card upload-box', 'data-view': true, 'aria-labelledby': 'upload_title' }, el('div', { class: 'head' }, el('h2', { id: 'upload_title' }, 'ارفع ملف موظفيك'), el('div', { class: 'row' }, el('button', { type: 'button', class: 'alt', onclick: template }, 'تحميل النموذج'), study.employees.length > 0 && el('button', { type: 'button', class: 'alt', onclick: close }, 'إغلاق'))),
+  return el('section', { class: 'card upload-box', 'data-view': true, 'aria-labelledby': 'upload_title' }, el('div', { class: 'head' }, el('h2', { id: 'upload_title' }, INCUI.icon('upload'), 'ارفع ملف موظفيك'), el('div', { class: 'row' }, el('button', { type: 'button', class: 'alt', onclick: template }, 'تحميل النموذج'), study.employees.length > 0 && el('button', { type: 'button', class: 'alt', onclick: close }, 'إغلاق'))),
     el('p', { class: 'hint' }, 'نفحص الملف ونعرض عليك النتيجة أولاً. الأعمدة المطلوبة بأي ترتيب:'), el('ul', { class: 'columns' }, titles.map(t => el('li', {}, t))), drop, feedback, result);
 };

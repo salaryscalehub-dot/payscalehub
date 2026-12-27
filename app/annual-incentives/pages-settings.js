@@ -1,6 +1,6 @@
 // Settings pages: entitlement, corporate factor, individual factor, limits, and the review of all of them.
 (function () {
-  const { el } = PSH, { num, percent, digits, tag, table, help, list, choice } = INCUI, bonus = INCCore.bonus, increment = INCCore.increment, checks = INCCore.checks;
+  const { el } = PSH, { num, percent, digits, tag, table, icon, metric, panel, explain, trio, note, equation, toggle, list, choice } = INCUI, bonus = INCCore.bonus, increment = INCCore.increment, checks = INCCore.checks;
   const LEVELS = increment.INC_EMP_PERFORMANCE, copy = v => JSON.parse(JSON.stringify(v));
   const label = (title, input) => [el('label', { for: input.id }, title), input];
   const number = (id, value, disabled) => el('input', { id, value, disabled, inputmode: 'decimal', autocomplete: 'off', class: 'num' });
@@ -35,7 +35,7 @@
     const key = isBonus ? 'code' : 'categoryId', next = m => checks.nextCode(isBonus, m, [...(study.issuedIds || []), ...study.employees.map(e => e.groupCode), ...sets[m].map(r => r[key])]);
     if (isBonus && saved) sets[mode].forEach((r, i) => { r.code = r.code || checks.firstCode(true, mode, i); });
     for (const m of ['grade', 'category']) sets[m].forEach(r => { r[key] = r[key] || next(m); });
-    const box = el('div'), summary = el('p', { class: 'hint', role: 'status' }), moved = el('p', { class: 'msg warn after', role: 'status', hidden: true });
+    const box = el('div'), summary = el('p', { class: 'strip k-green', role: 'status' }), moved = el('p', { class: 'msg warn after', role: 'status', hidden: true });
     function describe() {
       const rows = sets[mode], values = rows.flatMap(r => isBonus ? [r.rate] : LEVELS.map(p => r[p.key])).filter(v => String(v).trim() !== '' && Number.isFinite(Number(v))).map(Number);
       summary.textContent = `عدد ${mode === 'grade' ? 'المجموعات' : 'الفئات'}: ${rows.length}` + (values.length ? `، والنسب من ${percent(Math.min(...values))} إلى ${percent(Math.max(...values))}.` : '.');
@@ -50,12 +50,13 @@
     }
     draw();
     return { form: true, lead: isBonus ? 'النسبة المستهدفة للبونص من الراتب الأساسي السنوي، لكل مجموعة درجات أو فئة وظيفية.' : 'نسبة الزيادة بحسب مستوى تقييم الأداء الفردي والدرجة أو الفئة الوظيفية.', body: [
-      isBonus ? help('ما المقصود بنسبة الاستحقاق؟', 'هي النسبة المستهدفة للبونص التي تطبق على الراتب الأساسي السنوي للموظف، وقد تختلف بحسب مستوى الوظيفة أو درجتها. ويراعى أن ترتفع النسبة عادةً كلما ارتفع المستوى الوظيفي، بما يعكس زيادة نطاق المسؤولية.', 'مثال: راتب أساسي 10,000 ريال × 12 × نسبة استحقاق \u206610%\u2069 = 12,000 ريال، قبل بقية العوامل.')
-        : help('إرشادات تحديد النسب', 'ينبغي أن تتدرج نسب الزيادة تصاعدياً مع ارتفاع مستوى تقييم الأداء الفردي. الصفر مسموح، والقيم السالبة ممنوعة. النسب الظاهرة أول مرة استرشادية ويمكن تعديلها بما يناسب سياسة المنشأة.'),
-      el('section', { class: 'card' }, el('h2', {}, 'طريقة تحديد الشرائح'), el('div', { class: 'choices', onchange: ev => { mode = ev.target.value; draw(); } },
-        choice('mode', 'grade', 'حسب الدرجات الوظيفية', mode === 'grade', 'عندما يكون لكل موظف درجة وظيفية معتمدة.'), choice('mode', 'category', 'حسب الفئات الوظيفية', mode === 'category', 'عندما يكون التصنيف مثل مدراء ورؤساء أقسام وموظفين.'))),
-      el('section', { class: 'card' }, el('h2', {}, isBonus ? 'نسب الاستحقاق' : 'مصفوفة نسب الزيادة السنوية'), summary, box, moved,
-        el('p', { class: 'hint' }, 'الرمز يُنشأ تلقائياً، وبه يُربط الموظف بشريحته. ولا يتغير رمز الصف المحفوظ عند حذف صف آخر.'))],
+      isBonus && el('div', { class: 'cols' },
+        explain('blue', 'info', 'ما المقصود بنسبة الاستحقاق؟', 'هي النسبة المستهدفة للبونص التي تطبق على الراتب الأساسي السنوي للموظف، وقد تختلف بحسب مستوى الوظيفة أو درجتها.', 'ويراعى أن ترتفع النسبة عادةً كلما ارتفع المستوى الوظيفي، بما يعكس زيادة نطاق المسؤولية.'),
+        explain('plain', 'chart', 'مثال توضيحي', 'موظف راتبه الأساسي في آخر شهر 10,000 ريال، ونسبة استحقاقه \u206610%\u2069.', equation({ t: '\u206610,000 × 12\u2069', s: 'الراتب الأساسي السنوي', k: 'blue' }, '×', { t: '\u206610%\u2069', s: 'نسبة الاستحقاق', k: 'green' }, '=', { t: '12,000 ريال', s: 'قبل بقية العوامل', k: 'green' }))),
+      el('section', { class: 'card' }, el('h2', {}, 'طريقة تحديد الشرائح'), el('p', { class: 'hint' }, 'اختر الطريقة الأنسب لمنشأتك.'), el('div', { class: 'choices big', onchange: ev => { mode = ev.target.value; draw(); } },
+        choice('mode', 'grade', 'حسب الدرجات الوظيفية', mode === 'grade', 'عندما يكون لكل موظف درجة وظيفية معتمدة.', 'chart'), choice('mode', 'category', 'حسب الفئات الوظيفية', mode === 'category', 'عندما يكون التصنيف مثل مدراء ورؤساء أقسام وموظفين.', 'users'))),
+      panel({ kind: 'blue', icon: 'table', title: isBonus ? 'نسب الاستحقاق' : 'مصفوفة نسب الزيادة السنوية', hint: 'الرمز يُنشأ تلقائياً، وبه يُربط الموظف بشريحته. ولا يتغير رمز الصف المحفوظ عند حذف صف آخر.' }, box, summary, moved),
+      !isBonus && note('blue', 'info', 'إرشادات تحديد النسب', list(['ينبغي أن تتدرج نسب الزيادة تصاعدياً مع ارتفاع مستوى تقييم الأداء الفردي.', 'الصفر مسموح، والقيم السالبة ممنوعة.', 'النسب الظاهرة أول مرة استرشادية، ويمكن تعديلها بما يناسب سياسة المنشأة.']))],
       saved: 'حُفظت نسب الاستحقاق.',
       save: ({ sb }) => {
         const rows = sets[mode]; if (isBonus) checks.entitlement(mode, rows);
@@ -64,18 +65,21 @@
   };
 
   // ---------- corporate factor ----------
-  const CORPORATE = [['ABOVE_TARGET', 'أعلى من المستهدف', 1.2, 'تجاوزت الشركة مستهدفاتها بشكل واضح وفق النتائج المؤسسية المعتمدة.'], ['TARGET_ACHIEVED', 'حقق المستهدف', 1, 'حققت الشركة مستهدفاتها المعتمدة وفق الخطة والنتائج المؤسسية.'],
-    ['CLOSE_TO_TARGET', 'قريب من المستهدف', 0.8, 'حققت الشركة جزءاً كبيراً من مستهدفاتها، لكنها لم تحقق المستوى المستهدف بالكامل.'], ['TARGET_NOT_ACHIEVED', 'لم يحقق المستهدف', 0, 'لم تحقق الشركة المستوى المطلوب من مستهدفاتها خلال فترة الاستحقاق.']];
+  const CORPORATE = [['ABOVE_TARGET', 'أعلى من المستهدف', 1.2, 'تجاوزت الشركة مستهدفاتها بشكل واضح وفق النتائج المؤسسية المعتمدة.', 'green'], ['TARGET_ACHIEVED', 'حقق المستهدف', 1, 'حققت الشركة مستهدفاتها المعتمدة وفق الخطة والنتائج المؤسسية.', 'blue'],
+    ['CLOSE_TO_TARGET', 'قريب من المستهدف', 0.8, 'حققت الشركة جزءاً كبيراً من مستهدفاتها، لكنها لم تحقق المستوى المستهدف بالكامل.', 'amber'], ['TARGET_NOT_ACHIEVED', 'لم يحقق المستهدف', 0, 'لم تحقق الشركة المستوى المطلوب من مستهدفاتها خلال فترة الاستحقاق.', 'red']];
   INCPages.corporate = ({ study }) => {
     const start = bonus.getCorporatePerformanceSettings(study), level = start.enabled ? start.performanceLevel : 'TARGET_ACHIEVED', on = el('input', { type: 'checkbox', checked: start.enabled, onchange: () => { part.hidden = !on.checked; off.hidden = on.checked; } });
     const factor = number('corporate_factor', Number(start.factor).toFixed(2));
-    const choices = el('div', { class: 'choices', onchange: ev => { factor.value = CORPORATE.find(l => l[0] === ev.target.value)[2].toFixed(2); } }, CORPORATE.map(([key, title, value, hint]) => choice('level', key, `${title} (${value.toFixed(2)})`, key === level, hint)));
-    const part = el('section', { class: 'card', hidden: !start.enabled }, el('h2', {}, 'نتيجة الأداء المؤسسي'), choices, el('div', { class: 'short' }, label('المعامل المستخدم في الدراسة', factor)), el('p', { class: 'hint' }, 'يُعبأ بالقيمة الاسترشادية للمستوى المختار، ويمكن تعديله. ويطبق بالقيمة نفسها على جميع الموظفين.'));
+    const choices = el('div', { class: 'choices levels', onchange: ev => { factor.value = CORPORATE.find(l => l[0] === ev.target.value)[2].toFixed(2); } }, CORPORATE.map(([key, title, value, hint, kind]) => el('label', { class: 'k-' + kind }, el('span', { class: 'top' }, el('strong', {}, title), el('input', { type: 'radio', name: 'level', value: key, checked: key === level })), el('small', {}, hint), el('span', { class: 'value' }, 'المعامل الاسترشادي', el('strong', {}, value.toFixed(2))))));
+    const part = el('section', { class: 'card', hidden: !start.enabled }, el('h2', {}, 'نتيجة الأداء المؤسسي'), el('p', { class: 'hint' }, 'اختر مستوى الأداء الفعلي للشركة خلال فترة الاستحقاق.'), choices, el('div', { class: 'strip inline k-blue' }, el('div', { class: 'short' }, label('المعامل المستخدم في الدراسة', factor)), el('p', {}, 'يُعبأ بالقيمة الاسترشادية للمستوى المختار، ويمكن تعديله. ويطبق بالقيمة نفسها على جميع الموظفين.')));
     const off = el('p', { class: 'msg info', hidden: start.enabled }, 'عند تعطيل المعامل لا يؤثر أداء الشركة على البونص، ويُحسب بمعامل محايد قدره 1.');
     return { form: true, lead: 'يربط البونص بمستوى تحقيق الشركة لأهدافها خلال فترة الاستحقاق.', body: [
-      help('من يحدد مستوى الأداء المؤسسي؟', 'تحديد ما إذا كانت الشركة قد حققت مستهدفاتها هو قرار مؤسسي يستند إلى النتائج المعتمدة من إدارة التخطيط الاستراتيجي والإدارة العليا. ودور الموارد البشرية تحديد المعامل المناسب بناءً على النتيجة المعتمدة، لا إعادة تقييم أداء الشركة.', 'لا يقتصر التقييم على المستهدف المالي، بل يشمل ما اعتمدته الخطة الاستراتيجية مثل:', list(['النمو المالي والربحية.', 'الحصة السوقية ومكانة الشركة في السوق.', 'الكفاءة التشغيلية وتحسين العمليات.', 'رضا العملاء وجودة الخدمات.', 'التحول الرقمي والابتكار.'])),
-      help('كيف يؤثر المعامل على البونص؟', 'المعامل 1 لا يرفع الاستحقاق ولا يخفضه. الأكبر من 1 يرفع البونص الأولي، والأقل يخفضه، والصفر يجعل البونص صفراً لجميع الموظفين.'),
-      el('label', { class: 'card check' }, on, 'تطبيق معامل الأداء المؤسسي في هذه الدراسة'), off, part],
+      trio(
+        explain('purple', 'building', 'ما هو معامل الأداء المؤسسي؟', 'قيمة رقمية تعبّر عن مستوى تحقيق الشركة لأهدافها خلال فترة الاستحقاق، وتُطبق بالقيمة نفسها على جميع الموظفين.', el('p', { class: 'dashed' }, 'يدخل مباشرة في المعادلة: الراتب الأساسي السنوي × نسبة الاستحقاق × ', el('strong', {}, 'معامل الأداء المؤسسي'), ' × معامل الأداء الفردي.')),
+        explain('green', 'trend', 'كيف يؤثر المعامل على البونص؟', [['green', '1.00', 'لا يرفع الاستحقاق ولا يخفضه.'], ['blue', 'أكبر من 1.00', 'يرفع البونص الأولي.'], ['amber', 'أقل من 1.00', 'يخفض البونص الأولي.'], ['red', '0.00', 'يجعل البونص صفراً لجميع الموظفين.']].map(([k, v, t]) => el('p', { class: 'line k-' + k }, el('strong', {}, v), ': ' + t))),
+        explain('amber', 'target', 'من يحدد مستوى الأداء المؤسسي؟', 'هو قرار مؤسسي يستند إلى النتائج المعتمدة من إدارة التخطيط الاستراتيجي والإدارة العليا.', 'ودور الموارد البشرية تحديد المعامل المناسب بناءً على النتيجة المعتمدة، لا إعادة تقييم أداء الشركة.')),
+      explain('red', 'badge', 'ما المستهدفات التي تؤخذ بالاعتبار؟', 'لا يقتصر التقييم على المستهدف المالي، بل يشمل ما اعتمدته الخطة الاستراتيجية مثل:', el('ul', { class: 'chips' }, ['النمو المالي والربحية', 'الحصة السوقية ومكانة الشركة في السوق', 'الكفاءة التشغيلية وتحسين العمليات', 'رضا العملاء وجودة الخدمات', 'التحول الرقمي والابتكار'].map(t => el('li', {}, t)))),
+      el('div', { class: 'card' }, toggle(on, 'تطبيق معامل الأداء المؤسسي في هذه الدراسة')), off, part],
       saved: 'حُفظ معامل الأداء المؤسسي.',
       save: ({ sb }) => {
         const picked = choices.querySelector(':checked'), p = { enabled: on.checked, performanceLevel: picked ? picked.value : '', factor: on.checked ? digits(factor.value) : 1 };
@@ -89,8 +93,16 @@
     const rows = study.individual.length ? study.individual.map(r => ({ ...r, factor: Number.isInteger(r.factor * 100) ? Number(r.factor).toFixed(2) : r.factor })) : copy(INDIVIDUAL);
     const nextId = () => { let n = 1; while (rows.some(r => String(r.id).trim().toUpperCase() === 'IP' + n)) n++; return 'IP' + n; };
     return { form: true, lead: 'يربط البونص بنتيجة أداء الموظف: تحقيق الأهداف أولاً، أو تقييم الأداء السنوي عند عدم توفر أهداف معتمدة.', body: [
-      help('كيف يُحدد معامل الأداء الفردي للموظف؟', 'إذا كان لدى الموظف أهداف أو مؤشرات أداء معتمدة، يُحدد مستواه بناءً على مدى تحقيقها. وإذا لم تتوفر، يُعتمد على نتيجة تقييم الأداء السنوي. وفي الحالتين يحمل كل موظف رمز مستوى واحداً فقط.', 'لا يرتبط البونص بأداء الشركة وحده، بل يعكس مساهمة كل موظف، بما يعزز العدالة ويربط المكافأة بمستوى الإنجاز.'),
-      el('section', { class: 'card' }, el('h2', {}, 'مستويات الأداء الفردي ومعاملاتها'), editor(rows, [{ key: 'id', title: 'رمز المستوى' }, { key: 'goals', title: 'تحقيق الأهداف ومؤشرات الأداء', wide: true }, { key: 'rating', title: 'نتيجة تقييم الأداء' }, { key: 'factor', title: 'المعامل', num: true }], { add: 'إضافة مستوى', blank: () => ({ id: nextId(), goals: '', factor: '1.00', rating: '' }), changed() {} }), el('p', { class: 'hint' }, 'يُستخدم رمز المستوى نفسه في بيانات الموظفين.'))],
+      trio(
+        explain('purple', 'user', 'ما هو معامل الأداء الفردي؟', 'قيمة رقمية تعبّر عن مستوى أداء الموظف خلال فترة الاستحقاق، وتُطبق على قيمة البونص المستحق له.'),
+        explain('green', 'trend', 'كيف يؤثر المعامل على البونص؟', 'يدخل مباشرة في معادلة الاحتساب، وكلما ارتفع المعامل ارتفع البونص الأولي للموظف.'),
+        explain('amber', 'target', 'لماذا نستخدمه؟', 'لا يرتبط البونص بأداء الشركة وحده، بل يعكس مساهمة كل موظف، بما يعزز العدالة ويربط المكافأة بمستوى الإنجاز.')),
+      panel({ kind: 'blue', icon: 'gear', title: 'كيف يُحدد معامل الأداء الفردي للموظف؟' }, el('div', { class: 'ways' },
+        el('div', { class: 'box k-green' }, el('span', { class: 'pill' }, 'الطريقة الأساسية'), el('h3', {}, 'الأهداف ومؤشرات الأداء'), el('p', {}, 'إذا كان لدى الموظف أهداف أو مؤشرات أداء معتمدة، يُحدد مستواه بناءً على مدى تحقيقها.')),
+        el('div', { class: 'ask k-blue' }, el('span', { class: 'tile' }, icon('question')), 'هل لدى الموظف أهداف معتمدة؟'),
+        el('div', { class: 'box k-red' }, el('span', { class: 'pill' }, 'الطريقة البديلة'), el('h3', {}, 'نتيجة تقييم الأداء'), el('p', {}, 'إذا لم تتوفر أهداف أو مؤشرات معتمدة، يُعتمد على نتيجة تقييم الأداء السنوي.'))), el('p', { class: 'strip k-blue' }, 'في الحالتين يحمل كل موظف رمز مستوى واحداً فقط.')),
+      panel({ kind: 'blue', icon: 'table', title: 'مستويات الأداء الفردي ومعاملاتها', hint: 'يمكن تعديل المستويات والمعاملات بما يناسب سياسة المنشأة.' }, editor(rows, [{ key: 'id', title: 'رمز المستوى' }, { key: 'goals', title: 'تحقيق الأهداف ومؤشرات الأداء', wide: true }, { key: 'rating', title: 'نتيجة تقييم الأداء' }, { key: 'factor', title: 'المعامل', num: true }], { add: 'إضافة مستوى', blank: () => ({ id: nextId(), goals: '', factor: '1.00', rating: '' }), changed() {} })),
+      note('amber', 'info', 'ملاحظات مهمة', list(['يُستخدم رمز المستوى نفسه في بيانات الموظفين.', 'إذا كان رمز الموظف غير موجود في هذا الجدول، يظهر خطأً ويجب تصحيحه قبل إتمام الاحتساب.']))],
       saved: 'حُفظت مستويات الأداء الفردي.',
       save: ({ sb }) => { checks.individual(rows); return INCData.saveIndividual(sb, study, { rows }); } };
   };
@@ -106,21 +118,30 @@
       v = { service: { enabled: d.serviceEnabled, value: d.serviceValue === '' ? 6 : d.serviceValue, days: d.serviceUnit === 'days' }, max: limit('max', 2, 50000), min: limit('min', 0.5, 10000) };
     }
     const service = el('input', { type: 'checkbox', checked: v.service.enabled }), months = number('service_value', v.service.value), unit = el('select', { id: 'service_unit' }, el('option', { value: 'MONTHS', selected: !v.service.days }, 'أشهر'), el('option', { value: 'DAYS', selected: v.service.days }, 'أيام'));
-    const limits = {}, block = (key, title, explain) => {
+    const limits = {}, block = (key, title, about) => {
       const x = v[key], on = el('input', { type: 'checkbox', checked: x.enabled }), multiple = number(key + '_multiple', x.multiple), fixed = number(key + '_fixed', x.fixed);
       const kind = el('div', { class: 'choices' }, choice(key + '_kind', 'multiple', 'مضاعف الراتب الأساسي الشهري', !x.fixedAmount), choice(key + '_kind', 'fixed', 'مبلغ ثابت', x.fixedAmount)), one = el('div', { class: 'short' }, label('عدد مرات الراتب الأساسي', multiple)), two = el('div', { class: 'short' }, label('المبلغ بالريال', fixed)), part = el('div', {}, kind, one, two);
       const get = () => ({ enabled: on.checked, isFixed: kind.querySelector(':checked').value === 'fixed', multiple: digits(multiple.value), fixed: digits(fixed.value) }), sync = () => { const g = get(); part.hidden = !g.enabled; one.hidden = g.isFixed; two.hidden = !g.isFixed; };
       limits[key] = get; sync();
-      return el('section', { class: 'card', onchange: sync }, el('h2', {}, title), el('label', { class: 'check' }, on, 'تطبيق ' + title), part, el('p', { class: 'hint' }, explain));
+      return el('section', { class: 'box k-' + (key === 'max' ? 'green' : 'red'), onchange: sync }, el('h3', {}, icon(key === 'max' ? 'up' : 'down'), title), toggle(on, 'تطبيق ' + title), part, el('p', { class: 'strip k-blue' }, about));
     };
     const serviceFields = el('div', { class: 'pair short2', hidden: !v.service.enabled }, el('div', {}, label('الحد الأدنى لمدة الخدمة', months)), el('div', {}, label('الوحدة', unit)));
     // Switching the condition off only stops the exclusion: the calculation still counts days (behaviour 1 in docs/tools/annual-incentives.md)
-    const serviceNote = el('p', { class: 'hint' }), syncService = () => { serviceFields.hidden = !service.checked; serviceNote.textContent = service.checked ? `من تقل خدمته عن الحد الأدنى حتى آخر يوم في الفترة لا يستحق ${word}. ومن التحق خلال الفترة تُحسب له بنسبة أيام خدمته فيها.` : `لا يُستبعد أحد بسبب قصر مدة خدمته. ومن التحق خلال الفترة تبقى ${isBonus ? 'حصته' : 'زيادته'} محسوبة بنسبة أيام خدمته فيها.`; };
+    const serviceNote = el('p', { class: 'strip k-blue' }), syncService = () => { serviceFields.hidden = !service.checked; serviceNote.textContent = service.checked ? `من تقل خدمته عن الحد الأدنى حتى آخر يوم في الفترة لا يستحق ${word}. ومن التحق خلال الفترة تُحسب له بنسبة أيام خدمته فيها.` : `لا يُستبعد أحد بسبب قصر مدة خدمته. ومن التحق خلال الفترة تبقى ${isBonus ? 'حصته' : 'زيادته'} محسوبة بنسبة أيام خدمته فيها.`; };
     syncService();
     return { form: true, lead: `القواعد التي تؤثر في استحقاق ${word} بعد الاحتساب الأولي: مدة الخدمة، والحدان الأدنى والأعلى.`, body: [
-      el('section', { class: 'card', onchange: syncService }, el('h2', {}, 'مدة الخدمة والأهلية'), el('label', { class: 'check' }, service, 'اشتراط حد أدنى لمدة الخدمة'), serviceFields, serviceNote, el('p', { class: 'hint' }, 'قاعدة الاحتساب: المبلغ × (أيام الخدمة داخل الفترة ÷ أيام الفترة).')),
-      el('div', { class: 'cols' }, block('max', 'الحد الأعلى ' + (isBonus ? 'للبونص' : 'للزيادة'), 'إذا تجاوز المبلغ المحتسب الحد الأعلى يُخفض إليه. وإذا زاد الحد الأدنى لموظف على حده الأعلى يُطبق الأعلى.'), block('min', 'الحد الأدنى ' + (isBonus ? 'للبونص' : 'للزيادة'), 'إذا قل المبلغ المحتسب عن الحد الأدنى يُرفع إليه. ولا يُمنح لمن كانت نتيجته صفراً أو كان غير مؤهل.')),
-      el('p', { class: 'msg info' }, 'يُطبق الحدان قبل العامل المصحح للموازنة، ولا يُعاد تطبيقهما بعده. ويُضرب الحدان في نسبة أيام الخدمة لمن التحق خلال الفترة.')],
+      panel({ kind: 'blue', icon: 'clock', title: 'مدة الخدمة والأهلية', hint: `تحدد هل يستحق الموظف كامل ${word} أو جزءاً بحسب مدة خدمته الفعلية خلال فترة الاستحقاق.` },
+        trio(explain('amber', 'target', 'لماذا نستخدم مدة الخدمة؟', `لضمان عدالة توزيع ${word} وربط المبلغ بمساهمة الموظف الفعلية خلال فترة الاستحقاق.`),
+          explain('purple', 'clock', 'ما هو الحد الأدنى للخدمة؟', 'أقل مدة يخدمها الموظف حتى يصبح مؤهلاً للاستحقاق.'),
+          explain('green', 'trend', isBonus ? 'كيف تؤثر على البونص؟' : 'كيف تؤثر على الزيادة؟', 'يُحسب المبلغ بنسبة أيام خدمة الموظف الفعلية إلى أيام فترة الاستحقاق.')),
+        el('div', { class: 'cols', onchange: syncService },
+          el('div', { class: 'box k-green' }, toggle(service, 'اشتراط حد أدنى لمدة الخدمة'), el('div', { class: 'strip k-blue' }, el('strong', {}, 'قاعدة الاحتساب'), el('p', {}, 'المبلغ × (أيام الخدمة داخل الفترة ÷ أيام الفترة)'))),
+          el('div', { class: 'box' }, serviceFields, serviceNote))),
+      panel({ kind: 'amber', icon: 'limits', title: isBonus ? 'الحد الأدنى والأعلى للبونص' : 'الحد الأدنى والأعلى للزيادة', hint: `ضوابط على قيمة ${word} بما يتوافق مع سياسة المنشأة.`, tint: true },
+        trio(explain('amber', 'target', 'لماذا نستخدم الحدود؟', 'لضبط التفاوت بين الموظفين، والاتساق مع السياسة العامة والموازنة المعتمدة.'),
+          explain('purple', 'limits', 'ما المقصود بالحدود؟', 'مضاعف من الراتب الأساسي أو مبلغ ثابت، يُعتمد حداً أدنى أو أعلى. ويُضرب الحدان في نسبة أيام الخدمة لمن التحق خلال الفترة.'),
+          explain('green', 'scale', 'متى تُطبق؟', 'قبل العامل المصحح للموازنة، ولا يُعاد تطبيقها بعده.')),
+        el('div', { class: 'cols' }, block('max', 'الحد الأعلى ' + (isBonus ? 'للبونص' : 'للزيادة'), 'إذا تجاوز المبلغ المحتسب الحد الأعلى يُخفض إليه. وإذا زاد الحد الأدنى لموظف على حده الأعلى يُطبق الأعلى.'), block('min', 'الحد الأدنى ' + (isBonus ? 'للبونص' : 'للزيادة'), 'إذا قل المبلغ المحتسب عن الحد الأدنى يُرفع إليه. ولا يُمنح لمن كانت نتيجته صفراً أو كان غير مؤهل.')))],
       saved: 'حُفظت محددات الاستحقاق والحدود.',
       save: ({ sb }) => {
         const max = limits.max(), min = limits.min(), value = digits(months.value).trim(), idle = x => Number.isFinite(Number(x)) && Number(x) >= 0 ? Number(x) : 0;   // values of switched-off fields must not block saving
@@ -134,14 +155,19 @@
   // ---------- review ----------
   INCPages.review = ({ study, go }) => {
     const r = bonus.getReviewFactorsData(study), { service, maximumBonus, minimumBonus } = r.eligibilityLimits, corporate = r.corporatePerformance;
-    const card = (title, page, on, ...body) => el('section', { class: 'card' }, el('div', { class: 'head' }, el('h2', {}, title), el('span', { class: 'row' }, on === undefined ? null : on ? tag('مفعّل', 'paid') : tag('غير مفعّل'), el('button', { type: 'button', class: 'alt', onclick: () => go(page) }, 'تعديل ' + title))), body);
+    const card = (kind, name, title, page, on, ...body) => panel({ kind, icon: name, title, band: true, side: [on === undefined ? null : on ? tag('مفعّل', 'paid') : tag('غير مفعّل'), el('button', { type: 'button', class: 'alt', onclick: () => go(page), 'aria-label': 'تعديل ' + title }, 'تعديل')] }, body);
     const rows = list => el('tbody', {}, list.map(cells => el('tr', {}, cells.map(c => el('td', {}, c)))));
     const limit = x => x.enabled ? (x.method === 'SALARY_MULTIPLE' ? num(x.salaryMultiple) + ' × الراتب الأساسي الشهري' : num(x.fixedAmount) + ' ريال') : 'غير مطبق';
-    return { lead: 'راجع الإعدادات المحفوظة قبل الانتقال إلى بيانات الموظفين.', body: [el('div', { class: 'cols' },
-      card('نسبة الاستحقاق', 'entitlement', undefined, table(['الرمز', r.targetBonus.classificationMode === 'GRADES' ? 'الدرجات' : 'الفئة', 'النسبة'], rows(r.targetBonus.rows.map(x => [x.id, x.groupLabel.replace(/^(.+) – (.+)$/, 'من $1 إلى $2'), percent(x.entitlementRate)])))),
-      card('معامل الأداء الفردي', 'individual', undefined, table(['الرمز', 'الأهداف ومؤشرات الأداء', 'التقييم', 'المعامل'], rows(r.individualPerformance.rows.map(x => [x.id, x.goalsKPIs || '—', x.performanceRating || '—', num(x.factor)])))),
-      card('معامل الأداء المؤسسي', 'corporate', corporate.enabled, el('p', {}, corporate.enabled ? `المستوى المعتمد: ${(CORPORATE.find(l => l[0] === corporate.rows[0].id) || [0, corporate.rows[0].label])[1]}، والمعامل ${num(corporate.rows[0].factor)}.` : 'يُحسب البونص بمعامل محايد قدره 1.')),
-      card('المحددات والحدود', 'limits', undefined, table(['المحدد', 'القيمة'], rows([['الحد الأدنى لمدة الخدمة', service.enabled ? num(service.minimumValue) + (service.minimumUnit === 'DAYS' ? ' يوماً' : ' أشهر') : 'غير مطبق'], ['الحد الأعلى للبونص', limit(maximumBonus)], ['الحد الأدنى للبونص', limit(minimumBonus)]])))),
-      el('p', { class: 'msg info' }, 'لا يُستخدم الحد الأدنى لمنح بونص لموظف غير مؤهل، أو كانت نتيجة أحد معاملات الاحتساب له صفراً. وقد يؤثر العامل المصحح للموازنة على القيمة النهائية.')] };
+    const level = corporate.enabled ? (CORPORATE.find(l => l[0] === corporate.rows[0].id) || [0, corporate.rows[0].label])[1] : '', bound = (kind, name, title, x) => el('div', { class: 'box k-' + kind }, el('h3', {}, icon(name), title), el('p', { class: 'big' }, limit(x)));
+    const active = 2 + [corporate.enabled, service.enabled, maximumBonus.enabled || minimumBonus.enabled].filter(Boolean).length;
+    return { lead: 'راجع الإعدادات المحفوظة قبل الانتقال إلى بيانات الموظفين.', body: [
+      el('div', { class: 'metrics' }, metric('عوامل الاحتساب', '5', 'العوامل المؤثرة على البونص', 'blue', 'gear'), metric('العوامل المفعّلة', num(active), 'في هذه الدراسة', 'purple', 'chart'), metric('حالة الإعدادات', 'مكتملة', 'جميع العوامل محفوظة', 'green', 'check')),
+      el('div', { class: 'cols' },
+        card('green', 'percent', 'نسبة الاستحقاق', 'entitlement', undefined, table(['الرمز', r.targetBonus.classificationMode === 'GRADES' ? 'الدرجات' : 'الفئة', 'النسبة'], rows(r.targetBonus.rows.map(x => [x.id, x.groupLabel.replace(/^(.+) – (.+)$/, 'من $1 إلى $2'), percent(x.entitlementRate)])))),
+        card('blue', 'building', 'معامل الأداء المؤسسي', 'corporate', corporate.enabled, corporate.enabled ? el('div', { class: 'box k-blue center' }, el('p', {}, 'المستوى المعتمد للدراسة: ', el('strong', {}, level)), el('p', { class: 'big' }, num(corporate.rows[0].factor))) : el('p', {}, 'يُحسب البونص بمعامل محايد قدره 1.')),
+        card('purple', 'user', 'معامل الأداء الفردي', 'individual', undefined, table(['الرمز', 'الأهداف ومؤشرات الأداء', 'التقييم', 'المعامل'], rows(r.individualPerformance.rows.map(x => [x.id, x.goalsKPIs || '—', x.performanceRating || '—', num(x.factor)])))),
+        card('amber', 'clock', 'مدة الخدمة والأهلية', 'limits', service.enabled, table(['المحدد', 'القيمة'], rows([['الحد الأدنى للخدمة', service.enabled ? num(service.minimumValue) + (service.minimumUnit === 'DAYS' ? ' يوماً' : ' أشهر') : 'غير مطبق'], ['طريقة الاحتساب', 'بنسبة أيام الخدمة الفعلية']])))),
+      card('red', 'limits', 'حدود البونص', 'limits', undefined, el('div', { class: 'cols' }, bound('green', 'up', 'الحد الأعلى للبونص', maximumBonus), bound('red', 'down', 'الحد الأدنى للبونص', minimumBonus))),
+      note('amber', 'info', 'ملاحظة', 'لا يُستخدم الحد الأدنى لمنح بونص لموظف غير مؤهل، أو كانت نتيجة أحد معاملات الاحتساب له صفراً. وقد يؤثر العامل المصحح للموازنة على القيمة النهائية.')] };
   };
 })();

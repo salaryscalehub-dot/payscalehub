@@ -3,7 +3,7 @@
 window.INCPage = (function () {
   const { sb, rpc, message, el } = PSH, HOME = '../', asked = new URLSearchParams(location.search).get('org');
   const orgName = el('span'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), inStudy = /study\.html$/.test(location.pathname);
-  const studies = el('a', { 'aria-current': !inStudy && 'page' }, inStudy ? 'العودة إلى الدراسات' : 'الدراسات'), nav = el('nav', { 'aria-label': 'صفحات الأداة' }, studies);
+  const studies = el('a', { class: inStudy && 'back', 'aria-current': !inStudy && 'page' }, inStudy ? 'العودة إلى الدراسات' : 'الدراسات'), nav = el('nav', { 'aria-label': 'صفحات الأداة' }, studies);
   const setOrg = id => studies.setAttribute('href', './' + (id ? '?org=' + encodeURIComponent(id) : ''));
 
   function say(text, kind) { msg.replaceChildren(text ? el('p', { class: 'msg ' + (kind || 'err') }, text) : ''); }
@@ -11,10 +11,10 @@ window.INCPage = (function () {
   const home = text => el('a', { class: 'btn', href: HOME }, text);
 
   async function start(render) {
-    setOrg(asked);
+    setOrg(asked); document.body.classList.toggle('in-study', inStudy);
     document.body.append(
       el('aside', { class: 'side' },
-        el('div', { class: 'side-brand' }, el('strong', {}, 'الحوافز السنوية'), el('span', {}, 'دراسات البونص والزيادة السنوية')),
+        el('div', { class: 'side-brand' }, el('b', { 'aria-hidden': true }, 'ح'), el('div', {}, el('strong', {}, 'الحوافز السنوية'), el('span', {}, 'دراسات البونص والزيادة السنوية'))),
         nav,
         el('div', { class: 'side-foot' }, orgName, who, el('div', { class: 'links' }, el('a', { href: HOME }, 'لوحة الشركة'),
           el('button', { class: 'link', onclick: async () => { await sb.auth.signOut(); location.replace(HOME); } }, 'تسجيل الخروج')))),
