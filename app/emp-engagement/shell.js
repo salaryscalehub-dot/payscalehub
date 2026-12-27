@@ -6,12 +6,12 @@ window.EngPage = (function () {
   // The stages of the original tool, in its order. needs: the study must be published first.
   const STAGES = [['create', 'إنشاء الدراسة'], ['builder', 'إعداد الاستبيان'], ['start', 'تصميم صفحة البداية'], ['distribution', 'توزيع الاستبيان'], ['participation', 'متابعة المشاركة', true], ['results', 'نتائج الدراسة', true],
     ['recommendations', 'الفجوات والتوصيات', true], ['initiatives', 'المبادرات', true], ['report', 'التقرير النهائي', true]];
-  const STATUS = { draft: ['مسودة', ''], published: ['منشور', 'info'], closed: ['مغلق', ''] };
+  const STATUS = { draft: ['مسودة', 'trial'], published: ['منشور', 'paid'], closed: ['مغلق', 'expired'] };
   const link = (org, page, study) => (page ? page + '.html' : './') + (org ? '?org=' + encodeURIComponent(org) : '') + (study ? '&study=' + encodeURIComponent(study) : '');
   const orgName = el('strong'), who = el('span', { dir: 'ltr' }), msg = el('div', { role: 'alert' }), view = el('div'), stages = el('ol'), card = el('div', { class: 'side-study', hidden: true }), list = el('a', { class: 'side-item', href: link(asked), 'aria-current': current === 'studies' && 'page' }, 'الدراسات');
   function drawStages(org, study) {
     stages.replaceChildren(...STAGES.map(([id, title, needs], i) => {
-      const inside = [el('b', {}, study && id === 'create' ? '✓' : String(i + 1)), title], open = study && id !== 'create' && !(needs && study.status === 'draft');
+      const done = study && i < STAGES.findIndex(x => x[0] === current), inside = [el('b', { class: done && 'is-done' }, done ? '✓' : String(i + 1)), title], open = study && id !== 'create' && !(needs && study.status === 'draft');
       return el('li', {}, open ? el('a', { class: 'side-item', href: link(org, id, study.id), 'aria-current': id === current && 'page' }, inside)
         : el('span', { class: 'side-item is-off', title: !study ? 'اختر دراسة أولاً' : needs ? 'تُفتح بعد نشر الاستبيان' : null }, inside));
     }));

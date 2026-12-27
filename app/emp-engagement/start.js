@@ -1,6 +1,6 @@
 // Start page of the survey: title, message and the details asked from the employee (SurveyStart.html in the Google tool).
 EngPage.start(async ({ view, say, study, canEdit, go }) => {
-  const { el, busy, message } = PSH, TYPES = { text: 'نص', number: 'رقم', dropdown: 'قائمة منسدلة', multiple_choice: 'اختيار متعدد', date: 'تاريخ', yes_no: 'نعم / لا' }, hasOptions = t => t === 'dropdown' || t === 'multiple_choice';
+  const { el, busy, message } = PSH, { icon, pageHead, cardHead } = EngIcons, TYPES = { text: 'نص', number: 'رقم', dropdown: 'قائمة منسدلة', multiple_choice: 'اختيار متعدد', date: 'تاريخ', yes_no: 'نعم / لا' }, hasOptions = t => t === 'dropdown' || t === 'multiple_choice';
   let fields = study.fields.map(({ label, type, required, options }) => ({ label, type, required, options })), dirty = false;
   const touch = () => { dirty = true; say(''); };
   const counted = (node, max) => { const n = el('span', { class: 'count' }), set = () => { n.textContent = `${node.value.length} / ${max}`; }; node.addEventListener('input', () => { set(); touch(); }); set(); return n; };
@@ -9,8 +9,8 @@ EngPage.start(async ({ view, say, study, canEdit, go }) => {
 
   function draw() {
     total.textContent = 'عدد الحقول: ' + fields.length;
-    const act = (i, name, text, run, off) => el('button', { type: 'button', class: 'alt', 'aria-label': `${name}: ${fields[i].label}`, title: name, disabled: off, onclick: run }, text), move = (i, d) => { [fields[i], fields[i + d]] = [fields[i + d], fields[i]]; touch(); draw(); };
-    rows.replaceChildren(...(fields.length ? fields.map((f, i) => el('div', { class: 'field-item' }, el('div', {}, el('strong', {}, f.label), el('div', { class: 'hint' }, TYPES[f.type] + (hasOptions(f.type) ? '، عدد القيم: ' + f.options.length : ''))), el('span', { class: 'tag' + (f.required ? ' info' : '') }, f.required ? 'إلزامي' : 'اختياري'),
+    const act = (i, name, text, run, off) => el('button', { type: 'button', class: name === 'حذف' ? 'alt danger' : 'alt', 'aria-label': `${name}: ${fields[i].label}`, title: name, disabled: off, onclick: run }, text), move = (i, d) => { [fields[i], fields[i + d]] = [fields[i + d], fields[i]]; touch(); draw(); };
+    rows.replaceChildren(...(fields.length ? fields.map((f, i) => el('div', { class: 'field-item' }, el('div', {}, el('strong', {}, f.label), el('span', { class: 'tag blue flat' }, TYPES[f.type] + (hasOptions(f.type) ? '، عدد القيم: ' + f.options.length : ''))), el('span', { class: 'tag' + (f.required ? ' trial' : '') }, f.required ? 'إلزامي' : 'اختياري'),
       canEdit && el('div', { class: 'foot' }, act(i, 'تقديم', '↑', () => move(i, -1), !i), act(i, 'تأخير', '↓', () => move(i, 1), i === fields.length - 1), act(i, 'تعديل', 'تعديل', () => edit(i)), act(i, 'حذف', 'حذف', () => { fields.splice(i, 1); touch(); draw(); }))))
       : [el('p', { class: 'empty' }, 'لم تتم إضافة حقول بعد. الحقول اختيارية، ويمكن نشر الاستبيان دونها.')]));
   }
@@ -33,10 +33,10 @@ EngPage.start(async ({ view, say, study, canEdit, go }) => {
     try { await busy('جارٍ حفظ صفحة البداية', () => EngData.saveStart(study.id, title.value.trim(), intro.value.trim(), fields)); dirty = false; location.assign(go('distribution')); } catch (e) { say(message(e)); scrollTo(0, 0); }
   }
   addEventListener('beforeunload', ev => { if (dirty) ev.preventDefault(); });
-  view.replaceChildren(el('h1', {}, 'تصميم صفحة بداية الاستبيان'), el('p', { class: 'lead' }, 'حدد العنوان ورسالة المقدمة وبيانات الموظف التي تظهر قبل بدء الإجابة.'),
+  view.replaceChildren(pageHead('edit', 'تصميم صفحة بداية الاستبيان', 'حدد العنوان ورسالة المقدمة وبيانات الموظف التي تظهر قبل بدء الإجابة.'),
     !canEdit || study.status === 'draft' ? '' : el('p', { class: 'msg warn' }, 'الاستبيان منشور. حذف حقل أو تغيير اسمه يخفي ما أُدخل فيه سابقاً.'),
-    el('section', { class: 'card' }, el('h2', {}, 'محتوى صفحة البداية'), el('label', { for: 's_title' }, 'عنوان الاستبيان'), title, counted(title, 120), el('label', { for: 's_intro' }, 'رسالة المقدمة'), intro, counted(intro, 2000)),
-    el('section', { class: 'card' }, el('div', { class: 'axis-head' }, el('div', {}, el('h2', {}, 'الحقول المطلوبة'), el('p', { class: 'hint' }, 'معلومات يدخلها الموظف قبل الأسئلة. كلما زادت، سهل التعرف على صاحب الإجابة، فاطلب ما تحتاجه فقط.')), canEdit && el('button', { type: 'button', class: 'alt', onclick: () => edit() }, 'إضافة حقل')), total, rows),
+    el('section', { class: 'card' }, cardHead('file', 'محتوى صفحة البداية', 'العنوان والرسالة اللذان يراهما الموظف قبل الإجابة.'), el('label', { for: 's_title' }, 'عنوان الاستبيان'), title, counted(title, 120), el('label', { for: 's_intro' }, 'رسالة المقدمة'), intro, counted(intro, 2000)),
+    el('section', { class: 'card' }, cardHead('users', 'الحقول المطلوبة', 'معلومات يدخلها الموظف قبل الأسئلة. كلما زادت، سهل التعرف على صاحب الإجابة، فاطلب ما تحتاجه فقط.', canEdit && el('button', { type: 'button', class: 'alt outline', onclick: () => edit() }, icon('plus'), 'إضافة حقل'), 'violet'), total, rows),
     el('div', { class: 'next' }, canEdit ? el('button', { id: 'next', onclick: next }, 'حفظ ومتابعة') : el('a', { class: 'btn', href: go('distribution') }, 'توزيع الاستبيان')));
   draw();
 });

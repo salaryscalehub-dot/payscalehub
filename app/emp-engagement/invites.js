@@ -59,7 +59,7 @@ window.EngInvites = (function () {
     }
 
     count(); draw();
-    const node = el('section', { class: 'card', id: 'invites' }, el('h2', {}, 'الدعوات بالبريد'), el('p', { class: 'hint' }, 'تصل كل موظف رسالة فيها رابط خاص به، يُستعمل مرة واحدة. تُحسب نسبة المشاركة، ولا تعرض الأداة من أجاب ومن لم يُجب. إذا دعوت عدداً قليلاً، أو زادت الإجابات واحدة بعد دعوة شخص، فقد تُعرف إجابته. الأفضل دعوة الجميع دفعة واحدة، وتصدير الإجابات بعد إغلاق الدراسة.'),
+    const node = el('section', { class: 'card violet-card', id: 'invites' }, EngIcons.cardHead('mail', 'الدعوات بالبريد', 'رسالة خاصة لكل موظف من المنصة.', el('span', { class: 'tag trial' }, 'لها حد إرسال يومي'), 'violet'), el('p', { class: 'hint' }, 'تصل كل موظف رسالة فيها رابط خاص به، يُستعمل مرة واحدة. تُحسب نسبة المشاركة، ولا تعرض الأداة من أجاب ومن لم يُجب. إذا دعوت عدداً قليلاً، أو زادت الإجابات واحدة بعد دعوة شخص، فقد تُعرف إجابته. الأفضل دعوة الجميع دفعة واحدة، وتصدير الإجابات بعد إغلاق الدراسة.'),
       el('div', { class: 'invites' }, el('div', {}, el('label', { for: 'i_emails' }, 'عناوين البريد'), emails, check, wrong, add), el('div', {}, el('label', { for: 'i_note' }, 'نص الرسالة'), note, el('p', { class: 'hint' }, 'تُحذف الروابط من النص، ويُضاف زر الاستبيان تلقائياً. عنوان الرسالة ثابت.'), el('button', { type: 'button', class: 'alt', onclick: preview }, 'معاينة الرسالة'))),
       msg, el('div', { class: 'axis-head' }, totals, refresh), filter, people, !live && el('p', { class: 'hint' }, study.status === 'draft' ? 'جهّز القائمة الآن، وأرسل الدعوات بعد نشر الاستبيان.' : 'الدراسة مغلقة. أعد فتحها لإرسال الدعوات.'), days, el('div', { class: 'row' }, sendAll));
     return { node, pending, settled: () => saved };

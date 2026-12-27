@@ -28,7 +28,7 @@
   function start() {
     const next = () => { const i = study.fields.findIndex(f => f.required && nothing(fields[f.id])); if (i >= 0) { say('يرجى تعبئة الحقل: ' + study.fields[i].label); const n = document.getElementById('f' + i); return (n.querySelector('input') || n).focus({ preventScroll: true }); } axis(0); };
     let again = false; try { again = !preview && !!localStorage.getItem(DONE + study.key); } catch { /* storage is off: no reminder */ }
-    show(el('section', { class: 'card' }, el('p', { class: 'hint' }, study.company), el('h1', {}, study.title), el('p', { class: 'intro' }, study.intro), again && el('p', { class: 'msg warn' }, 'سبق إرسال إجابة من هذا الجهاز. لا ترسل مرة أخرى إلا إذا كان الجهاز مشتركاً.'),
+    show(el('section', { class: 'card first' }, el('div', { class: 'first-head' }, el('p', { class: 'company' }, study.company), el('h1', {}, study.title), el('p', { class: 'intro' }, study.intro)), again && el('p', { class: 'msg warn' }, 'سبق إرسال إجابة من هذا الجهاز. لا ترسل مرة أخرى إلا إذا كان الجهاز مشتركاً.'),
       el('p', { class: 'msg info' }, 'تستطيع الجهة المشرفة على الاستبيان الاطلاع على إجاباتك كاملة، ومعها ' + (study.fields.length ? 'البيانات التي تدخلها في هذه الصفحة وتاريخ الإرسال.' : 'تاريخ الإرسال.'), study.invited && ' رابط الدعوة خاص بك ويُستعمل مرة واحدة، ولا يُحفظ بريدك مع إجابتك.')),
       study.fields.length > 0 && el('section', { class: 'card' }, el('h2', {}, 'قبل البدء'), el('div', { class: 'grid2' }, study.fields.map(fieldInput))), el('div', { class: 'moves' }, el('button', { onclick: next }, 'بدء الاستبيان')));
   }
@@ -42,14 +42,24 @@
     if (q.type === 'TEXT') { body = el('textarea', { rows: 4, maxlength: 2000, 'aria-labelledby': id, placeholder: 'اكتب إجابتك هنا', oninput: () => { answers[q.id] = body.value; body.closest('.ask').classList.remove('missing'); } }); body.value = answers[q.id] || ''; }
     else if (q.type === 'SCALE_0_10') body = [choices(q, Array.from({ length: 11 }, (_, i) => [i, String(i)]), 'scale'), el('div', { class: 'ends hint' }, el('span', {}, '0: غير محتمل إطلاقاً'), el('span', {}, '10: محتمل جداً'))];
     else body = choices(q, q.type === 'YES_NO' ? YES_NO : LIKERT, q.type === 'YES_NO' ? 'two' : 'five');
-    return el('section', { class: 'card ask', role: 'group', 'aria-labelledby': id }, el('h2', { id }, `${n + 1}. ${q.text}`), body);
+    return el('section', { class: 'card ask' + (q.type === 'LIKERT' ? ' likert' : ''), role: 'group', 'aria-labelledby': id }, el('h2', { id }, el('b', {}, String(n + 1)), el('span', {}, q.text)), body);
+  }
+  // Neighbouring five-level questions stand together as one table on wide screens, as in the original
+  function grouped(questions, cards) {
+    const out = []; let table = null;
+    questions.forEach((q, n) => {
+      if (q.type !== 'LIKERT') { table = null; return out.push(cards[n]); }
+      if (!table) out.push(table = el('div', { class: 'matrix' }, el('div', { class: 'matrix-head', 'aria-hidden': 'true' }, el('span', {}, 'السؤال'), LIKERT.map(([, t]) => el('span', {}, t)))));
+      table.append(cards[n]);
+    });
+    return out;
   }
   const missing = q => answers[q.id] === undefined || typeof answers[q.id] === 'string' && !answers[q.id].trim();
   function axis(i) {
     const { name, questions } = axes[i], cards = questions.map(ask), done = Math.round(i / axes.length * 100), bar = el('progress', { max: 100, value: done, 'aria-label': 'التقدم في الاستبيان' });
     const next = () => { const bad = questions.map((q, n) => missing(q) ? n : -1).filter(n => n >= 0); cards.forEach((c, n) => c.classList.toggle('missing', bad.includes(n))); if (bad.length) { msg.replaceChildren(); say('توجد أسئلة لم تُجب عنها. عددها: ' + bad.length); cards[bad[0]].scrollIntoView({ block: 'center' }); return cards[bad[0]].querySelector('input,textarea').focus({ preventScroll: true }); } i + 1 < axes.length ? axis(i + 1) : review(); };
-    show(el('section', { class: 'card' }, el('p', { class: 'hint' }, `المحور ${i + 1} من ${axes.length}، عدد الأسئلة: ${questions.length}`), el('h1', {}, name), el('div', { class: 'progress' }, bar, el('span', {}, done + '%'))), ...cards,
-      el('div', { class: 'moves' }, el('button', { onclick: next }, i + 1 < axes.length ? 'المحور التالي' : 'مراجعة الإجابات'), el('button', { class: 'alt', onclick: () => i ? axis(i - 1) : start() }, 'السابق')));
+    show(el('section', { class: 'card axis-top' }, el('p', { class: 'company' }, `المحور ${i + 1} من ${axes.length}`), el('h1', {}, name), el('div', { class: 'progress' }, bar, el('span', {}, done + '%')), el('p', { class: 'hint' }, 'عدد الأسئلة: ' + questions.length)), ...grouped(questions, cards),
+      el('div', { class: 'moves' }, el('button', { onclick: next }, i + 1 < axes.length ? 'المحور التالي' : 'مراجعة الإجابات'), el('div', { class: 'dots', 'aria-hidden': 'true' }, axes.map((_, n) => el('i', { class: n === i ? 'on' : n < i ? 'past' : null }))), el('button', { class: 'alt', onclick: () => i ? axis(i - 1) : start() }, 'السابق')));
   }
 
   // ---------- review and send ----------
@@ -57,7 +67,7 @@
   const pairs = list => el('dl', { class: 'pairs' }, list.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))));
   function review() {
     const block = (title, list, edit) => el('section', { class: 'card' }, el('div', { class: 'line' }, el('h2', {}, title), el('button', { class: 'link', 'aria-label': 'تعديل ' + title, onclick: edit }, 'تعديل')), pairs(list));
-    show(el('section', { class: 'card' }, el('h1', {}, 'مراجعة الإجابات'), el('p', { class: 'hint' }, 'راجع إجاباتك قبل إرسالها. لا يمكن تعديلها بعد الإرسال.')), study.fields.length > 0 && block('بياناتك', study.fields.map(f => [f.label, shown(f.type, fields[f.id])]), start),
+    show(el('section', { class: 'card axis-top' }, el('h1', {}, 'مراجعة الإجابات'), el('p', { class: 'hint' }, 'راجع إجاباتك قبل إرسالها. لا يمكن تعديلها بعد الإرسال.')), study.fields.length > 0 && block('بياناتك', study.fields.map(f => [f.label, shown(f.type, fields[f.id])]), start),
       ...axes.map((x, i) => block(x.name, x.questions.map(q => [q.text, shown(q.type, answers[q.id])]), () => axis(i))), el('div', { class: 'moves' }, el('button', { id: 'send', onclick: send }, 'إنهاء وإرسال الاستبيان'), el('button', { class: 'alt', onclick: () => axis(axes.length - 1) }, 'العودة للاستبيان')));
   }
   async function send() {
@@ -67,7 +77,7 @@
     try {
       await busy('جارٍ إرسال الاستبيان', () => rpc('eng_survey_submit', { p_token: token, p_fields: values, p_answers: answers })); finished = true;
       try { localStorage.setItem(DONE + study.key, '1'); } catch { /* storage is off */ }
-      show(el('section', { class: 'card thanks' }, el('h1', {}, 'شكراً لمشاركتك'), el('p', {}, 'تم استلام إجاباتك بنجاح. يمكنك إغلاق الصفحة.')));
+      show(el('section', { class: 'card thanks' }, el('span', { class: 'done', 'aria-hidden': 'true' }, '✓'), el('h1', {}, 'شكراً لمشاركتك'), el('p', {}, 'تم استلام إجاباتك بنجاح. يمكنك إغلاق الصفحة.')));
     } catch (e) { say(message(e)); } finally { sending = false; }
   }
 

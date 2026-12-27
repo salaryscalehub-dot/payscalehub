@@ -1,7 +1,7 @@
 // Recommendations grouped into initiatives by priority (Initiatives.html in the Google tool).
 EngPage.start(async ({ sb, org, view, say, study, go }) => {
-  const { el, busy, message } = PSH, P = EngParts, a = await EngData.analysis(sb, study), { summary, initiatives, independentRecommendations: alone, warnings } = a.initiatives;
-  const head = (...x) => el('div', { class: 'page-head' }, el('div', {}, el('h1', {}, 'المبادرات المقترحة'), el('p', { class: 'lead' }, 'التوصيات المترابطة مجمّعة في مبادرات تنفيذية مرتبة حسب الأولوية.')), el('div', { class: 'foot' }, x));
+  const { el, busy, message } = PSH, { icon, pageHead, cardHead } = EngIcons, P = EngParts, a = await EngData.analysis(sb, study), { summary, initiatives, independentRecommendations: alone, warnings } = a.initiatives;
+  const head = (...x) => pageHead('star', 'المبادرات المقترحة', 'التوصيات المترابطة مجمّعة في مبادرات تنفيذية مرتبة حسب الأولوية.', ...x);
   if (!a.ready) return view.replaceChildren(head(), P.notReady(a));
   const excel = async () => {
     try {
@@ -12,10 +12,10 @@ EngPage.start(async ({ sb, org, view, say, study, go }) => {
         ...(alone.length ? [['التوصيات المستقلة', [['نوع التوصية', 'المحور', 'رقم السؤال', 'السؤال المرجعي', 'حجم الفجوة %', 'نص التوصية'], ...alone.map(r => [r.reason.replace('شيت', 'قائمة'), r.axisName, r.sourceType === 'custom' ? 'مخصص' : r.questionId, r.questionText, r.gapPercent, EngExcel.lines(r.recommendation)])], [32, 26, 12, 45, 14, 90]]] : [])]));
     } catch (e) { say(message(e)); scrollTo(0, 0); }
   };
-  view.replaceChildren(head(el('button', { class: 'alt', id: 'excel', onclick: excel }, 'تصدير إكسل'), el('button', { id: 'print', onclick: () => print() }, 'طباعة التقرير أو حفظه')), ...warnings.map(w => el('p', { class: 'msg warn' }, w.replace('شيت Initiatives', 'قائمة المبادرات'))),
-    el('section', { class: 'card' }, el('h2', {}, 'معلومات الدراسة والمشاركة'), P.studyFacts(org, study, a)),
-    P.facts([['عدد التوصيات المصدرية', summary.sourceRecommendationCount, 'كل التوصيات الناتجة عن الفجوات، ومنها المكتوبة يدوياً'], ['عدد المبادرات المقترحة', summary.initiativeCount, 'ترتبط بكل منها توصيتان أو أكثر'], ['التوصيات المستقلة', summary.independentRecommendationCount, 'لم تُجمع ضمن مبادرة']], 'big'),
-    el('section', {}, el('h2', {}, 'المبادرات الناتجة عن الدراسة'), el('p', { class: 'hint gap-below' }, 'الأولوية من متوسط الفجوات: عالية جدًا من 50%، وعالية من 40%، ومتوسطة من 30%، ومنخفضة دون ذلك.'), initiatives.length ? initiatives.map((x, i) => P.initiative(x, i + 1)) : el('p', { class: 'card empty' }, 'لا توجد مبادرات مقترحة. لم تجتمع توصيتان أو أكثر تحت مبادرة واحدة.')),
-    alone.length ? el('section', { class: 'card' }, el('h2', {}, 'التوصيات التنفيذية المستقلة'), el('p', { class: 'hint' }, 'التوصيات المنفردة، والتوصيات المكتوبة للأسئلة المخصصة.'), alone.map(P.alone)) : '',
+  view.replaceChildren(head(el('button', { class: 'alt excel', id: 'excel', onclick: excel }, icon('download'), 'تصدير إكسل'), el('button', { id: 'print', onclick: () => print() }, icon('download'), 'طباعة التقرير أو حفظه')), ...warnings.map(w => el('p', { class: 'msg warn' }, w.replace('شيت Initiatives', 'قائمة المبادرات'))),
+    P.studyFacts(org, study, a),
+    P.facts([['عدد التوصيات المصدرية', summary.sourceRecommendationCount, 'كل التوصيات الناتجة عن الفجوات، ومنها المكتوبة يدوياً', 'list', 'green'], ['عدد المبادرات المقترحة', summary.initiativeCount, 'ترتبط بكل منها توصيتان أو أكثر', 'star', 'violet'], ['التوصيات المستقلة', summary.independentRecommendationCount, 'لم تُجمع ضمن مبادرة', 'clipboard', 'amber']], 'big'),
+    el('section', { class: 'card' }, cardHead('star', 'المبادرات الناتجة عن الدراسة', 'الأولوية من متوسط الفجوات: عالية جدًا من 50%، وعالية من 40%، ومتوسطة من 30%، ومنخفضة دون ذلك.', '', 'violet'), initiatives.length ? initiatives.map((x, i) => P.initiative(x, i + 1)) : el('p', { class: 'empty' }, 'لا توجد مبادرات مقترحة. لم تجتمع توصيتان أو أكثر تحت مبادرة واحدة.')),
+    alone.length ? el('section', { class: 'card' }, cardHead('clipboard', 'التوصيات التنفيذية المستقلة', 'التوصيات المنفردة، والتوصيات المكتوبة للأسئلة المخصصة.', '', 'amber'), alone.map(P.alone)) : '',
     el('div', { class: 'next' }, el('a', { class: 'btn', href: go('report') }, 'الانتقال إلى التقرير النهائي')));
 });

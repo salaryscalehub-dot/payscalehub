@@ -1,23 +1,25 @@
 // Studies page: figures of the question bank, the list of studies, and the dialog that creates one (Dashboard.html and Setup.html in the Google tool).
 (function () {
-  const { el, busy, message } = PSH, { view, say, link, badge } = EngPage, MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+  const { el, busy, message } = PSH, { icon, tile, pageHead, cardHead } = EngIcons, { view, say, link, badge } = EngPage, MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
   const HEAD = ['اسم الدراسة', 'فترة الدراسة', 'الحالة', 'الإجراء'], cell = (i, ...x) => el('td', { 'data-label': HEAD[i] }, x);   // the label shows on phones
   const wait = () => el('div', { class: 'skeleton' });
-  const fact = label => { const v = el('div', { class: 'kpi-value' }, wait()); return { node: el('div', { class: 'card kpi' }, el('div', { class: 'kpi-label' }, label), v), set: x => v.replaceChildren(String(x)) }; };
-  const axes = fact('عدد المحاور'), questions = fact('عدد الأسئلة'), count = fact('عدد الدراسات');
-  const create = el('button', { disabled: true, onclick: open }, 'إنشاء دراسة جديدة'), rows = el('tbody', {}, el('tr', {}, el('td', { colspan: HEAD.length }, wait())));
+  const fact = (label, name, tone) => { const v = el('div', { class: 'kpi-value' }, wait()); return { node: el('div', { class: 'stat ' + tone }, tile(name, tone), el('span', { class: 'kpi-label' }, label), v), set: x => v.replaceChildren(String(x)) }; };
+  const axes = fact('عدد المحاور', 'layers', 'blue'), questions = fact('عدد الأسئلة', 'question', 'violet'), count = fact('عدد الدراسات', 'chart', 'green');
+  const create = el('button', { disabled: true, onclick: open }, icon('plus'), 'إنشاء دراسة جديدة'), rows = el('tbody', {}, el('tr', {}, el('td', { colspan: HEAD.length }, wait())));
   let ctx;
 
   view.append(
-    el('div', { class: 'page-head' }, el('div', {}, el('h1', {}, 'الدراسات'), el('p', { class: 'lead' }, 'أدر دراسات الارتباط الوظيفي وتابع نتائجها عبر الفترات المختلفة.')), create),
-    el('div', { class: 'kpis' }, [axes, questions, count].map(f => f.node)),
-    el('div', { class: 'card scroll' }, el('table', { class: 'studies' }, el('thead', {}, el('tr', {}, HEAD.map(t => el('th', { scope: 'col' }, t)))), rows)));
+    pageHead('pulse', 'ارتباط الموظفين', 'منصة قياس وتحليل الارتباط الوظيفي.'),
+    el('div', { class: 'welcome' },
+      el('section', { class: 'card hero' }, el('span', { class: 'pill' }, 'منصة قياس الارتباط الوظيفي'), el('h2', {}, 'أدر دراسات الارتباط الوظيفي وتابع تطور النتائج عبر الفترات المختلفة.'), el('p', {}, 'أنشئ دراسة جديدة، وتابع المشاركات، وحلّل النتائج، وقارنها بالدراسات السابقة.'), el('div', { class: 'foot' }, create, el('a', { class: 'btn alt', href: '#studies' }, 'عرض الدراسات السابقة'))),
+      el('section', { class: 'card summary' }, el('h2', {}, 'ملخص المنصة'), el('p', { class: 'hint' }, 'قراءة سريعة لمكونات الأداة الحالية.'), [axes, questions, count].map(f => f.node))),
+    el('section', { class: 'card table-card', id: 'studies' }, cardHead('list', 'الدراسات', 'جميع دورات قياس الارتباط الوظيفي السابقة والحالية.'), el('div', { class: 'scroll' }, el('table', { class: 'studies' }, el('thead', {}, el('tr', {}, HEAD.map(t => el('th', { scope: 'col' }, t)))), rows))));
 
-  const go = (page, s, text) => el('a', { class: 'btn alt', href: link(ctx.org.id, page, s.id) }, text);
+  const go = (page, s, text, cls) => el('a', { class: 'btn alt ' + (cls || ''), href: link(ctx.org.id, page, s.id) }, text);
   const row = s => el('tr', {},
     cell(0, el('strong', {}, s.name), el('div', { class: 'code' }, el('bdi', {}, s.code), s.is_demo && el('span', { class: 'tag info' }, 'بيانات تجريبية'))),
     cell(1, EngCore.periodLabel(s.period)), cell(2, badge(s.status)),
-    cell(3, el('div', { class: 'foot' }, go('builder', s, 'فتح الدراسة'), s.status !== 'draft' && go('participation', s, 'متابعة المشاركة'),
+    cell(3, el('div', { class: 'foot' }, go('builder', s, 'فتح الدراسة'), s.status !== 'draft' && go('participation', s, 'متابعة المشاركة', 'soft'),
       ctx.org.role === 'owner' && el('button', { type: 'button', class: 'link danger', 'aria-label': `حذف الدراسة «${s.name}»`, onclick: () => remove(s) }, 'حذف'))));
   async function draw() {
     const d = await EngData.studiesPage(ctx.sb, ctx.org.id);

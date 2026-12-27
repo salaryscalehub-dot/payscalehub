@@ -1,8 +1,8 @@
 // Follow-up: number of answers, answers per day, close and reopen (Participation.html in the Google tool).
 EngPage.start(async ({ sb, org, view, say, study, canEdit, go }) => {
-  const { el, busy, message, date } = PSH, DAY = 864e5;
-  const cells = el('div', { class: 'kpis' }), chart = el('div'), actions = el('div', { class: 'foot' });
-  const fact = (label, value, note) => el('div', { class: 'card kpi' }, el('div', { class: 'kpi-label' }, label), el('div', { class: 'kpi-value' }, String(value)), el('div', { class: 'hint' }, note));
+  const { el, busy, message, date } = PSH, { icon, tile, pageHead, cardHead } = EngIcons, DAY = 864e5;
+  const cells = el('div', { class: 'kpis' }), chart = el('div'), total = el('strong'), chip = el('span'), actions = el('div', { class: 'actions' });
+  const fact = (label, value, note, name, tone) => el('div', { class: 'card kpi ' + (tone || '') }, tile(name, tone), el('div', { class: 'kpi-label' }, label), el('div', { class: 'kpi-value' }, String(value)), el('div', { class: 'hint' }, note));
   const riyadh = v => new Date(new Date(v).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' })).getTime();
 
   // One bar per day. Days without answers are drawn as empty places, so the time scale is true.
@@ -16,10 +16,10 @@ EngPage.start(async ({ sb, org, view, say, study, canEdit, go }) => {
   }
   async function draw() {
     const [list, res, invites] = await Promise.all([EngData.questions(sb, study.id), EngData.results(study.id), EngData.inviteTotals(study.id)]), active = list.filter(q => q.active), days = study.published_at ? Math.max(0, Math.round((riyadh(Date.now()) - riyadh(study.published_at)) / DAY)) : 0;
-    cells.replaceChildren(fact('المشاركات المكتملة', res.completed, 'الردود التي أُرسلت كاملة'), fact('تاريخ النشر', date(study.published_at) || '-', 'أول نشر للاستبيان'), fact('الأيام منذ النشر', days, 'المدة منذ إتاحة الاستبيان'),
-      fact('عدد المحاور', new Set(active.map(q => q.axisNumber)).size, 'المحاور المفعلة'), fact('عدد الأسئلة', active.length, 'الأسئلة المتاحة للموظفين'), ...(invites.invited ? [fact('المدعوون بالبريد', invites.invited, 'من أُنشئت لهم دعوة، وصلتهم أو لم تصل'), fact('أجابوا من المدعوين', invites.answered ?? 'أقل من 5', 'من روابطهم الخاصة'), fact('نسبة مشاركة المدعوين', invites.answered === null ? '-' : EngCore.participationRate(invites.answered, invites.invited) + '%', 'لا تشمل من أجاب من الرابط العام')]
-        : [fact('طريقة التوزيع', 'رابط عام', 'لا تُحسب معه نسبة المشاركة')]));
-    chart.replaceChildren(bars(res.daily)); buttons();
+    cells.replaceChildren(fact('المشاركات المكتملة', res.completed, 'الردود التي أُرسلت كاملة', 'check', 'green'), fact('تاريخ النشر', date(study.published_at) || '-', 'أول نشر للاستبيان', 'calendar', 'cyan'), fact('الأيام منذ النشر', days, 'المدة منذ إتاحة الاستبيان', 'clock', 'amber'),
+      fact('عدد المحاور', new Set(active.map(q => q.axisNumber)).size, 'المحاور المفعلة', 'layers', 'blue'), fact('عدد الأسئلة', active.length, 'الأسئلة المتاحة للموظفين', 'question', 'violet'), ...(invites.invited ? [fact('المدعوون بالبريد', invites.invited, 'من أُنشئت لهم دعوة، وصلتهم أو لم تصل', 'mail', 'violet'), fact('أجابوا من المدعوين', invites.answered ?? 'أقل من 5', 'من روابطهم الخاصة', 'users', 'green'), fact('نسبة مشاركة المدعوين', invites.answered === null ? '-' : EngCore.participationRate(invites.answered, invites.invited) + '%', 'لا تشمل من أجاب من الرابط العام', 'percent', 'blue')]
+        : [fact('طريقة التوزيع', 'رابط عام', 'لا تُحسب معه نسبة المشاركة', 'link', 'blue')]));
+    total.textContent = res.completed; chart.replaceChildren(bars(res.daily)); buttons();
   }
   const refresh = async () => { say(''); try { await busy('جارٍ تحديث البيانات', async () => { study = await EngData.readStudy(sb, org.id, study.id); await draw(); }); EngPage.drawStudy(org.id, study); } catch (e) { say(message(e)); } };
   function change(status) {
@@ -30,10 +30,14 @@ EngPage.start(async ({ sb, org, view, say, study, canEdit, go }) => {
   }
   const copy = async () => { try { await navigator.clipboard.writeText(EngData.surveyLink(study.link_token)); say('نُسخ رابط الاستبيان.', 'ok'); } catch { say('تعذر النسخ تلقائياً. انسخ الرابط من صفحة التوزيع.', 'warn'); } };
   function buttons() {
-    const closed = study.status === 'closed';
-    actions.replaceChildren(el('button', { class: 'alt', onclick: refresh }, 'تحديث البيانات'), ...(closed ? [] : [el('button', { class: 'alt', onclick: copy }, 'نسخ رابط الاستبيان')]), ...(canEdit && !closed ? [el('a', { class: 'btn alt', href: go('distribution') + '#invites' }, 'الدعوات بالبريد')] : []), ...(canEdit ? [el('button', { class: 'alt', id: 'status', onclick: () => change(closed ? 'published' : 'closed') }, closed ? 'إعادة فتح الدراسة' : 'إغلاق الدراسة')] : []));
+    const closed = study.status === 'closed', card = (tone, name, title, text, act, attrs) => el(attrs.href ? 'a' : 'button', { class: 'action ' + tone, ...attrs }, tile(name, tone), el('strong', {}, title), el('span', {}, text), el('b', {}, act + ' ←'));
+    chip.replaceChildren(EngPage.badge(study.status));
+    actions.replaceChildren(card('blue', 'refresh', 'تحديث البيانات', 'تحميل أحدث المشاركات والمؤشرات المسجلة.', 'تحديث الآن', { onclick: refresh }), ...(closed ? [] : [card('cyan', 'link', 'نسخ رابط الاستبيان', 'نسخ الرابط العام لمشاركته مع الموظفين.', 'نسخ الرابط', { onclick: copy })]),
+      ...(canEdit && !closed ? [card('violet', 'mail', 'الدعوات بالبريد', 'إرسال دعوات خاصة إلى الموظفين ومتابعة حالتها.', 'فتح الدعوات', { href: go('distribution') + '#invites' })] : []),
+      ...(!canEdit ? [] : [closed ? card('green', 'play', 'إعادة فتح الدراسة', 'العودة إلى استقبال مشاركات جديدة من الرابط نفسه.', 'إعادة الفتح', { id: 'status', onclick: () => change('published') }) : card('red', 'stop', 'إغلاق الدراسة', 'إيقاف استقبال مشاركات جديدة مع الاحتفاظ بجميع البيانات.', 'إغلاق الدراسة', { id: 'status', onclick: () => change('closed') })]));
   }
   await draw();
-  view.replaceChildren(el('div', { class: 'page-head' }, el('div', {}, el('h1', {}, 'متابعة المشاركة'), el('p', { class: 'lead' }, 'تابع حجم المشاركة وتطور الاستجابات، وأدر إجراءات الدراسة.')), actions), cells,
-    el('section', { class: 'card' }, el('h2', {}, 'تطور المشاركات'), el('p', { class: 'hint' }, 'عدد الإجابات المكتملة في كل يوم.'), chart), el('div', { class: 'next' }, el('a', { class: 'btn', href: go('results') }, 'الانتقال إلى نتائج الدراسة')));
+  view.replaceChildren(pageHead('users', el('h1', {}, 'متابعة المشاركة ', chip), 'تابع حجم المشاركة وتطور الاستجابات، وأدر إجراءات الدراسة.'), cells,
+    el('section', { class: 'card' }, cardHead('chart', 'تطور المشاركات', 'عدد الإجابات المكتملة في كل يوم.', el('div', { class: 'total' }, 'إجمالي المشاركات', total)), chart),
+    el('section', { class: 'card actions-card' }, el('span', { class: 'pill dark' }, 'إجراءات تنفيذية'), el('h2', {}, 'إجراءات الدراسة'), el('p', { class: 'hint' }, 'الإجراءات المتاحة لإدارة الدراسة ومتابعة جمع الردود.'), actions), el('div', { class: 'next' }, el('a', { class: 'btn', href: go('results') }, 'الانتقال إلى نتائج الدراسة')));
 });
