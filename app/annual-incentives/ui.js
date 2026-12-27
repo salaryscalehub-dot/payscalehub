@@ -39,7 +39,7 @@ window.INCUI = (function () {
   const equation = (...parts) => el('div', { class: 'equation' }, parts.map(p => typeof p === 'string' ? el('span', { class: p === '←' ? 'op arrow' : 'op' }, p) : el('span', { class: `part k-${p.k}${p.result ? ' result' : ''}` }, p.i && icon(p.i), el('strong', {}, p.t), p.s && el('small', {}, p.s))));
   const toggle = (input, text) => { input.classList.add('switch'); return el('label', { class: 'check toggle' }, el('span', {}, text), el('span', { class: 'state', 'aria-hidden': true }), input); };
   const list = items => el('ul', {}, items.map(t => el('li', {}, t)));
-  const choice = (name, value, label, checked, hint, sign) => el('label', {}, sign && tile(sign), el('input', { type: 'radio', name, value, checked }), el('span', {}, label, hint && el('small', {}, hint)));
+  const choice = (name, value, label, checked, hint, sign, more) => el('label', {}, sign && tile(sign), el('input', { type: 'radio', name, value, checked }), el('span', {}, label, hint && el('small', {}, hint), more));
 
   // Rows shown page by page. row(item) returns one <tr>.
   function paged(head, row, empty, size = 25) {
