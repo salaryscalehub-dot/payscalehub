@@ -15,7 +15,7 @@ body.admin{min-height:100vh;--primary:#16223F;--primary-hover:#254D7A;--bg:#F7F4
 .side-foot{margin-top:auto;padding:14px 10px 0;border-top:1px solid rgba(255,255,255,.13);display:grid;justify-items:start;font-size:12px;color:var(--side-muted);overflow-wrap:anywhere}
 .side-foot a,.side-foot button.link{font-size:12px;height:32px;min-height:32px;padding:0;display:inline-flex;align-items:center}
 .side :focus-visible{outline-color:#fff}
-.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.kpis .card{display:block;padding:14px 16px;text-decoration:none;color:var(--muted)}.kpis span{font-size:12px;font-weight:600}.kpis b{display:block;font-size:22px;line-height:1.4}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}.kpis .card{display:block;padding:14px 16px;text-decoration:none;color:var(--muted)}.kpis span{font-size:12px;font-weight:600}.kpis b{display:block;font-size:22px;line-height:1.4}
 .kpis a:hover{border-color:#C4CAD4}.kpis .info{color:var(--info-text)}.kpis .ok{color:var(--success-text)}.kpis .warn{color:var(--warning-text)}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 .admin section+section{margin-top:16px}

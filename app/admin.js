@@ -96,8 +96,8 @@
     const c = d.counts;
     return [
       d.bank_missing && el('p', { class: 'msg warn' }, 'بيانات الحساب البنكي غير مكتملة، فلا يعرف العميل أين يحوّل. ', el('a', { href: '#settings' }, 'إضافة البيانات')),
-      el('section', { class: 'kpis' }, [['إجمالي الشركات', c.orgs, 'orgs', ''], ['شركات في التجربة', c.trial, 'orgs', 'info', 'trial'], ['شركات مشتركة', c.paid, 'orgs', 'ok', 'paid'], ['شركات تنتهي خلال 30 يوماً', c.expiring, 'orgs', 'warn', 'soon'], ['طلبات تنتظر المراجعة', c.pending, 'requests', 'warn']]
-        .map(([t, n, to, cls, state]) => el('a', { class: 'card ' + cls, href: '#' + to, onclick: () => { if (to === 'orgs') Object.assign(orgList, { q: '', sector: '', page: 1, state: state || '' }); else Object.assign(requestList, { q: '', tool: '', page: 1, status: 'pending' }); } }, el('b', {}, String(n)), el('span', {}, t)))),
+      el('section', { class: 'kpis' }, [['إجمالي الشركات', c.orgs, 'orgs', ''], ['شركات في التجربة', c.trial, 'orgs', 'info', 'trial'], ['شركات مشتركة', c.paid, 'orgs', 'ok', 'paid'], ['شركات تنتهي خلال 30 يوماً', c.expiring, 'orgs', 'warn', 'soon'], ['طلبات تنتظر المراجعة', c.pending, 'requests', 'warn'], ['طلبات اهتمام جديدة', c.interests, 'interests', 'info']]
+        .map(([t, n, to, cls, state]) => el('a', { class: 'card ' + cls, href: '#' + to, onclick: () => { if (to === 'orgs') Object.assign(orgList, { q: '', sector: '', page: 1, state: state || '' }); else if (to === 'interests') Object.assign(interestList, { q: '', product: '', page: 1, status: 'new' }); else Object.assign(requestList, { q: '', tool: '', page: 1, status: 'pending' }); } }, el('b', {}, String(n)), el('span', {}, t)))),
       el('section', {}, el('h2', {}, 'طلبات تنتظر المراجعة'), table(HEADS, d.pending.map(requestRow), 'لا توجد طلبات تنتظر المراجعة.'),
         c.pending > d.pending.length && el('p', { class: 'hint' }, 'تظهر هنا أحدث ' + d.pending.length + ' طلباً. ', el('a', { href: '#requests' }, 'عرض كل الطلبات'))),
       el('section', { class: 'pair' },
@@ -130,11 +130,22 @@
   }
   const distinct = (rows, value, text = value) => [...new Map(rows.filter(value).map(r => [value(r), text(r)]))];
 
-  const requestList = {}, orgList = {};
+  const requestList = {}, orgList = {}, interestList = {};
   const requests = d => listing(requestList, { rows: d.requests, total: d.total, search: 'ابحث باسم الشركة أو البريد أو مرجع الحوالة', heads: HEADS, row: requestRow, none: 'لا توجد طلبات شراء.',
     words: r => [r.org_name, r.requested_by, r.contact_name, r.contact_phone, r.transfer_reference],
     filters: [{ key: 'status', label: 'الحالة', options: [['', 'كل الحالات'], ...Object.entries(STATUS).map(([k, v]) => [k, v[1]])], test: (r, v) => r.status === v },
       { key: 'tool', label: 'الأداة', options: [['', 'كل الأدوات'], ...distinct(d.requests.flatMap(r => r.tool_codes.map((code, i) => ({ code, name: r.tool_name.split('، ')[i] }))), x => x.code, x => x.name)], test: (r, v) => r.tool_codes.includes(v) }] });
+
+  // Sent from the form at the bottom of the public site.
+  async function interestDone(i, done) {
+    try { await busy('جارٍ الحفظ', () => rpc('web_admin_interest_done', { p_id: i.id, p_done: done })); await open(); say(done ? 'سُجّل أنك تواصلت مع ' + i.company + '.' : 'عاد الطلب إلى الجديدة.', true); } catch (e) { say(message(e)); }
+  }
+  const interests = d => listing(interestList, { rows: d.interests, total: d.total, search: 'ابحث باسم الشركة أو الاسم أو الهاتف أو البريد', none: 'لا توجد طلبات اهتمام.',
+    heads: ['الشركة', 'المنتج', 'الهاتف والبريد', 'الملاحظات', 'التاريخ', 'الحالة', 'الإجراء'], words: i => [i.company, i.name, i.phone, i.email],
+    row: i => el('tr', {}, td(i.company, hint(i.name)), td(i.product), td(el('bdi', {}, i.phone), i.email && hint(el('bdi', {}, i.email))), td(i.note || ''), td(time(i.at)), td(tag(i.done_at ? ['paid', 'تم التواصل'] : ['trial', 'جديد'])),
+      td(el('div', { class: 'foot' }, el('a', { class: 'btn', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + waNumber(i.phone) }, 'فتح الواتساب'), el('button', { class: 'alt', onclick: () => interestDone(i, !i.done_at) }, i.done_at ? 'إعادة إلى الجديدة' : 'تم التواصل')))),
+    filters: [{ key: 'status', label: 'الحالة', options: [['', 'كل الحالات'], ['new', 'جديد'], ['done', 'تم التواصل']], test: (i, v) => (i.done_at ? 'done' : 'new') === v },
+      { key: 'product', label: 'المنتج', options: [['', 'كل المنتجات'], ...distinct(d.interests, i => i.product)], test: (i, v) => i.product === v }] });
 
   const until = x => x.state === 'none' ? '' : !x.ends_at ? 'دون تاريخ انتهاء' : [date(x.ends_at), hint(x.days_left == null ? 'انتهت' : left(x.days_left))];
   const soon = x => x.days_left != null && x.days_left <= 30;
@@ -222,6 +233,7 @@
   const SCREENS = {
     home: ['نظرة عامة', 'ملخص المنصة وما يحتاج إلى إجراء منك.', 'web_admin_home', home, d => d.counts.pending],
     requests: ['طلبات الشراء', 'راجع الحوالة، ثم فعّل الأداة أو ارفض الطلب مع ذكر السبب.', 'web_admin_requests', requests, d => d.requests.filter(r => r.status === 'pending').length],
+    interests: ['طلبات الاهتمام', 'ما يرسله الزوار من نموذج الاهتمام أسفل الموقع.', 'web_admin_interests', interests, d => d.pending],
     orgs: ['الشركات', 'الشركات المسجلة وحالة اشتراكها.', 'web_admin_orgs', orgs, d => d.pending],
     org: ['تفاصيل الشركة', '', 'web_admin_org', company, d => d.pending],
     tools: ['الأدوات', 'أسعار الأدوات ووصفها وعدد الشركات في كل أداة.', 'web_admin_tools', tools, d => d.pending],
@@ -239,6 +251,7 @@
       const d = await rpc(one ? 'web_admin_org' : fn, one ? { p_org: id } : undefined);
       if (mine !== turn) return;                       // the admin already moved to another section
       const n = pending(d); $('pendingCount').hidden = !n; $('pendingCount').textContent = n;
+      const fresh = key === 'home' ? d.counts.interests : d.new; if (fresh != null) { $('interestCount').hidden = !fresh; $('interestCount').textContent = fresh; }
       if (one) { $('title').textContent = d.org.name; if (key === 'preview') $('lead').textContent = 'أدوات شركتك وحالة اشتراكها.'; }
       $('side').hidden = false; $('view').replaceChildren(...draw(d).filter(Boolean));
     } catch (e) {
