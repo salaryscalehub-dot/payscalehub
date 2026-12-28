@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>الأسعار | PayScale Hub</title><meta name="description" content="أسعار الاشتراك السنوي في أدوات PayScale Hub للتطوير التنظيمي والموارد البشرية، مع تجربة مجانية 14 يوماً.">
+<link rel="stylesheet" href="assets/css/product-page.css"><link rel="stylesheet" href="assets/css/contact.css">
+<style>
+.nav-links a[aria-current]{color:#ecc981!important;box-shadow:0 2px 0 var(--gold)}
+.price-hero{padding:56px 0 92px;text-align:center;color:#fff;background:linear-gradient(135deg,#1b2c4a 0%,#223760 54%,#1f2f52 100%)}
+.price-hero h1{margin:0 0 10px;font-size:clamp(32px,4.4vw,50px);line-height:1.35}.price-hero p{margin:auto;max-width:620px;color:rgba(255,255,255,.8);font-size:16px}
+.facts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:24px 0 0;padding:0;list-style:none}.facts li{padding:7px 16px;border:1px solid rgba(216,173,93,.5);border-radius:999px;color:#ecc981;font-size:13px;font-weight:800}
+.offer{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin:-34px auto 28px;padding:18px 24px;border-radius:18px;background:linear-gradient(135deg,#e0b765,#c9a45b);color:#16223f;box-shadow:var(--shadow);text-align:center}
+.offer[hidden]{display:none}.offer strong{font-size:20px}.offer span{font-size:14px;font-weight:700}
+.prices{padding:0 0 30px}.prices.plain{padding-top:40px}
+.price-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.price-item{display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--border);border-radius:20px;background:var(--paper);box-shadow:0 14px 34px -22px rgba(23,52,93,.35)}
+.price-item img{width:100%;height:170px;object-fit:cover}.price-item .in{display:flex;flex-direction:column;flex:1;padding:20px 22px 22px}
+.price-item h2{margin:0 0 4px;color:var(--navy);font-size:20px}.price-item p{flex:1;margin:0 0 14px;color:var(--muted);font-size:14px}
+.amount{color:var(--navy);font-size:32px;font-weight:900;line-height:1.3}.amount small{margin-inline-start:8px;font-size:14px;font-weight:700;color:var(--muted)}
+.per{margin-bottom:16px;color:var(--muted);font-size:12px}
+.price-item .btn{width:100%}
+.wait{height:390px;border-radius:20px;background:linear-gradient(100deg,#efeae1 40%,#f8f4ec 50%,#efeae1 60%);background-size:200% 100%;animation:w 1.4s infinite}@keyframes w{to{background-position:-200% 0}}
+.fail{grid-column:1/-1;padding:40px 20px;text-align:center;border:1px solid var(--border);border-radius:20px;background:var(--paper)}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.how div{padding:20px 22px;border-radius:18px;background:#fff;border:1px solid var(--border)}.how b{color:var(--navy)}.how p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.how-title{margin:0 0 18px;color:var(--navy);font-size:26px}
+@media(max-width:1000px){.price-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.price-grid,.how{grid-template-columns:1fr}.price-hero{padding:40px 0 78px}.nav-actions .btn-primary{white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){.wait{animation:none}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="container nav">
+<a class="brand brand-logo" href="index.html"><div class="brand-text-wrap"><div class="brand-title"><span class="brand-pay">PayScale</span> <span class="brand-hub">Hub</span></div><div class="brand-subtitle">منصة حلول التطوير التنظيمي والموارد البشرية</div></div></a>
+<nav class="nav-links"><a href="index.html">الرئيسية</a><a href="index.html#products">المنتجات</a><a href="prices.html" aria-current="page">الأسعار</a><a href="index.html#why">لماذا نحن؟</a><a href="index.html#journey">آلية العمل</a><a href="index.html#contact">تواصل معنا</a></nav>
+<div class="nav-actions"><a class="btn btn-outline" href="app/">تسجيل الدخول</a><a class="btn btn-primary" href="app/#signup">اطلب الخدمة الآن</a></div>
+</div></header>
+<main>
+<section class="price-hero"><div class="container"><h1>سعر واضح لكل أداة</h1><p>اختر الأدوات التي تحتاجها فقط، وجرّبها قبل أن تشترك.</p>
+<ul class="facts"><li>تجربة مجانية 14 يوماً</li><li>اشتراك سنوي</li><li>شامل ضريبة القيمة المضافة</li></ul></div></section>
+<section class="prices"><div class="container"><div class="offer" id="offer" hidden></div>
+<div class="price-grid" id="prices" aria-live="polite"><div class="wait"></div><div class="wait"></div><div class="wait"></div></div></div></section>
+<section class="section"><div class="container"><h2 class="how-title">كيف تشترك؟</h2><div class="how"><div><b>أنشئ حساب شركتك</b><p>تبدأ التجربة المجانية من أول دخول، دون دفع مسبق.</p></div><div><b>اطلب الأدوات التي تناسبك</b><p>تختارها من صفحة شركتك في طلب واحد، وتدفع بحوالة بنكية.</p></div><div><b>نراجع الحوالة ونفعّل اشتراكك</b><p>يصلك إيميل عند التفعيل، وتكمل على بياناتك نفسها.</p></div></div></div></section>
+</main><footer><div class="container footer-inner"><span>© 2026 PayScale Hub — حلول التطوير التنظيمي والموارد البشرية</span><a href="index.html">العودة إلى الصفحة الرئيسية</a></div></footer>
+<script src="assets/js/config.js?v=45"></script>
+<script>
+// Prices come from the platform, so a change in the admin page (الأدوات) shows here at once.
+(function(){
+  const box=document.getElementById('prices'),offer=document.getElementById('offer'),cfg=window.PSH_CONFIG;
+  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+  const count=(n,one,two,many)=>n===1?one:n===2?two:n+' '+many;
+  const card=t=>{
+    const a=el('article','price-item'),img=el('img'),b=el('div','in'),p=el('div','amount',t.price?t.price.toLocaleString('en-US')+' ريال':'مجانية'),go=el('a','btn btn-primary','ابدأ التجربة المجانية');
+    img.src='app/img/'+t.code+'.webp';img.alt='';img.width=600;img.height=340;img.addEventListener('error',()=>img.remove());
+    if(t.price)p.append(el('small','','سنوياً'));else go.textContent='ابدأ الآن';
+    go.href='app/#signup';b.append(el('h2','',t.name),el('p','',t.description),p,el('div','per',t.price?'شامل ضريبة القيمة المضافة':'لكل شركة لديها حساب'),go);a.append(img,b);return a};
+  async function load(){
+    try{
+      const r=await fetch(cfg.platformUrl+'web_prices',{method:'POST',signal:AbortSignal.timeout(20000),headers:{apikey:cfg.platformKey,'content-type':'application/json'},body:'{}'});if(!r.ok)throw 0;
+      const d=await r.json();if(!d.tools.length)throw 0;box.replaceChildren(...d.tools.map(card));
+      const o=d.offer,paid=d.tools.filter(t=>t.price).length,show=!!o&&paid>=o.buy+o.free;offer.hidden=!show;box.closest('.prices').classList.toggle('plain',!show);
+      if(show)offer.replaceChildren(el('strong','','اشترِ '+count(o.buy,'أداة','أداتين','أدوات')+(o.buy===2&&o.free===1?' والثالثة مجاناً':' واحصل على '+count(o.free,'أداة','أداتين','أدوات')+' مجاناً')),el('span','','في الطلب نفسه، والمجاني هو الأقل سعراً.'));
+    }catch(e){
+      const f=el('div','fail'),b=el('button','btn btn-primary','إعادة المحاولة');b.type='button';b.addEventListener('click',load);f.append(el('p','','تعذر تحميل الأسعار الآن. تحقق من الاتصال وحاول مرة أخرى.'),b);box.replaceChildren(f);box.closest('.prices').classList.add('plain')}
+  }
+  load();
+})();
+</script>
+<script src="assets/js/contact-widget.js" defer></script>
+</body></html>

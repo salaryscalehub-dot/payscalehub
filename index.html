@@ -752,11 +752,8 @@
 .interest-intro{color:#fff;padding:12px}.interest-intro .eyebrow{color:#d8ad5d}.interest-intro h2{margin:8px 0 12px;font-size:clamp(30px,4vw,48px);line-height:1.35}.interest-intro p{margin:0;color:rgba(255,255,255,.78);font-size:14px;line-height:2}
 .direct-contact{display:grid;gap:10px;margin-top:24px}.direct-contact a{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 16px;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(255,255,255,.08);color:#fff}.direct-contact span{direction:ltr;font-size:13px}
 .interest-form{display:grid;gap:13px;padding:24px;border-radius:22px;background:#fffdf9;color:#17345d}.interest-form label{display:grid;gap:6px;font-size:12px;font-weight:900}.interest-form input,.interest-form select,.interest-form textarea{width:100%;padding:12px 13px;border:1px solid #d8dfe7;border-radius:11px;background:#fff;color:#243446;font:inherit;font-size:13px;outline:none}.interest-form input,.interest-form select{min-height:45px}.interest-form input:focus,.interest-form select:focus,.interest-form textarea:focus{border-color:#17345d;box-shadow:0 0 0 3px rgba(23,52,93,.08)}
-.interest-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.interest-form .btn{border:0;cursor:pointer;font:inherit;font-weight:900}.interest-success{display:none;padding:10px 12px;border-radius:10px;background:rgba(63,143,82,.09);color:#2f7f42;font-size:12px;font-weight:800}.interest-form small{color:#778290;font-size:10px;line-height:1.6}.compact-card[data-href]{cursor:pointer}
+.interest-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.interest-form .btn{border:0;cursor:pointer;font:inherit;font-weight:900}.interest-success{display:none;padding:10px 12px;border-radius:10px;background:rgba(63,143,82,.09);color:#2f7f42;font-size:12px;font-weight:800}.interest-form small{color:#778290;font-size:10px;line-height:1.6}.interest-success.err{background:rgba(180,50,50,.08);color:#a33030}.interest-success a{text-decoration:underline}.compact-card[data-href]{cursor:pointer}
 
-    .footer-platform{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding-bottom:18px}
-    .footer-platform .btn{min-height:34px;padding:6px 12px;font-size:12px;border-radius:8px}
-    .footer-platform .btn svg{width:14px;height:14px}
 
     @media(max-width:1060px){
       .nav,.header-actions{display:none}
@@ -832,6 +829,7 @@
       <nav class="nav">
         <a class="active" href="#">الرئيسية</a>
         <a href="#products">المنتجات</a>
+        <a href="prices.html">الأسعار</a>
         <a href="#why">لماذا نحن؟</a>
         <a href="#journey">آلية العمل</a>
         <a href="#contact">تواصل معنا</a>
@@ -858,6 +856,7 @@
 
     <nav class="mobile-menu" id="mobileMenu">
       <a href="#products">المنتجات</a>
+      <a href="prices.html">الأسعار</a>
       <a href="#why">لماذا نحن؟</a>
       <a href="#journey">آلية العمل</a>
       <a href="app/#signup" target="_blank">اطلب الخدمة الآن</a>
@@ -1190,21 +1189,10 @@
 <option value="نضج الموارد البشرية والمقارنة المرجعية">نضج الموارد البشرية والمقارنة المرجعية — HR Maturity Benchmark</option></select></label>
 <div class="interest-two"><label>اسم الشركة<input name="company" type="text" required></label><label>الاسم<input name="name" type="text" required></label></div>
 <div class="interest-two"><label>رقم الهاتف<input name="phone" type="tel" required></label><label>البريد الإلكتروني — اختياري<input name="email" type="email"></label></div>
-<label>ملاحظات — اختياري<textarea name="message" rows="3"></textarea></label><button class="btn btn-gold" type="submit">إرسال الاهتمام</button><div class="interest-success" id="interestSuccess"></div><small>عند الإرسال يُفتح واتساب وفيه بياناتك جاهزة، فاضغط إرسال هناك.</small></form>
+<label>ملاحظات — اختياري<textarea name="message" rows="3" maxlength="1000"></textarea></label><button class="btn btn-gold" type="submit">إرسال الاهتمام</button><div class="interest-success" id="interestSuccess" role="status"></div><small>تصلنا بياناتك مباشرة، ونتواصل معك على رقم الهاتف.</small></form>
 </div></div></section></main>
 
 <footer>
-  <div class="container footer-platform">
-    <a class="btn btn-gold" href="app/#signup" target="_blank">اطلب الخدمة الآن</a>
-    <a class="btn btn-outline" href="app/">
-      <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><circle cx="12" cy="8" r="3"/><path d="M6 21v-2a6 6 0 0 1 12 0v2"/></svg>
-      تسجيل الدخول
-    </a>
-    <a class="btn btn-gold" href="#contact">
-      <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path d="M8 2v3M16 2v3M3 9h18"/><rect x="3" y="5" width="18" height="16" rx="2"/></svg>
-      تواصل معنا
-    </a>
-  </div>
   <div class="container footer-inner">
     <div>© 2026 PayScale Hub. جميع الحقوق محفوظة.</div>
     <div>منصة حلول رقمية للتطوير التنظيمي والموارد البشرية.</div>
@@ -1267,6 +1255,6 @@
   applyProductFilters();
 document.querySelectorAll('.compact-card[data-href]').forEach(card=>{card.addEventListener('click',e=>{if(e.target.closest('a,button,select,input,textarea'))return;location.href=card.dataset.href});card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();location.href=card.dataset.href}})});
 </script>
-<script src="assets/js/config.js"></script><script src="assets/js/forms.js"></script><script src="assets/js/contact-widget.js" defer></script>
+<script src="assets/js/config.js?v=45"></script><script src="assets/js/forms.js?v=45"></script><script src="assets/js/contact-widget.js" defer></script>
 </body>
 </html>
