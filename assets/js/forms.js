@@ -10,6 +10,8 @@ if(modal)modal.addEventListener('click',e=>{if(e.target===modal){modal.classList
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal&&modal.classList.contains('open')){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');if(open)open.focus()}});
 if(form)form.addEventListener('submit',e=>{e.preventDefault();submit(form,ok)});
 const interest=document.getElementById('interestForm'),interestOk=document.getElementById('interestSuccess');
+// The prices page opens the form with the product already chosen: index.html?product=...#contact
+if(interest){const want=new URLSearchParams(location.search).get('product'),sel=interest.elements.product;if(want&&[...sel.options].some(o=>o.value===want))sel.value=want}
 // The interest form goes to the platform's admin page (طلبات الاهتمام). If it cannot be sent, the visitor gets the reason and a WhatsApp link.
 if(interest)interest.addEventListener('submit',async e=>{
   e.preventDefault();const b=interest.querySelector('[type=submit]'),t=b.textContent,x=data(interest);if(b.disabled)return;
