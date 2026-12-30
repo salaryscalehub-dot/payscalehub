@@ -671,3 +671,4 @@
 .contact-form textarea{min-height:100px;resize:vertical}
 .contact-form select:focus,.contact-form textarea:focus{border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(35,74,125,.08)}
 .form-note{margin-top:10px;color:#778290;font-size:11px;line-height:1.7}
+.form-success.err{background:rgba(180,50,50,.08);color:#a33030}.form-success a{text-decoration:underline}
